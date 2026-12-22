@@ -111,6 +111,7 @@ body.menu .hud{visibility:hidden}body.menu #prompt,body.menu #talk{display:none}
 /* the song that just started (songs.js) */
 #song{top:182px;right:16px;max-width:300px;padding:4px 12px 5px;background:var(--ink);color:var(--yel);font:400 16px/1.2 var(--mark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform:rotate(-1deg);opacity:0;transition:opacity .4s}#song.on{opacity:1}
 #tunes button.plain{border-style:dashed}
+#codebox{margin-top:8px}#codebox[hidden]{display:none}#codebox input{flex:3 1 150px;min-width:0;min-height:44px;padding:5px 12px;border:3px solid var(--ink);background:none;color:var(--ink);font:600 17px Barlow,sans-serif;user-select:text;-webkit-user-select:text}
 .only-phone{display:none}
 /* on a phone (phone.js): always sideways. When the phone is locked upright the page is turned instead */
 #touch{position:fixed;inset:0;display:none;pointer-events:none;z-index:3}
@@ -202,6 +203,7 @@ body.menu .hud{visibility:hidden}body.menu #prompt,body.menu #talk{display:none}
   <h3>Music <span id="songnow"></span></h3>
   <div id="tunes" class="opts" role="group" aria-label="Music"><button type="button" data-m="0">Your songs</button><button type="button" data-m="1">The game’s own</button><button type="button" data-m="2">Off</button><button type="button" class="plain" id="songadd">Add songs</button><button type="button" class="plain" id="songnext">Next song</button></div>
   <input type="file" id="songfiles" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.wav,.flac,.zip,application/zip,application/x-zip-compressed" multiple hidden>
+  <form id="codebox" class="opts" hidden><input id="code" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Code for the songs" aria-label="Code for the songs"><button type="submit">Unlock</button></form>
   <p class="fine" id="songhint"></p>
   <h3>Sound and picture</h3>
   <div id="sets" class="opts"><button type="button" data-s="sound" aria-pressed="true">Sound</button><button type="button" data-s="look" aria-pressed="false">Retro picture</button></div>
@@ -728,6 +730,7 @@ const suited = (async () => {      // the game waits for the first model, so nob
 const sparks = new Particles(700, true), dust = new Particles(400, false);
 scene.add(sparks.points, dust.points);
 const sfx = new Sfx(), music = new Music(sfx);
+const ONLINE = !!document.querySelector('link[rel=manifest]');      // the copy on the internet
 let tune = store.get('bogota-skate-tune'), songT = 0; const songs = new Songs({ onSong: t => { $('song').textContent = '♪ ' + t; $('song').classList.add('on'); clearTimeout(songT); songT = setTimeout(() => $('song').classList.remove('on'), 5000); refreshMenu(); }, onList: () => setTune(tune) });
 function setTune(n) { tune = n; store.set('bogota-skate-tune', n); const mine = n === 0 && songs.count > 0; if (mine && started) songs.play(); else songs.pause(); music.setOn(n === 1 || (n === 0 && !mine)); refreshMenu(); }
 music.on = tune !== 2;
@@ -1534,7 +1537,7 @@ function setPlaying(p) {
   playing = p; $('overlay').style.display = p ? 'none' : 'block'; document.body.classList.toggle('menu', !p); $('touch').classList.toggle('on', p);
   if (!p) { document.querySelector('.panel').scrollTop = 0; menuT = 0; const f = S.foot ? S.th : S.th - Math.PI / 2; let best = -9; menuA = f;      // look from the most open side, the skater's front if there is a choice
     if (ready) for (const o of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.2, -2.2, 3.1]) { let d = 9; for (const q of [-0.42, 0, 0.42]) { let e = 0.8; while (e < 3.9 && !camBlocked(S.x + Math.cos(f + o + q) * e, S.y + Math.sin(f + o + q) * e, S.z + 1.2)) e += 0.3; d = Math.min(d, e); } if (d - Math.abs(o) * 0.5 > best) { best = d - Math.abs(o) * 0.5; menuA = f + o; } } $('status').textContent = started && S.run !== 'over' ? 'Paused.' : ''; refreshMenu(); }
-  if (!p && thumbs) thumbs.drop(); songs.duck(!p); if (p && tune === 0) setTune(0);
+  if (!p && thumbs) thumbs.drop(); songs.duck(!p); if (p && tune === 0) { songs.wake(); setTune(0); }
   menuView(); camera.updateProjectionMatrix();
 }
 function startRun(i) {
@@ -1547,11 +1550,17 @@ function go() {                        // the big button: start, carry on, or go
   if (!ready) return; settle(); if (started && S.run !== 'over' && !(S.mode === 'session' && S.run !== 'running')) { sfx.start(); setPlaying(true); canvas.focus(); } else startRun(S.spawn || 0);
 }
 $('go').addEventListener('click', go);
-for (const b of document.querySelectorAll('#tunes button')) if (b.dataset.m) b.addEventListener('click', () => { sfx.start(); if (b.dataset.m === '0' && !songs.count) $('songfiles').click(); setTune(+b.dataset.m); });
+for (const b of document.querySelectorAll('#tunes button')) if (b.dataset.m) b.addEventListener('click', () => { sfx.start(); if (b.dataset.m === '0' && !songs.count) { if (ONLINE) { $('codebox').hidden = false; $('code').focus(); } else $('songfiles').click(); } setTune(+b.dataset.m); });
 $('songadd').addEventListener('click', () => $('songfiles').click()); $('songnext').addEventListener('click', () => { songs.next(); });
 $('songfiles').addEventListener('change', async e => { const f = [...e.target.files]; e.target.value = ''; if (!f.length) return; $('songhint').textContent = 'Adding…'; try { const n = await songs.add(f, (i, all) => { $('songhint').textContent = `Adding ${i} of ${all}…`; }); if (n) setTune(0); refreshMenu(); $('songhint').textContent = n ? `${n} ${n === 1 ? 'song' : 'songs'} added. They stay on this device.` : 'No songs in there.'; } catch (err) { $('songhint').textContent = 'Those did not fit on this device. Try fewer songs.'; } });
 songs.look(); addEventListener('focus', () => songs.look());
-$('homehint').hidden = !(PHONE && !APP && /iPhone|iPad|iPod/.test(navigator.userAgent) && document.querySelector('link[rel=manifest]')); if (!PHONE) keep();
+async function unlock(code, typed) {
+  try { const ok = await songs.unlock(code); if (ok) { try { localStorage.setItem('bg-songs', code); } catch (e) { /* asked again next time */ } if (typed) setTune(0); } refreshMenu(); if (typed && !ok) $('songhint').textContent = 'That code does not fit.'; }
+  catch (e) { if (typed) $('songhint').textContent = 'The songs could not be reached. Check the connection and try again.'; }
+}
+if (ONLINE) { const m = /[#&]songs=([\w-]+)/.exec(location.hash); let had = ''; try { had = localStorage.getItem('bg-songs') || ''; } catch (e) { /* nothing kept */ } if (m || had) unlock(m ? m[1] : had); if (m && PHONE) document.querySelector('link[rel=manifest]').remove(); }
+$('codebox').addEventListener('submit', e => { e.preventDefault(); $('songhint').textContent = 'Opening…'; $('code').blur(); unlock($('code').value, true); }); for (const k of ['keydown', 'keyup']) $('code').addEventListener(k, e => e.stopPropagation());
+$('homehint').hidden = !(PHONE && !APP && /iPhone|iPad|iPod/.test(navigator.userAgent) && ONLINE); if (!PHONE) keep();
 if (LIGHT > 1) { $('lighter').hidden = false; $('lightwhy').textContent = FELL ? `The phone closed the game last time (at: ${FELL}), so this is a lighter picture.` : 'This is the lighter picture.'; $('lightfull').addEventListener('click', full); }
 function toggle(what) {
   if (what === 'music') { const was = tune === 2 ? store.get('bogota-skate-tune-was') : 2; if (tune !== 2) store.set('bogota-skate-tune-was', tune); setTune(was); flash(was === 2 ? 'Music off' : 'Music on', false); }
@@ -1584,7 +1593,7 @@ let wipeT = 0; crewMenu();
 $('wipe').addEventListener('click', () => { const b = $('wipe'); if (performance.now() - wipeT > 4000) { wipeT = performance.now(); b.textContent = 'This erases your painted walls. Click again to do it.'; setTimeout(() => { b.textContent = 'Start the walls over'; }, 4000); return; } wipeT = 0; murals.reset(); b.textContent = 'Start the walls over'; refreshMenu(); });
 function refreshMenu() {
   if (!$('golab') || !$('crew').children.length) return; const press = (sel, f) => { for (const b of document.querySelectorAll(sel)) b.setAttribute('aria-pressed', f(b)); };
-  press('#crew button[data-i]', b => +b.dataset.i === outfit); press('#when button', b => (b.dataset.n === '1') === nightOn); press('#style button', b => (b.dataset.t === '1') === trapo); press('#tunes button[data-m]', b => +b.dataset.m === tune); $('songnow').textContent = songs.count ? (tune === 0 && songs.name) || songs.count + (songs.count === 1 ? ' song' : ' songs') : ''; $('songnext').hidden = !songs.count || tune !== 0; $('songhint').textContent = songs.count ? '' : 'Add songs from this device, one by one or all in one zip file: they stay on it. ' + (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'Or put them in the folder bogota-centro/web/music. ' : '') + 'Until then the game plays its own music.'; press('#sets button', b => b.dataset.s === 'sound' ? !sfx.muted : lookKey === 'retro');
+  press('#crew button[data-i]', b => +b.dataset.i === outfit); press('#when button', b => (b.dataset.n === '1') === nightOn); press('#style button', b => (b.dataset.t === '1') === trapo); press('#tunes button[data-m]', b => +b.dataset.m === tune); $('songnow').textContent = songs.count ? (tune === 0 && songs.name) || songs.count + (songs.count === 1 ? ' song' : ' songs') : ''; $('songnext').hidden = !songs.count || tune !== 0; $('codebox').hidden = !ONLINE || songs.locked.length > 0; $('songhint').textContent = songs.count ? '' : ONLINE ? 'Your songs open with a code. Until then the game plays its own music.' : 'Add songs from this device, one by one or all in one zip file: they stay on it. ' + (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'Or put them in the folder bogota-centro/web/music. ' : '') + 'Until then the game plays its own music.'; press('#sets button', b => b.dataset.s === 'sound' ? !sfx.muted : lookKey === 'retro');
   if (!ready) return; $('go').disabled = false; $('golab').textContent = !started ? 'Skate' : S.run === 'over' ? 'Go again' : S.mode === 'session' && S.run !== 'running' ? 'Start the clock' : 'Keep skating';
   if (murals) {
     $('wcount').textContent = `${murals.doneCount} of ${murals.list.length} painted`; $('wipe').hidden = !murals.list.some(o => o.got > 0); const g = $('gallery');

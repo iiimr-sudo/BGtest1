@@ -15,14 +15,21 @@ async function unzip(file) {
   return out;
 }
 
+const b64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0)), HUSH = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+async function kept(u, renew) {
+  let c = null; try { c = await caches.open('songs-1'); } catch { /* this browser keeps nothing */ }
+  const had = c && await c.match(u); if (had && !renew) return had;
+  try { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(u + ' ' + r.status); if (c) await c.put(u, r.clone()).catch(() => {}); return r; } catch (e) { if (had) return had; throw e; }
+}
+
 export class Songs {
   constructor({ onSong = () => {}, onList = () => {} } = {}) {
-    Object.assign(this, { onSong, onList, folder: [], added: [], queue: [], now: null, on: false, bad: 0, url: null });
+    Object.assign(this, { onSong, onList, folder: [], added: [], locked: [], code: '', key: null, queue: [], now: null, on: false, bad: 0, url: null });
     const a = this.a = new Audio(); a.preload = 'auto'; a.volume = 0.5;
-    a.addEventListener('ended', () => this.next()); a.addEventListener('playing', () => { this.bad = 0; });
+    a.addEventListener('ended', () => { if (this.now) this.next(); }); a.addEventListener('playing', () => { this.bad = 0; });
     a.addEventListener('error', () => { if (this.now && ++this.bad < Math.min(6, this.count + 1)) this.next(); });      // a file this browser cannot play is skipped
   }
-  get count() { return this.folder.length + this.added.length; }
+  get count() { return this.folder.length + this.added.length + this.locked.length; }
   get name() { return this.now ? clean(this.now.name) : ''; }
   async look() {
     const was = this.count; let f = [], b = [];
@@ -32,11 +39,24 @@ export class Songs {
     if (this.count && !this.now) await this.ready(); if (this.count !== was) this.onList(this.count);
   }
   async ready() {
-    if (!this.queue.length) { this.queue = mix([...this.folder, ...this.added]); if (this.queue.length > 1 && this.now && this.queue[0].name === this.now.name) this.queue.push(this.queue.shift()); }
-    const s = this.now = this.queue.shift() || null; if (!s) return; let src = 'music/' + encodeURIComponent(s.name), blob = null;
+    if (!this.queue.length) { this.queue = mix([...this.folder, ...this.added, ...this.locked]); if (this.queue.length > 1 && this.now && this.queue[0].name === this.now.name) this.queue.push(this.queue.shift()); }
+    const s = this.queue.shift() || null; if (!s) { this.now = null; return; } let src = 'music/' + encodeURIComponent(s.name), blob = null;
+    if (s.file) {
+      try { src = blob = URL.createObjectURL(new Blob([await this.open(await (await kept('s/' + s.file)).arrayBuffer())], { type: s.type })); this.lost = 0; } catch { if ((this.lost = (this.lost || 0) + 1) < 6) return this.ready(); this.lost = 0; return; }      // no connection: try one the phone already has
+      clearTimeout(this.ahead); this.ahead = setTimeout(() => { const n = this.queue[0]; if (n && n.file && this.on) kept('s/' + n.file).catch(() => {}); }, 20000);      // fetch the next one while this one plays
+    }
+    this.now = s;
     if (s.kept) { const k = await ask((await shelf('readonly')).get(s.name)); if (!k) return; src = blob = URL.createObjectURL(new Blob([k.data], { type: k.type || 'audio/mpeg' })); }
     if (this.url) URL.revokeObjectURL(this.url); this.url = blob; this.a.src = src;
   }
+  open(b) { b = new Uint8Array(b); return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, this.key, b.subarray(12)); }
+  async unlock(code) {
+    const d = await (await kept('s/index.json', true)).json(), word = new TextEncoder().encode(code.toLowerCase().replace(/[^a-z0-9]/g, '')), was = this.key;
+    this.key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(d.salt), iterations: d.turns }, await crypto.subtle.importKey('raw', word, 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    try { this.locked = JSON.parse(new TextDecoder().decode(await this.open(b64(d.list)))); } catch { this.key = was; return false; }
+    this.queue = []; if (!this.now) await this.ready(); this.onList(this.count); return true;
+  }
+  wake() { if (!this.now && !this.woken) { this.woken = true; this.a.src = HUSH; this.a.play().catch(() => {}); } }
   play() { this.on = true; if (!this.now) return; if (this.a.paused) this.a.play().then(() => { if (this.said !== this.now) { this.said = this.now; this.onSong(this.name); } }).catch(() => {}); }
   pause() { this.on = false; this.a.pause(); }
   async next() { if (!this.count) return; await this.ready(); if (this.on) this.play(); }
