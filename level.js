@@ -3,6 +3,8 @@ import { LAMP } from './night.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, makeTextures, CELL, AT, CELLS } from './textures.js';
 import { loadPaint, WALL, WALL_GLSL } from './paint.js';
+import { mark, tidy, shrink } from './light.js';
+import { Nums, corners } from './nums.js';
 import { planRamps, drawRamps } from './ramps.js';
 import { plantTrees, plantTufts, plantFlowers, forestHills, landmarks, hazeFog } from './nature.js';
 
@@ -10,7 +12,7 @@ const FLOOR = 3.0;
 const SIZES = { normal: 3, color: 3, aWall: 3, aTrim: 3, aBase: 1, aTop: 1 };
 
 class GB {                     // small geometry builder in game coordinates
-  constructor(ch = []) { this.P = []; this.U = []; this.I = []; this.ch = {}; for (const c of ch) this.ch[c] = []; }
+  constructor(ch = []) { this.ch = {}; for (const c of ch) this.ch[c] = null; this.free(); }
   v(x, y, z, u = 0, w = 0, a = {}) {
     this.P.push(x, z, -y); this.U.push(u, w);
     for (const k in this.ch) {
@@ -22,18 +24,19 @@ class GB {                     // small geometry builder in game coordinates
   }
   q(a, b, c, d) { this.I.push(a, b, c, a, c, d); }
   t(a, b, c) { this.I.push(a, b, c); }
-  build() {
+  build(keep) {      // the lists it was made from are let go, they are several times the size of the shape
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.U, 2));
-    for (const k in this.ch) g.setAttribute(k, new THREE.Float32BufferAttribute(this.ch[k], SIZES[k]));
-    g.setIndex(this.I);
+    g.setAttribute('position', new THREE.BufferAttribute(this.P.done(), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(this.U.done(), 2));
+    for (const k in this.ch) g.setAttribute(k, new THREE.BufferAttribute(this.ch[k].done(), SIZES[k]));
+    g.setIndex(new THREE.BufferAttribute(corners(this.I, this.P.length / 3), 1));
     if (!this.ch.normal) g.computeVertexNormals();
-    g.computeBoundingSphere();
+    g.computeBoundingSphere(); if (!keep) this.free();
     return g;
   }
+  free() { this.P = new Nums(); this.U = new Nums(); this.I = new Nums(Uint32Array); for (const k in this.ch) this.ch[k] = new Nums(); }
   chunks(mat, size = 64) {
-    const whole = this.build(), out = new Map(), I = this.I, P = this.P, names = Object.keys(whole.attributes);
+    const whole = this.build(true), out = new Map(), I = whole.index.array, P = whole.attributes.position.array, names = Object.keys(whole.attributes); this.free();
     for (let t = 0; t < I.length; t += 3) { const v = I[t] * 3, k = Math.floor(P[v] / size) * 4096 + Math.floor(P[v + 2] / size); let l = out.get(k); if (!l) out.set(k, l = []); l.push(I[t], I[t + 1], I[t + 2]); }
     const group = new THREE.Group(), seen = new Int32Array(P.length / 3).fill(-1);
     for (const l of out.values()) {
@@ -254,7 +257,7 @@ export async function buildLevel(ctx) {
   const FURN = ctx.FURN || { sidewalks: [], benches: [], bollards: [] }, SWH = ctx.SW_H || 0.13;
   const t0 = performance.now();
   try { await document.fonts.load('800 30px "Barlow Condensed"'); } catch (e) { /* fallback font */ }
-  const tex = makeTextures(20251207, !!ctx.LOW, await loadPaint(ctx.paint()));
+  const m0 = mark(), tex = makeTextures(20251207, !!ctx.LOW, await loadPaint(ctx.paint())); tidy([], m0); shrink();
   onProgress('Painting textures', 0.2);
   await new Promise(r => setTimeout(r));
   const group = new THREE.Group(), colliders = [];
@@ -365,10 +368,11 @@ export async function buildLevel(ctx) {
 
   const PXM = 4, SW = Math.round((DX1 - DX0) * PXM), SH = Math.round((DY1 - DY0) * PXM);
   const BRICK = { x: 690, y: -113, r: 55 }, brickNear = (x, y) => Math.hypot(x - BRICK.x, y - BRICK.y) < BRICK.r - 7;
+  const spread = (g, c, px) => { let k = 0; for (const r of [0, 0.9, 1.8]) for (let a = 0; a < (r ? 8 : 1); a++) { g.globalAlpha = 1 / ++k; g.drawImage(c, Math.cos(a * Math.PI / 4 + r) * r * px, Math.sin(a * Math.PI / 4 + r) * r * px); } g.globalAlpha = 1; };      // a blur for browsers without one
   const mk = () => { const c = document.createElement('canvas'); c.width = SW; c.height = SH; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, SW, SH); return [c, g]; };
   const X = x => (x - DX0) * PXM, Y = y => (DY1 - y) * PXM;
   const pathOf = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))); };
-  const [cRoad, gRoad] = mk(), [cPave, gPave] = mk(), [cGrass, gGrass] = mk(), [cCurb, gCurb] = mk(), [cAO, gAO] = mk();
+  const m1 = mark(), [cRoad, gRoad] = mk(), [cPave, gPave] = mk(), [cGrass, gGrass] = mk(), [cCurb, gCurb] = mk(), [cAO, gAO] = mk();
   for (const g of [gRoad, gPave, gCurb]) { g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.fillStyle = '#fff'; }
   gGrass.fillStyle = '#fff';
   for (const a of L.areas) {
@@ -389,13 +393,13 @@ export async function buildLevel(ctx) {
   for (const sw of STAIRS) bandOf(sw.pts, sw.w + 1.6);
   for (const a of L.areas) if (a.c !== 'green') for (const ring of a.r) { const q = pairs(ring); bandOf([...q, q[0]], 3); gCurb.fill(); }
   rings.forEach((r, i) => { if (inDetail(B[i].cx, B[i].cy, 40)) { bandOf([...r, r[0]], 2.2); gCurb.fill(); } });
-  const soft = (c, px) => { const [o, g] = mk(); g.filter = `blur(${px}px)`; g.drawImage(c, 0, 0); g.filter = 'none'; return g.getImageData(0, 0, SW, SH).data; };
+  const soft = (c, px) => { const [o, g] = mk(); if ('filter' in g) { g.filter = `blur(${px}px)`; g.drawImage(c, 0, 0); g.filter = 'none'; } else spread(g, c, px); const d = g.getImageData(0, 0, SW, SH).data; o.width = o.height = 0; return d; };
   const near = []; rings.forEach((r, i) => { if (inDetail(B[i].cx, B[i].cy, 40)) near.push(i); });
   const [cB, gB] = mk(); gB.fillStyle = '#fff'; gB.fillRect(0, 0, SW, SH); gB.fillStyle = '#000';
   for (const i of near) { pathOf(gB, rings[i]); gB.fill(); }
-  gAO.fillStyle = '#fff'; gAO.fillRect(0, 0, SW, SH); gAO.filter = `blur(${Math.round(1.4 * PXM)}px)`; gAO.drawImage(cB, 0, 0); gAO.filter = 'none';
-  const rd = soft(cRoad, 2), pv = soft(cPave, 2), gs = soft(cGrass, 2);
-  const cb = soft(cCurb, 2), ao = gAO.getImageData(0, 0, SW, SH).data;
+  gAO.fillStyle = '#fff'; gAO.fillRect(0, 0, SW, SH); gAO.filter = `blur(${Math.round(1.4 * PXM)}px)`; gAO.drawImage(cB, 0, 0); gAO.filter = 'none'; cB.width = cB.height = 0;
+  let rd = soft(cRoad, 2), pv = soft(cPave, 2), gs = soft(cGrass, 2);
+  let cb = soft(cCurb, 2), ao = gAO.getImageData(0, 0, SW, SH).data; for (const c of [cRoad, cPave, cGrass, cCurb, cAO]) c.width = c.height = 0;
   const sp3 = new Uint8Array(SW * SH * 4);
   if (L.real) {
     const [cLaja, gLaja] = mk(), [cSlab, gSlab] = mk(), [cBr, gBr] = mk(), [cCob, gCob] = mk(), fillP = (g, r) => { pathOf(g, pairs(r)); g.closePath(); g.fill(); };
@@ -406,7 +410,7 @@ export async function buildLevel(ctx) {
     const [fx, fy] = L.fountain; gCob.beginPath(); gCob.arc(X(fx), Y(fy), 2.75 * PXM, 0, 7); gCob.fill();
     gCob.lineWidth = 0.42 * PXM; for (let k = 0; k < 8; k++) { const a = 0.35 + k * Math.PI / 4, L2 = [13, 9, 13, 11, 10, 14, 17, 16][k]; pathOf(gCob, [[fx + Math.cos(a) * 2.6, fy + Math.sin(a) * 2.6], [fx + Math.cos(a) * L2, fy + Math.sin(a) * L2]]); gCob.stroke(); }      // grey bands that run out from the fountain
     gCob.beginPath(); gCob.arc(X(fx), Y(fy), 8.6 * PXM, 0, 7); gCob.stroke();
-    const q = [cLaja, cSlab, cBr, cCob].map(c => soft(c, 1)); for (let i = 0; i < SW * SH * 4; i += 4) for (let k = 0; k < 4; k++) sp3[i + k] = q[k][i];
+    [cLaja, cSlab, cBr, cCob].forEach((c, k) => { const q = soft(c, 1); c.width = c.height = 0; for (let i = 0; i < SW * SH * 4; i += 4) sp3[i + k] = q[i]; });
   }
   const sp1 = new Uint8Array(SW * SH * 4), sp2 = new Uint8Array(SW * SH * 4);
   for (let i = 0; i < SW * SH * 4; i += 4) {
@@ -432,7 +436,7 @@ export async function buildLevel(ctx) {
         s = cum[i + 1];
       } } }
   const dtex = d => { const t = new THREE.DataTexture(d, SW, SH); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
-  const splat = dtex(sp1), splat2 = dtex(sp2), splat3 = dtex(sp3);
+  const splat = dtex(sp1), splat2 = dtex(sp2), splat3 = dtex(sp3); tidy([], m1); rd = pv = gs = cb = ao = null;
   const surfaceAt = (x, y) => {
     const px = Math.floor(X(x)), py = Math.floor(Y(y));
     if (px < 0 || py < 0 || px >= SW || py >= SH) return 'sidewalk';
@@ -1157,7 +1161,7 @@ export async function buildLevel(ctx) {
     }
   }
 
-  const MPX = 4, mw = Math.round((DX1 - DX0) * MPX), mh = Math.round((DY1 - DY0) * MPX);
+  const MPX = ctx.LOW ? 2 : 4, mw = Math.round((DX1 - DX0) * MPX), mh = Math.round((DY1 - DY0) * MPX);
   const map = document.createElement('canvas'); map.width = mw; map.height = mh;
   { const g = map.getContext('2d'), mX = x => (x - DX0) * MPX, mY = y => (DY1 - y) * MPX, line = pts => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(mX(x), mY(y)) : g.moveTo(mX(x), mY(y))); };
     g.fillStyle = '#8f8a7e'; g.fillRect(0, 0, mw, mh);

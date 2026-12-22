@@ -1,3 +1,4 @@
+import { PHONE } from './phone.js';
 import * as THREE from 'three';
 import { STYLE, Body, makeBoard, ik, ARM, LEG } from './body.js';
 
@@ -35,7 +36,7 @@ export function solvePose(body, E, sp = 0, tiltQ = null) {
 export class Rider {
   constructor(spec, shells = 0) {
     this.group = new THREE.Group(); this.turn = new THREE.Group(); this.group.add(this.turn); this.group.scale.setScalar(SCALE);
-    this.body = new Body(spec, { quality: 1, sheet: 2048, shells }); this.board = new THREE.Group(); this.deck = makeBoard(); this.deck.position.y = -PIV; this.board.add(this.deck); this.board.position.y = PIV;
+    this.body = new Body(spec, { quality: 1, sheet: PHONE ? 1024 : 2048, shells }); this.board = new THREE.Group(); this.deck = makeBoard(); this.deck.position.y = -PIV; this.board.add(this.deck); this.board.position.y = PIV;
     this.turn.add(this.board, this.body.root);
     const mk = () => ({ hip: V3(0, 0.9, 0), lean: V3(0, 0.5, 0.05), tw: 0.6, hipTw: 0.3, fF: V3(0.2, 0.145, 0), fB: V3(-0.21, 0.145, 0), yF: 0.35, yB: -0.05, pF: 0, pB: 0, hF: V3(0.4, 0.9, 0), hB: V3(-0.4, 0.9, 0), look: 0.9, nod: 0 });
     this.E = mk(); this.T = mk(); this.t = 0; this.still = 0; this.ph = 0; this.yaw = 0; this.spin = 0;

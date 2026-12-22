@@ -159,7 +159,7 @@ class GB {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.N, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.C, 3)); g.setAttribute('aMade', new THREE.Float32BufferAttribute(this.M, 4)); g.setAttribute('aKit', new THREE.Float32BufferAttribute(this.K, 3));
-    g.setIndex(this.I); return g;
+    g.setIndex(this.I); this.P = []; this.N = []; this.U = []; this.C = []; this.M = []; this.K = []; this.I = []; return g;
   }
 }
 
@@ -417,11 +417,11 @@ export function buildClutter({ D, L, level, ground, insideBuilding, stairInfo, r
 
   const group = new THREE.Group(); group.name = 'clutter';
   const mat = kitMaterial({ map: A.tex });
-  const m1 = new THREE.Mesh(gb.build(), mat); m1.castShadow = m1.receiveShadow = true; group.add(m1);
+  const tris = (gb.I.length + pb.I.length) / 3, m1 = new THREE.Mesh(gb.build(), mat); m1.castShadow = m1.receiveShadow = true; group.add(m1);
   if (pb.I.length) {
     const pm = kitMaterial({ map: A.tex }); pm.polygonOffset = true; pm.polygonOffsetFactor = pm.polygonOffsetUnits = -2;
     const m2 = new THREE.Mesh(pb.build(), pm); m2.receiveShadow = true; group.add(m2);
   }
-  const stats = { clusters: placed.length, ...tally, solids: solids.length, grindEdges: grinds.length, posters: nPost, tanks, aerials, tris: (gb.I.length + pb.I.length) / 3, ms: Math.round(performance.now() - t0) };
+  const stats = { clusters: placed.length, ...tally, solids: solids.length, grindEdges: grinds.length, posters: nPost, tanks, aerials, tris, ms: Math.round(performance.now() - t0) };
   return { group, solids, grinds, stats, placed, posterSpots, roofSpots };
 }

@@ -1,0 +1,3 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>BGtest1</title>
+<body style="background:#15120f;color:#f2ead6;font:20px sans-serif;padding:40px">Getting the newest version…
+<script>(async () => { try { for (const r of await navigator.serviceWorker.getRegistrations()) if (r.scope === new URL('./', location).href) await r.unregister(); for (const k of await caches.keys()) if (k.startsWith('bgtest1')) await caches.delete(k); localStorage.removeItem('bg-visit'); } catch (e) { /* nothing stored */ } location.replace('./'); })();</script>

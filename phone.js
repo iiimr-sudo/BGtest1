@@ -50,4 +50,4 @@ export function controls({ touch, press, ollieDown, ollieUp, toggleFoot, pause }
   return { drop: () => { drop(); for (const b of held.values()) up(b); held.clear(); } };
 }
 
-export function keep() { if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(e => console.warn('not kept for offline', e)); }
+export function keep() { if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(e => console.warn('not kept for offline', e)); }      // after the game is running: it fetches every file

@@ -1,3 +1,4 @@
+import { Nums, corners } from './nums.js';
 import * as THREE from 'three';
 import { LOOK_U, NOISE_GLSL } from './level.js';
 import { WALL, WALL_GLSL, MADE, MADE_GLSL } from './paint.js';
@@ -59,7 +60,7 @@ if (kIs(2.0)) outgoingLight += diffuseColor.rgb * directionalLights[0].color * m
   };
   m.userData.moving = local ? 1.2 : 0; m.userData.key = 'kit' + (map ? 'S' : '') + local; m.customProgramCacheKey = () => m.userData.key; return m;
 }
-class Buf { constructor() { this.P = []; this.N = []; this.C = []; this.U = []; this.M = []; this.K = []; this.I = []; } }
+class Buf { constructor() { this.P = new Nums(); this.N = new Nums(); this.C = new Nums(); this.U = new Nums(); this.M = new Nums(); this.K = new Nums(); this.I = new Nums(Uint32Array); } }
 const SHEET = { sign: 1, print: 1, cut: 1, wire: 1 }, ALONE = { glow: 1, lamp: 1, glass: 1 };
 function softBox(l, h, w, b) {
   const D = [l / 2, h / 2, w / 2], P = [], N = [], U = [], I = [], sg = c => [c & 1 ? 1 : -1, c & 2 ? 1 : -1, c & 4 ? 1 : -1], id = (c, k) => c * 3 + k;
@@ -147,8 +148,8 @@ export class Kit {
     const out = new THREE.Group(); let t = null; if (this.cv) { t = new THREE.CanvasTexture(this.cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; }
     const all = kitMaterial({ local: this.local }), M = { all, glow: new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffc98a, emissiveIntensity: 0.12, roughness: 0.4 }), lamp: new THREE.MeshBasicMaterial({ vertexColors: true }),
       glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.55, side: THREE.DoubleSide }), sign: t ? kitMaterial({ map: t, local: this.local }) : null };
-    for (const [k, b] of this.cells) { const g = new THREE.BufferGeometry(); for (const [n, a, w] of [['position', b.P, 3], ['normal', b.N, 3], ['color', b.C, 3], ['uv', b.U, 2], ['aMade', b.M, 4], ['aKit', b.K, 3]]) if (n[0] !== 'a' || !ALONE[k.split('|')[0]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, w)); g.setIndex(b.I); g.computeBoundingSphere(); const mk = k.split('|')[0], m = new THREE.Mesh(g, M[mk]); m.castShadow = mk !== 'glass' && mk !== 'lamp'; m.receiveShadow = true; out.add(m); }
-    this.mats = M; return out;
+    for (const [k, b] of this.cells) { const g = new THREE.BufferGeometry(); for (const [n, a, w] of [['position', b.P, 3], ['normal', b.N, 3], ['color', b.C, 3], ['uv', b.U, 2], ['aMade', b.M, 4], ['aKit', b.K, 3]]) if (n[0] !== 'a' || !ALONE[k.split('|')[0]]) g.setAttribute(n, new THREE.BufferAttribute(a.done(), w)); g.setIndex(new THREE.BufferAttribute(corners(b.I, b.P.length / 3), 1)); this.cells.delete(k); g.computeBoundingSphere(); const mk = k.split('|')[0], m = new THREE.Mesh(g, M[mk]); m.castShadow = mk !== 'glass' && mk !== 'lamp'; m.receiveShadow = true; out.add(m); }
+    this.cells.clear(); this.mats = M; return out;
   }
 }
 class Frame {

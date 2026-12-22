@@ -143,6 +143,7 @@ body.menu .hud{visibility:hidden}body.menu #prompt,body.menu #talk{display:none}
 .phone #sewing{right:50%;bottom:50%;transform:translate(50%,50%) rotate(-1.5deg)}
 .phone .panel{width:47%;padding-left:env(safe-area-inset-left);touch-action:pan-y;-webkit-overflow-scrolling:touch}.phone.turned .panel{padding-left:env(safe-area-inset-top)}.phone .top{padding:10px 16px 11px;border-bottom-width:5px}.phone .kicker{font-size:13px;margin-bottom:5px}.phone h1 span{font-size:44px}.phone h1 span+span{font-size:27px;margin-top:4px}
 .phone .inner{padding:12px 16px 24px}.phone .lead{font-size:15px}.phone #go{min-height:56px;font-size:23px}.phone h3{margin-top:18px;font-size:16px}.phone #gallery{grid-template-columns:repeat(3,1fr)}.phone #joblist{grid-template-columns:1fr}.phone .stats{grid-template-columns:repeat(2,1fr)}
+#lighter{margin:12px 0 0;font-size:15px;line-height:1.35}#lighter button{font:inherit;font-weight:700;background:none;border:0;padding:6px 0;text-decoration:underline;color:inherit}
 #homehint{margin:12px 0 0;padding:9px 12px;background:var(--yel);border:3px solid var(--ink);font-size:15px;line-height:1.35}
 @media (max-width:760px){html:not(.phone) .panel{top:auto;width:100%;max-height:68%;border-top:6px solid var(--ink)}html:not(.phone) .top{padding:12px 18px 14px}html:not(.phone) h1 span{font-size:52px}html:not(.phone) h1 span+span{font-size:32px;margin-top:5px}html:not(.phone) .inner{padding:14px 18px 24px}html:not(.phone) .lead{font-size:16px}}
 @media (max-width:600px){html:not(.phone) #map{width:120px;height:82px}html:not(.phone) #street{font-size:19px}html:not(.phone) #wall{top:78px;min-width:0;max-width:62vw;padding:6px 10px 7px 8px}html:not(.phone) #wname{font-size:14px}html:not(.phone) #speed{font-size:40px}html:not(.phone) #flowbox{bottom:66px;width:140px}html:not(.phone) #credit{display:none}html:not(.phone) .stats{grid-template-columns:repeat(2,1fr)}html:not(.phone) #tmain{font-size:38px}html:not(.phone) #tsub{font-size:17px}html:not(.phone) #talksay{font-size:17px}html:not(.phone) #joblist{grid-template-columns:1fr}}
@@ -183,6 +184,7 @@ body.menu .hud{visibility:hidden}body.menu #prompt,body.menu #talk{display:none}
   <p class="lead">Nine people need a favour, twelve walls need paint, and the chiva never stops for long. Get on your board.</p>
   <div id="loading"><div class="bar"><i id="barfill"></i></div><div id="status">Starting…</div></div>
   <button type="button" id="go" disabled><span id="golab">Loading</span><kbd>Enter</kbd></button>
+  <p id="lighter" hidden><span id="lightwhy"></span> <button type="button" id="lightfull">Try the full picture</button></p>
   <p id="homehint" hidden>Make it an app: tap <b>Share</b> at the edge of Safari, then <b>Add to Home Screen</b>.</p>
   <h3>How</h3>
   <div id="modes" class="opts" role="group" aria-label="Mode"><button type="button" data-m="free" aria-pressed="true">Free skate</button><button type="button" data-m="session" aria-pressed="false">2-minute session</button></div>
@@ -270,6 +272,7 @@ import { Music } from './music.js';
 import { Songs } from './songs.js';
 import { sweepZ, sweepK } from './ramps.js';
 import { dressThings } from './things.js';
+import { LIGHT, FELL, SHARP, SHADOW, stage, full, tidy, shrink, hand } from './light.js';
 import { PHONE, APP, VW, VH, controls, settle, keep } from './phone.js';
 import { Life } from './life.js';
 {
@@ -607,9 +610,9 @@ let DYN = [];                         // rails that move: the chiva's roof rack
 const DBG = { cam: null };            // debug only: a fixed camera { p: [x, y, z], l: [x, y, z] } in three.js coordinates
 const canvas = $('view');
 const LOW = PHONE || Math.min(innerWidth, innerHeight) < 560;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: LOW, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, LOW ? 1.5 : 1.25));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: LOW && LIGHT < 2, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, SHARP || (LOW ? 1.5 : 1.25)));
+renderer.shadowMap.enabled = LIGHT < 3; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xd9cbbb);
@@ -619,7 +622,7 @@ const SUN_AZ = THREE.MathUtils.degToRad(246), SUN_EL = THREE.MathUtils.degToRad(
 const sunDir = new THREE.Vector3(Math.sin(SUN_AZ) * Math.cos(SUN_EL), Math.sin(SUN_EL), -Math.cos(SUN_AZ) * Math.cos(SUN_EL));
 const hemi = new THREE.HemisphereLight(0xa8c2e6, 0x705a48, 1.35);
 const sun = new THREE.DirectionalLight(0xffc68e, 3.6);
-sun.castShadow = true; sun.shadow.mapSize.set(LOW ? 2048 : 4096, LOW ? 2048 : 4096);
+sun.castShadow = true; sun.shadow.mapSize.setScalar(SHADOW || (LOW ? 2048 : 4096));
 Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 700 });
 sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.05;
 scene.add(hemi, sun, sun.target);
@@ -708,7 +711,7 @@ function setNight(on) { nightOn = on; store.set('bogota-skate-night', on ? 1 : 0
 addEventListener('resize', () => { resFresh(); resize(); }); applyLook();
 const render = () => composer ? composer.render() : renderer.render(scene, camera);
 
-const suits = { list: {}, got: new Map(), m: null, url: (i, felt = trapo) => (suits.list[OUTFITS[i].name] || {})[felt ? 'felt' : 'street'],
+const suits = { list: {}, got: new Map(), m: null, url: (i, felt = trapo) => { const f = (suits.list[OUTFITS[i].name] || {})[felt ? 'felt' : 'street']; return f && PHONE && f[0] !== '/' ? 'light/' + f : f; },
   get(url) { if (!url) return Promise.resolve(null); let g = suits.got.get(url); if (!g) { g = { p: null, v: null }; suits.got.set(url, g); g.p = suits.m.loadModel(url[0] === '/' ? url : 'models/' + url).then(v => g.v = v).catch(e => (console.error('model', url, e), null)); } return g.p; },
   on() { if (!suits.m) return; const i = outfit, url = suits.url(i), g = url && suits.got.get(url); suits.m.bare(rider.body); if (g && g.v) suits.info = suits.m.wear(rider.body, g.v); else if (url) suits.get(url).then(v => { if (v && outfit === i && suits.url(i) === url) { suits.info = suits.m.wear(rider.body, v); if (ready) sewn(); } }); },
   rest() { let q = Promise.resolve(); for (const f of [trapo, !trapo]) OUTFITS.forEach((_, i) => { if (suits.url(i, f)) q = q.then(() => suits.get(suits.url(i, f))); }); } };      // the others, once the game is running
@@ -1548,7 +1551,8 @@ for (const b of document.querySelectorAll('#tunes button')) if (b.dataset.m) b.a
 $('songadd').addEventListener('click', () => $('songfiles').click()); $('songnext').addEventListener('click', () => { songs.next(); });
 $('songfiles').addEventListener('change', async e => { const f = [...e.target.files]; e.target.value = ''; if (!f.length) return; $('songhint').textContent = 'Adding…'; try { const n = await songs.add(f); if (n) setTune(0); refreshMenu(); } catch (err) { $('songhint').textContent = 'Those did not fit on this device. Try fewer songs.'; } });
 songs.look(); addEventListener('focus', () => songs.look());
-$('homehint').hidden = !(PHONE && !APP && /iPhone|iPad|iPod/.test(navigator.userAgent) && document.querySelector('link[rel=manifest]')); keep();
+$('homehint').hidden = !(PHONE && !APP && /iPhone|iPad|iPod/.test(navigator.userAgent) && document.querySelector('link[rel=manifest]')); if (!PHONE) keep();
+if (LIGHT > 1) { $('lighter').hidden = false; $('lightwhy').textContent = FELL ? `The phone closed the game last time (at: ${FELL}), so this is a lighter picture.` : 'This is the lighter picture.'; $('lightfull').addEventListener('click', full); }
 function toggle(what) {
   if (what === 'music') { const was = tune === 2 ? store.get('bogota-skate-tune-was') : 2; if (tune !== 2) store.set('bogota-skate-tune-was', tune); setTune(was); flash(was === 2 ? 'Music off' : 'Music on', false); }
   else if (what === 'sound') { sfx.setMuted(!sfx.muted); songs.mute(sfx.muted); flash(sfx.muted ? 'Sound off' : 'Sound on', false); }
@@ -1559,6 +1563,7 @@ let sewing = false;
 const paintOf = felt => { const p = new URLSearchParams(location.search).get('paint'); return p ? [p] : felt ? ['paint/', 'paint/felt/'] : ['paint/']; };
 const THINGS = Object.fromEntries(new URLSearchParams(location.search).getAll('things').map(t => t.split(':')).filter(t => /^\/[^/]/.test(t[1] || '')));
 function setTrapo(on) {
+  if (PHONE) { if (on === trapo || !ready) return; store.set('bogota-skate-trapo', on ? 1 : 0); $('sewing').hidden = false; setTimeout(() => location.reload(), 60); return; }      // both looks do not fit in a phone at once
   if (on === trapo || sewing || !ready) return; sewing = true; $('sewing').hidden = false; $('sewing').textContent = on ? 'Sewing everybody…' : 'Unpicking the seams…';
   setTimeout(async () => {
     await suits.get(suits.m && suits.url(outfit, on)); await level.repaint(paintOf(on)).catch(e => console.error('paint', e)); await dressThings(level, on, THINGS);
@@ -1662,11 +1667,12 @@ async function boot() {
     barEl.style.width = '100%';
     life = new Life({ L, H, ground, insideBuilding: solidAt, stairInfo, RAILS, LEDGES, FURN, sfx, LOW, avoid: taken }); scene.add(life.group); life.bus = bus;
     jobs = new Jobs({ S, H, ground, solidAt: (x, y) => taken(x, y) || solidAt(x, y), RAILS, L, kit, life, edgeS, market, plaza, bus, store, sfx, murals, flash, addScore, LOW, onAll: () => { party = 9; crewMenu(); flash('El Malabarista', false, 'All nine jobs done. The bronze fellow on the wall wants to skate with you.'); } }); scene.add(jobs.group); crewMenu();
-    await suited; sewn(); applyLook();
+    hand.keep = [level.minimap.canvas, $('map'), canvas]; tidy(hand.keep); await suited; sewn(); applyLook(); shrink();
     statusEl.textContent = ''; barEl.parentElement.hidden = true;
     respawn(0);
-    { statusEl.textContent = 'Warming up…'; await new Promise(r => setTimeout(r, 30)); const off = []; scene.traverse(o => { if (o.isMesh || o.isPoints || o.isSprite) { off.push([o, o.frustumCulled, o.visible]); o.frustumCulled = false; if (!o.isSprite) o.visible = true; } }); camera.position.set(S.x, S.z + 2, -S.y); camera.lookAt(S.x + 10, S.z, -S.y); const t = new THREE.WebGLRenderTarget(32, 32); renderer.setRenderTarget(t); renderer.render(scene, camera); renderer.setRenderTarget(null); t.dispose(); for (const [o, f, v] of off) { o.frustumCulled = f; o.visible = v; } statusEl.textContent = ''; }
-    ready = true; suits.rest();
+    if (PHONE) { camera.position.set(S.x, S.z + 2, -S.y); camera.lookAt(S.x + 10, S.z, -S.y); barEl.parentElement.hidden = false; await hand({ renderer, scene, camera, say: p => { barEl.style.width = p + '%'; statusEl.textContent = `Warming up… ${Math.min(100, p)} %`; } }); barEl.parentElement.hidden = true; statusEl.textContent = ''; }
+    else { statusEl.textContent = 'Warming up…'; await new Promise(r => setTimeout(r, 30)); const off = []; scene.traverse(o => { if (o.isMesh || o.isPoints || o.isSprite) { off.push([o, o.frustumCulled, o.visible]); o.frustumCulled = false; if (!o.isSprite) o.visible = true; } }); camera.position.set(S.x, S.z + 2, -S.y); camera.lookAt(S.x + 10, S.z, -S.y); const t = new THREE.WebGLRenderTarget(32, 32); renderer.setRenderTarget(t); renderer.render(scene, camera); renderer.setRenderTarget(null); t.dispose(); for (const [o, f, v] of off) { o.frustumCulled = f; o.visible = v; } statusEl.textContent = ''; }
+    ready = true; stage('In the menu'); if (PHONE) setTimeout(keep, 15000); else suits.rest();      // a phone has room for one of them at a time
 S.x = 701.2; S.y = -100.2; S.z = ground(S.x, S.y).z + RIDE; S.th = 0.2; camYaw = S.th;      // the menu: in the square, with the fountain and the arcade behind
     setPlaying(false); menuA = -1.93; $('status').textContent = '';
     if (location.search.includes('debug'))      // test hook for local playtesting only
@@ -1679,6 +1685,7 @@ S.x = 701.2; S.y = -100.2; S.z = ground(S.x, S.y).z + RIDE; S.th = 0.2; camYaw =
     statusEl.textContent = 'Could not load the level: ' + err.message;
   }
 }
+if (PHONE) { new MutationObserver(() => stage(statusEl.textContent)).observe(statusEl, { childList: true, characterData: true, subtree: true }); canvas.addEventListener('webglcontextlost', () => { stage('Picture lost'); const again = () => { if (!document.hidden) location.reload(); }; again(); document.addEventListener('visibilitychange', again); }); }
 requestAnimationFrame(frame); boot();
 }
 </script>

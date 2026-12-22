@@ -414,7 +414,7 @@ export function makeBoard(o = {}) {
   { const base = P.length / 3, loop = []; for (let i = 0; i <= nx; i++) loop.push([xs[i], Math.max(0.0005, half(xs[i]))]); for (let i = nx; i >= 0; i--) loop.push([xs[i], -Math.max(0.0005, half(xs[i]))]);
     loop.push(loop[0]); loop.forEach(([x, z], i) => { for (const k of [0, 1]) { P.push(x, Y0 + lift(x, z) + k * TH, z); U.push(i / loop.length * 6 % 1, 0.8 + k * 0.18); } if (i) { const a = base + (i - 1) * 2; I.push(a, a + 2, a + 3, a, a + 3, a + 1); } }); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setIndex(I); geo.computeVertexNormals();
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1024; const c = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.wrapS = THREE.RepeatWrapping;
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1024; const c = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.userData.live = true; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.wrapS = THREE.RepeatWrapping;
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 }), deck = new THREE.Mesh(geo, mat); g.add(deck);
   const metal = new THREE.MeshStandardMaterial({ color: 0xc3c7cc, roughness: 0.35, metalness: 0.65 }), wheel = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.45 }), core = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.5 });
   const add = (gg, m, x, y, z, rx = 0, rz = 0) => { const q = new THREE.Mesh(gg, m); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); g.add(q); return q; };
