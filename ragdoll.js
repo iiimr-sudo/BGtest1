@@ -102,7 +102,7 @@ function stitches(g, o, r, cell, U) {
 }
 
 export function animateFace(b, dt, m = {}) {
-  if (!b.rag) return; const F = b.F, A = b.A || (b.A = { t: Math.random() * 9, blink: 1 + Math.random() * 3, jv: 0, gx: 0, gy: 0, next: 0, vx: 0, vz: 0, wv: [0, 0, 0, 0], w: [0, 0, 0, 0] }), R = b.o.R, k = a => 1 - Math.exp(-a * dt); A.t += dt; const t = A.t;
+  if (!b.alive) return; const F = b.F, A = b.A || (b.A = { t: Math.random() * 9, blink: 1 + Math.random() * 3, jv: 0, gx: 0, gy: 0, next: 0, vx: 0, vz: 0, wv: [0, 0, 0, 0], w: [0, 0, 0, 0] }), R = b.o.R, k = a => 1 - Math.exp(-a * dt); A.t += dt; const t = A.t;
   let j = 0.004; if (m.happy) j = 0.10 * m.happy + 0.02 * Math.sin(t * 9) * m.happy; if (m.talk) j = Math.max(j, 0.24 * m.talk * Math.pow(Math.abs(Math.sin(t * 9.4)), 0.8) * clamp(0.55 + 0.6 * Math.sin(t * 2.7) + 0.3 * Math.sin(t * 5.9 + 1), 0.06, 1)); if (m.shout) j = Math.max(j, 0.30 * m.shout); F.jaw += (j - F.jaw) * k(m.talk ? 34 : 18);
   if ((A.blink -= dt) < -0.16) A.blink = 1.6 + Math.random() * 3.8; const bl = A.blink < 0 ? Math.sin(Math.PI * Math.min(1, -A.blink / 0.16)) : 0; let lid = lidOpen(R) - 0.24 * (m.wide || 0) + 0.13 * (m.happy || 0); if (m.squint) lid += 0.16 * m.squint; F.lid += (lerp(lid, LID_SHUT, bl) - F.lid) * k(bl ? 60 : 16); F.mood += (R.mood * (m.wide ? 0.2 : 0.55) - F.mood) * k(8);
   if (m.look) { A.gx = clamp(m.look[0], -0.5, 0.5); A.gy = clamp(-(m.look[1] || 0), -0.4, 0.4); } else if (t > A.next) { A.next = t + 0.7 + Math.random() * 2.2; A.gx = (Math.random() - 0.5) * 0.7; A.gy = (Math.random() - 0.5) * 0.26; } F.gx += (A.gx - F.gx) * k(26); F.gy += (A.gy - F.gy) * k(26);

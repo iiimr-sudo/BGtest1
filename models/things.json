@@ -1,1 +1,38 @@
-{}
+{
+ "fun": {
+  "street": "fun.glb",
+  "felt": "fun-felt.glb"
+ },
+ "street": {
+  "street": "street.glb",
+  "felt": "street-felt.glb"
+ },
+ "ramps": {
+  "street": "ramps.glb",
+  "felt": "ramps-felt.glb"
+ },
+ "ramps-brick": {
+  "street": "ramps-brick.glb",
+  "felt": "ramps-brick-felt.glb"
+ },
+ "board": {
+  "street": "board.glb",
+  "felt": "board-felt.glb"
+ },
+ "market": {
+  "street": "market.glb",
+  "felt": "market-felt.glb"
+ },
+ "animals": {
+  "street": "animals.glb",
+  "felt": "animals-felt.glb"
+ },
+ "chiva": {
+  "street": "chiva.glb",
+  "felt": "chiva-felt.glb"
+ },
+ "square": {
+  "street": "square.glb",
+  "felt": "square-felt.glb"
+ }
+}

@@ -88,8 +88,8 @@ function madeOn(g, m) {
 }
 const CELL = 48;
 export class Kit {
-  constructor(H, { atlas = 2048, local = false } = {}) { this.H = H; this.cells = new Map(); this.AW = atlas; this.sx = 4; this.sy = 4; this.sh = 0; this.cv = null; this.signs = new Map(); this.cols = []; this.ledges = []; this.rails = []; this.lights = []; this.zones = []; this.local = local; this.n = 0; }
-  buf(x, y, mat) { const k = (ALONE[mat] ? mat : SHEET[mat] ? 'sign' : 'all') + '|' + Math.floor(x / CELL) + '|' + Math.floor(y / CELL); let b = this.cells.get(k); if (!b) this.cells.set(k, b = new Buf()); return b; }
+  constructor(H, { atlas = 2048, local = false } = {}) { this.H = H; this.cells = new Map(); this.AW = atlas; this.sx = 4; this.sy = 4; this.sh = 0; this.cv = null; this.signs = new Map(); this.cols = []; this.ledges = []; this.rails = []; this.lights = []; this.zones = []; this.local = local; this.n = 0; this.layer = ''; this.places = []; }      // layer: what is drawn while it is set ends up in meshes of its own (street.js can hide them)
+  buf(x, y, mat) { const k = (ALONE[mat] ? mat : SHEET[mat] ? 'sign' : 'all') + '|' + Math.floor(x / CELL) + '|' + Math.floor(y / CELL) + (this.layer ? '|' + this.layer : ''); let b = this.cells.get(k); if (!b) this.cells.set(k, b = new Buf()); return b; }
   put(B, x, y, z, nx, ny, nz, c0, c1, c2, u, v, a, b, hu, hv, k, s, gz) { B.P.push(x, y, z); B.N.push(nx, ny, nz); B.C.push(c0, c1, c2); B.U.push(u, v); B.M.push(a, b, hu, hv); B.K.push(k, s, gz); }
   seed() { return (++this.n * 0.618034) % 1; }
   geo(g, x, y, z, a = 0, col = '#fff', { mat = 'paint', sx = 1, sy = 1, sz = 1, rx = 0, rz = 0, grad = 0.3, uv = null } = {}) {
@@ -148,7 +148,7 @@ export class Kit {
     const out = new THREE.Group(); let t = null; if (this.cv) { t = new THREE.CanvasTexture(this.cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; }
     const all = kitMaterial({ local: this.local }), M = { all, glow: new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffc98a, emissiveIntensity: 0.12, roughness: 0.4 }), lamp: new THREE.MeshBasicMaterial({ vertexColors: true }),
       glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.55, side: THREE.DoubleSide }), sign: t ? kitMaterial({ map: t, local: this.local }) : null };
-    for (const [k, b] of this.cells) { const g = new THREE.BufferGeometry(); for (const [n, a, w] of [['position', b.P, 3], ['normal', b.N, 3], ['color', b.C, 3], ['uv', b.U, 2], ['aMade', b.M, 4], ['aKit', b.K, 3]]) if (n[0] !== 'a' || !ALONE[k.split('|')[0]]) g.setAttribute(n, new THREE.BufferAttribute(a.done(), w)); g.setIndex(new THREE.BufferAttribute(corners(b.I, b.P.length / 3), 1)); this.cells.delete(k); g.computeBoundingSphere(); const mk = k.split('|')[0], m = new THREE.Mesh(g, M[mk]); m.castShadow = mk !== 'glass' && mk !== 'lamp'; m.receiveShadow = true; out.add(m); }
+    for (const [k, b] of this.cells) { const g = new THREE.BufferGeometry(); for (const [n, a, w] of [['position', b.P, 3], ['normal', b.N, 3], ['color', b.C, 3], ['uv', b.U, 2], ['aMade', b.M, 4], ['aKit', b.K, 3]]) if (n[0] !== 'a' || !ALONE[k.split('|')[0]]) g.setAttribute(n, new THREE.BufferAttribute(a.done(), w)); g.setIndex(new THREE.BufferAttribute(corners(b.I, b.P.length / 3), 1)); this.cells.delete(k); g.computeBoundingSphere(); const mk = k.split('|')[0], m = new THREE.Mesh(g, M[mk]); m.castShadow = mk !== 'glass' && mk !== 'lamp'; m.receiveShadow = true; m.userData.layer = k.split('|')[3] || ''; out.add(m); }
     this.cells.clear(); this.mats = M; return out;
   }
 }

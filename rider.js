@@ -33,6 +33,7 @@ export function solvePose(body, E, sp = 0, tiltQ = null) {
     body.write();
   }
 
+const HOLD = 1.99 / SCALE;                // the bar of a hook, seen from the ground under your feet (skyline.js)
 export class Rider {
   constructor(spec, shells = 0) {
     this.group = new THREE.Group(); this.turn = new THREE.Group(); this.group.add(this.turn); this.group.scale.setScalar(SCALE);
@@ -114,6 +115,7 @@ export class Rider {
       if (gp === 'beni') { feet.att = 0.5; feet.x = [0.22, -0.3]; feet.z = [0, 0.1]; feet.lift = [0, -0.42]; lx = -0.3; c = 0.62; aF = [0.5, 0.35, 0.1]; }
     }
     if (S.grind) { const w = S.bal || 0, sl = Math.abs(S.grind.pose.ry || 0) > 1; c = 0.42 + 0.06 * Math.sin(t * 7); lz = 0.22 + w * 0.22; lx = 0.02; tw = sl ? 0.15 : 0.7; htw = sl ? 0.05 : 0.35; look = (S.grind.pose.ry || 0) > 1 ? -0.15 : sl ? 0.2 : 1.1; if (sl) nod = 0.12; aF = [0.44, 0.02 - w * 0.4, 0.04 + 0.04 * Math.sin(t * 6)]; aB = [0.44, 0.06 + w * 0.4, 0.02]; }
+    if (S.wall) { const k = Math.min(1, S.wall.T * 5), s = Math.sin(t * 8) * 0.04; c = 0.5 - 0.12 * k; lz = 0.26; lx = 0.05; tw = 0.75; htw = 0.3; look = 0.95; aF = [0.5, 0.04 + s, 0.16]; aB = [0.5, 0.16 - s, -0.12]; rate = 16; }
     if (S.manual) { const w = S.bal || 0, s = S.manual.nose ? 1 : -1; c = 0.42; lx = s * 0.18 - w * 0.16; tw = 0.5; aF = [0.42, 0.06 + w * 0.3, 0.08]; aB = [0.42, 0.08 - w * 0.3, 0.02]; }
     const base = DECK + SOLE + 0.86, drop = Math.max(0, c) * 0.5; T.tw = tw; T.hipTw = htw; T.look = look; T.nod = nod;
     T.hip.set(0.0 + lx * 0.18, base - drop + this.tuck * 0.45 + bump, -0.035 - 0.13 * Math.max(0, c) + this.lean * 0.10);
@@ -132,17 +134,18 @@ export class Rider {
       const g = Math.sin(t * 0.5) > 0.2 ? 1 : 0; T.fB.set(-0.22, SOLE, 0.2); T.yB = 0.35; T.yF = 0.45; T.hip.set(0.0, 0.885 + bump, 0.06); this.torso(T, 0, 0.03, 0.03 + 0.012 * Math.sin(t * 1.9)); T.tw = 0.35 + 0.05 * Math.sin(t * 0.7); T.hipTw = 0.25;
       T.look = this.menu ? 0.1 + 0.25 * Math.sin(t * 0.43) : 0.55 + 0.5 * Math.sin(t * 0.37); T.nod = 0.03; aF = [0.07, -0.47, 0.07 + 0.02 * Math.sin(t * 1.3)]; aB = g && this.menu ? [0.13, -0.40, 0.02] : [0.08, -0.47, 0.05]; rate = 6; hr = 5;
     }
+    if (S.hook) { const w = Math.sin(t * 2.6) * 0.05; c = 0.1; T.tw = 0.35 + w; T.hipTw = 0.2 - w; T.look = 0.95; T.nod = -0.05; T.hip.set(0.02, base + 0.05, -0.02); this.torso(T, 0, 0.04 + w, 0.06); hr = 22; }
     if (this.cheer > 0) { this.cheer -= dt; const w = Math.sin(t * 13) * 0.06; aF = [0.16, 0.42 + w, 0.1]; aB = [0.2, 0.05 - w, 0.1]; hr = 12; T.look *= 0.7; }
     if (this.toss && !S.flip && !S.grab) { const w = Math.sin(t * 26); aF = [0.24, 0.16 + 0.22 * w, 0.24 - 0.12 * w]; hr = 26; }      // throwing paint
-    this.hand(T, 1, ...aF); this.hand(T, -1, ...aB); if (gF) T.hF.copy(gF); if (gB) T.hB.copy(gB);
+    this.hand(T, 1, ...aF); this.hand(T, -1, ...aB); if (S.hook) { T.hF.set(0.1, HOLD, 0); T.hB.set(-0.1, HOLD, 0); } if (gF) T.hF.copy(gF); if (gB) T.hB.copy(gB);
     this.blend(dt, rate, hr, feet.att && !push && this.still <= 0.35 ? 60 : 24);
   }
 
   face(dt, S, C) {
-    if (!this.body.rag || dt <= 0) return; const v = C.vel, p = this.pv || (this.pv = { x: v.x, y: v.y, z: v.z, a: [0, 0, 0] }), c = Math.cos(S.th), s = Math.sin(S.th), k = 1 - Math.exp(-22 * dt), cl = q => clamp(q, -26, 26);
+    if (!this.body.alive || dt <= 0) return; const v = C.vel, p = this.pv || (this.pv = { x: v.x, y: v.y, z: v.z, a: [0, 0, 0] }), c = Math.cos(S.th), s = Math.sin(S.th), k = 1 - Math.exp(-22 * dt), cl = q => clamp(q, -26, 26);
     const ax = cl((v.x - p.x) / dt), ay = cl((v.y - p.y) / dt), az = cl((v.z - p.z) / dt); p.x = v.x; p.y = v.y; p.z = v.z; p.a[0] += (-ax * s + ay * c - p.a[0]) * k; p.a[1] += (ax * c + ay * s - p.a[1]) * k; p.a[2] += (az - p.a[2]) * k;
     const bail = S.bailT > 0, wob = Math.max(Math.abs(S.grind || S.manual ? S.bal || 0 : 0) - 0.55, 0) * 2.2, air = S.air ? ss(0.12, 0.35, S.airT) : 0, fun = this.cheer > 0 ? 1 : S.flip || S.grab ? 0.9 : S.grind || S.manual ? 0.5 : air * 0.6 + ss(7, 12, C.moving) * 0.4, stride = S.foot ? Math.sin(TAU * 2 * this.ph) * Math.min(6, C.moving * 1.4) : 0, hold = S.grab ? { Indy: 'B', Melon: 'F', Method: 'F', Nosegrab: 'F', Tailgrab: 'B', Stalefish: 'B', 'Crail Grab': 'B', Airwalk: 'F', Benihana: 'B' }[S.grab.name] || 'FB' : '', free = wob > 0.25 ? 'splay' : S.air || S.grind || S.manual || C.moving > 9 ? 'open' : 'relax',
-      hand = n => bail ? 'splay' : hold.includes(n) ? 'grab' : S.foot ? (S.climb > 0 ? 'grab' : S.fair ? 'open' : n === 'B' ? 'hold' : C.moving > 2.5 ? 'fist' : 'relax') : this.toss && n === 'F' ? 'grab' : this.cheer > 0 ? 'fist' : this.menu ? 'relax' : free;
+      hand = n => bail ? 'splay' : S.hook && (n === 'F' || !S.foot) ? 'grab' : hold.includes(n) ? 'grab' : S.foot ? (S.climb > 0 ? 'grab' : S.fair ? 'open' : n === 'B' ? 'hold' : C.moving > 2.5 ? 'fist' : 'relax') : this.toss && n === 'F' ? 'grab' : this.cheer > 0 ? 'fist' : this.menu ? 'relax' : free;
     STYLE.rag.animateFace(this.body, dt, { happy: this.menu ? 0.22 + 0.2 * Math.max(0, Math.sin(this.t * 0.5)) : bail ? 0 : fun * (1 - Math.min(1, wob)), shout: bail ? (S.bailT > 0.5 ? 1 : 0.4) : Math.min(0.8, wob), wide: bail ? 1 : Math.min(1, wob + air * 0.35), squint: S.charge > 0 ? 1 : 0, look: this.menu ? [clamp(-this.E.look * 0.3, -0.35, 0.35), 0.02] : null, ax: p.a[0] - (C.steer || 0) * Math.min(8, C.moving), az: p.a[1], ay: p.a[2] * 0.5 + stride, hF: hand('F'), hB: hand('B') });
   }
 
@@ -158,7 +161,8 @@ export class Rider {
     if (cl) { T.fF.set(0.13, 0.2 + 0.3 * cl, 0.16); T.fB.set(-0.1, SOLE + 0.02, -0.12 * cl); T.hip.set(0, 0.86 - 0.3 * cl, 0.02); this.torso(T, 0, 0, 0.35 + 0.6 * cl); aF = [0.05, -0.38 + 0.1 * cl, 0.36]; rate = 30; hr = 26; }
     if (this.cheer > 0) { this.cheer -= dt; aF = [0.12, 0.44 + 0.06 * Math.sin(t * 13), 0.08]; }
     if (this.toss) { const w = Math.sin(t * 26); aF = [0.2, 0.16 + 0.22 * w, 0.24 - 0.12 * w]; hr = 26; }
-    this.hand(T, 1, ...aF); this.hand(T, -1, 0.065, -0.45, 0.05);
+    if (S.hook) { const w = Math.sin(t * 2.6) * 0.06; T.fF.set(0.09, 0.2, 0.1 + w); T.fB.set(-0.09, 0.12, -0.16 - w); T.pF = 0.35; T.pB = 0.75; T.hip.set(0, 0.97, -0.02); this.torso(T, 0, 0, 0.05); hr = 22; }
+    this.hand(T, 1, ...aF); this.hand(T, -1, 0.065, -0.45, 0.05); if (S.hook) T.hF.set(0.04, HOLD, 0.02);
     this.blend(dt, rate, hr, 40);
     const h = this.E.hB, bx = V3(0, 0.16, 1).normalize(), by = V3(1, 0.06, 0).normalize(), bz = V3().crossVectors(bx, by).normalize(); by.crossVectors(bz, bx);
     const m = new THREE.Matrix4().makeBasis(bx, by, bz), q = Q4().setFromRotationMatrix(m), root = this.body.root.quaternion, pos = V3(h.x - 0.012, h.y + 0.085, h.z + 0.04).applyQuaternion(root);

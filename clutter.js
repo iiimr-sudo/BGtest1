@@ -163,7 +163,7 @@ class GB {
   }
 }
 
-export function buildClutter({ D, L, level, ground, insideBuilding, stairInfo, roofAt, roofZ, ROOFS, LEDGES, RAILS, FURN, spawns, seed = 20251208 }) {
+export function buildClutter({ D, L, level, ground, insideBuilding, stairInfo, roofAt, roofZ, ROOFS, LEDGES, RAILS, FURN, roadFar, spawns, seed = 20251208 }) {
   const t0 = performance.now(), r = rng(seed), A = makeAtlas(rng(seed + 1)), uv = A.uv;
   const gb = new GB(), pb = new GB(), solids = [], grinds = [];
   const C = h => new THREE.Color(h);
@@ -196,7 +196,7 @@ export function buildClutter({ D, L, level, ground, insideBuilding, stairInfo, r
     const P = [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [cx + ux * a * hu - uy * b * hn, cy + uy * a * hu + ux * b * hn]);
     let curb = null, zl = 1e9, zh = -1e9;
     for (const [x, y] of P) {
-      if (!pointOK(x, y)) return null;
+      if (!pointOK(x, y) || (roadFar && roadFar(x, y) < 0.1)) return null;      // nothing stands in the road
       const g = ground(x, y); if (g.li >= 0) return null;
       if (curb === null) curb = g.curb; else if (curb !== g.curb) return null;
       zl = Math.min(zl, g.z); zh = Math.max(zh, g.z);
@@ -212,7 +212,8 @@ export function buildClutter({ D, L, level, ground, insideBuilding, stairInfo, r
 
   const CRATE = ['#a5443a', '#c39c46', '#44678e', '#4f7f5a', '#cbc4b2'], BIN = ['#5c7d66', '#7f8382', '#5d7a96', '#62625f', '#955c50'], w = rng(seed + 2);      // w: dice for looks only; r also decides what stands where
   const at = (cx, cy, ex, ey) => (a, b, z) => [cx + ex * a - ey * b, cy + ey * a + ex * b, z];
-  const crate = (cx, cy, z0, ux, uy, yaw, col, top) => {      // four sides with holes, a rim, a floor, and bottles in some of them
+  const places = []; let face = 0; const thing = (name, x, y, z, yaw = 0, c = null, s = null) => places.push({ name, x, y, z, a: face + yaw, c: c && c.clone(), s });
+  const crate = (cx, cy, z0, ux, uy, yaw, col, top) => { thing('crate', cx, cy, z0, yaw, col);      // four sides with holes, a rim, a floor, and bottles in some of them
     const c = Math.cos(yaw), s = Math.sin(yaw), P = at(cx, cy, ux * c - uy * s, uy * c + ux * s), l = 0.2, d = 0.15, h = 0.28, Q = [[-l, -d], [l, -d], [l, d], [-l, d]]; gb.as('cut');
     for (let k = 0; k < 4; k++) { const [a, b] = Q[k], [e, f] = Q[(k + 1) % 4], u = 1.03; gb.face(P(a, b, z0), P(e, f, z0), P(e, f, z0 + h), P(a, b, z0 + h), uv.crate, col, 0.72); gb.face(P(a * u, b * u, z0 + h - 0.026), P(e * u, f * u, z0 + h - 0.026), P(e * u, f * u, z0 + h + 0.004), P(a * u, b * u, z0 + h + 0.004), uv.plain, col, 0.9); }
     gb.face(P(-l, -d, z0 + 0.012), P(l, -d, z0 + 0.012), P(l, d, z0 + 0.012), P(-l, d, z0 + 0.012), uv.plain, col.clone().multiplyScalar(0.35)); if (top && w() < 0.6) gb.face(P(-l, -d, z0 + h - 0.05), P(l, -d, z0 + h - 0.05), P(l, d, z0 + h - 0.05), P(-l, d, z0 + h - 0.05), uv.tops, C('#ffffff'));
@@ -235,7 +236,7 @@ export function buildClutter({ D, L, level, ground, insideBuilding, stairInfo, r
       const out = [], n = 1 + (r() < 0.5 ? 1 : 0);
       for (let i = 0; i < n; i++) {
         const col = C(BIN[(r() * BIN.length) | 0]), yaw = (r() - 0.5) * 0.2;
-        out.push({ a: (i - (n - 1) / 2) * 0.68, b: 0.2 + 0.37, hu: 0.31, hn: 0.38, h: 1.0, draw(cx, cy, z0, ux, uy) {
+        out.push({ a: (i - (n - 1) / 2) * 0.68, b: 0.2 + 0.37, hu: 0.31, hn: 0.38, h: 1.0, draw(cx, cy, z0, ux, uy) { thing('bin', cx, cy, z0, yaw, col);
           const cs = Math.cos(yaw), sn = Math.sin(yaw), ex = ux * cs - uy * sn, ey = uy * cs + ux * sn, P = at(cx, cy, ex, ey), lid = col.clone().multiplyScalar(0.88), Q = [[-1, -1], [1, -1], [1, 1], [-1, 1]], body = (z1, z2, a1, b1, a2, b2, m, k) => { for (let i = 0; i < 4; i++) { const p = Q[i], q = Q[(i + 1) % 4]; gb.face(P(p[0] * a1, p[1] * b1, z1), P(q[0] * a1, q[1] * b1, z1), P(q[0] * a2, q[1] * b2, z2), P(p[0] * a2, p[1] * b2, z2), m, col, k); } };
           gb.as('cut'); body(z0 + 0.07, z0 + 0.90, 0.215, 0.255, 0.275, 0.335, uv.bin, 0.8); body(z0 + 0.88, z0 + 0.93, 0.292, 0.352, 0.292, 0.352, uv.plain, 0.85); gb.face(P(-0.292, -0.352, z0 + 0.93), P(0.292, -0.352, z0 + 0.93), P(0.292, 0.352, z0 + 0.93), P(-0.292, 0.352, z0 + 0.93), uv.plain, lid);      // narrower at the foot
           { const a = 0.305, y0 = -0.385, y1 = 0.33, zf = z0 + 0.945, zb = z0 + 0.975, T = [P(-a, y0, zf), P(a, y0, zf), P(a, y1, zb), P(-a, y1, zb)], M = [P(-a * 0.82, y0 + 0.07, zf + 0.032), P(a * 0.82, y0 + 0.07, zf + 0.032), P(a * 0.82, y1 - 0.06, zb + 0.025), P(-a * 0.82, y1 - 0.06, zb + 0.025)]; gb.face(...M, uv.plain, lid); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; gb.face(T[i], T[j], M[j], M[i], uv.plain, lid, 0.85); gb.face([T[i][0], T[i][1], T[i][2] - 0.03], [T[j][0], T[j][1], T[j][2] - 0.03], T[j], T[i], uv.plain, lid, 0.8); } }      // a domed lid with a lip
@@ -247,7 +248,7 @@ export function buildClutter({ D, L, level, ground, insideBuilding, stairInfo, r
       if (r() < 0.55) {                                         // rubbish bags next to them (soft: no collision)
         const nb = 1 + (r() * 3 | 0), side = r() < 0.5 ? -1 : 1;
         for (let i = 0; i < nb; i++) out.push({ soft: true, a: side * (n * 0.34 + 0.3 + i * 0.4), b: 0.45 + (r() - 0.5) * 0.2, hu: 0.25, hn: 0.25, h: 0.45, draw(cx, cy, z0) {
-          const col = C(r() < 0.8 ? '#2a2a2b' : '#5a6880'), a0 = r();
+          const col = C(r() < 0.8 ? '#2a2a2b' : '#5a6880'), a0 = r(); thing('rubbish-bag', cx, cy, z0, a0 * 6.28, null, [0.9 + a0 * 0.2, 0.9 + a0 * 0.2, 0.86 + a0 * 0.2]);
           const n = 9, Z = [0, 0.07, 0.17, 0.28, 0.36, 0.405, 0.45], Rr = [0.17, 0.235, 0.255, 0.20, 0.10, 0.03, 0.06], G = Z.map((q, j) => Array.from({ length: n }, (_, i) => { const a = (i + a0 + (j % 2) * 0.5) / n * 6.2832, R = Rr[j] * (j > 4 ? 0.7 + 0.6 * w() : 0.84 + 0.3 * w()); return [cx + Math.cos(a) * R, cy + Math.sin(a) * R * 0.95, z0 + q + (j && j < 5 ? (w() - 0.5) * 0.05 : 0)]; })); gb.as('gloss', true);
           for (let j = 0; j + 1 < Z.length; j++) for (let i = 0; i < n; i++) { const i2 = (i + 1) % n, p = [G[j][i], G[j][i2], G[j + 1][i2], G[j + 1][i]]; gb.quad(p, norm(cross(sub(p[2], p[0]), sub(p[3], p[1]))), uv.plain, col, 0.85); }
         } });
@@ -261,9 +262,9 @@ export function buildClutter({ D, L, level, ground, insideBuilding, stairInfo, r
       for (const [hu, hn, h] of sz) {
         const yaw = (r() - 0.5) * 0.7, tint = C('#ffffff').multiplyScalar(0.8 + r() * 0.2), top = r() < 0.3;
         out.push({ a: a + hu, b: 0.18 + Math.max(hu, hn), hu: Math.max(hu, hn) + 0.03, hn: Math.max(hu, hn) + 0.03, h: top ? h + 0.3 : h, draw(cx, cy, z0, ux, uy) {
-          const open = !top && w() < 0.55, cs = Math.cos(yaw), sn = Math.sin(yaw), P = at(cx, cy, ux * cs - uy * sn, uy * cs + ux * sn); gb.as('card'); tbox(cx, cy, z0, ux, uy, yaw, hu, hn, h, { side: uv.card, top: open ? uv.plain : uv.card }, tint);
+          const open = !top && w() < 0.55; thing(open ? 'box-open' : 'box', cx, cy, z0, yaw, tint, [hu * 4, hn * 5, h * 2.5]); const cs = Math.cos(yaw), sn = Math.sin(yaw), P = at(cx, cy, ux * cs - uy * sn, uy * cs + ux * sn); gb.as('card'); tbox(cx, cy, z0, ux, uy, yaw, hu, hn, h, { side: uv.card, top: open ? uv.plain : uv.card }, tint);
           if (open) { const z = z0 + h + 0.003; gb.face(P(-hu * 0.96, -hn * 0.95, z), P(hu * 0.96, -hn * 0.95, z), P(hu * 0.96, hn * 0.95, z), P(-hu * 0.96, hn * 0.95, z), uv.plain, C('#2a2019')); for (const [a, b, e, f, nx, ny] of [[-hu, -hn, hu, -hn, 0, -1], [hu, hn, -hu, hn, 0, 1], [hu, -hn, hu, hn, 1, 0], [-hu, hn, -hu, -hn, -1, 0]]) { const t = -0.9 + w() * 1.9, o = Math.cos(t) * hn * 0.9, u = Math.sin(t) * hn * 0.9; gb.face(P(a, b, z0 + h), P(e, f, z0 + h), P(e + nx * o, f + ny * o, z0 + h + u), P(a + nx * o, b + ny * o, z0 + h + u), uv.card, tint, 0.92); } }      // left open, flaps every which way
-          gb.as('card'); if (top) tbox(cx + (r() - 0.5) * 0.06, cy + (r() - 0.5) * 0.06, z0 + h, ux, uy, yaw + (r() - 0.5) * 0.8, hu * 0.7, hn * 0.8, 0.3, { side: uv.card, top: uv.card }, tint.clone().multiplyScalar(0.92));
+          gb.as('card'); if (top) thing('box', cx, cy, z0 + h, yaw + 0.3, tint, [hu * 2.8, hn * 4, 0.75]); if (top) tbox(cx + (r() - 0.5) * 0.06, cy + (r() - 0.5) * 0.06, z0 + h, ux, uy, yaw + (r() - 0.5) * 0.8, hu * 0.7, hn * 0.8, 0.3, { side: uv.card, top: uv.card }, tint.clone().multiplyScalar(0.92));
         } });
         a += hu * 2 + 0.05;
       }
@@ -275,7 +276,7 @@ export function buildClutter({ D, L, level, ground, insideBuilding, stairInfo, r
         const tall = r() < 0.4, leaf = C(['#ffffff', '#cfe8b0', '#a8d090'][(r() * 3) | 0]);
         out.push({ a: (i - (n - 1) / 2) * 0.62, b: 0.18 + 0.24, hu: 0.25, hn: 0.25, h: 0.43, draw(cx, cy, z0) {
           gb.as('stone', true); gb.prism(cx, cy, z0, z0 + 0.36, 0.15, 0.21, 12, uv.pot, C('#ffffff')); gb.prism(cx, cy, z0 + 0.34, z0 + 0.42, 0.232, 0.24, 12, uv.pot, C('#ffe8dc')); gb.prism(cx, cy, z0 + 0.36, z0 + 0.385, 0.21, 0.21, 10, uv.plain, C('#3b2e24'), uv.plain);
-          const a0 = r(), hh = tall ? 0.75 : 0.42;
+          const a0 = r(), hh = tall ? 0.75 : 0.42; thing(tall ? 'flower-pot-tall' : 'flower-pot', cx, cy, z0, a0 * 6.28);
           gb.as('sign'); for (let k = 0; k < 6; k++) { const a = a0 + k * 1.047 + w() * 0.3, c = Math.cos(a), s = Math.sin(a), W = 0.30 + 0.06 * w(), H2 = hh * (0.85 + 0.35 * w()) + 0.12, t = 0.10 + 0.16 * w(), P = (e, u) => [cx + c * (0.04 + t * u) - s * e * W, cy + s * (0.04 + t * u) + c * e * W, z0 + 0.37 + u * H2]; gb.quad([P(-1, 0), P(1, 0), P(1, 1), P(-1, 1)], norm([c * 0.5, s * 0.5, 0.9]), uv.leaf, leaf, 0.7); }
         } });
       }
@@ -284,7 +285,7 @@ export function buildClutter({ D, L, level, ground, insideBuilding, stairInfo, r
     sign() {
       const th = 0.21, L2 = 0.45;                               // legs splayed 12 degrees each side
       return [{ a: 0, b: 0.95, hu: 0.3, hn: 0.22, h: 0.88, draw(cx, cy, z0, ux, uy) {
-        const nx = -uy, ny = ux, cz = z0 + L2 * Math.cos(th); gb.as('sign');
+        const nx = -uy, ny = ux, cz = z0 + L2 * Math.cos(th); gb.as('sign'); thing('board-sign', cx, cy, z0);
         for (const s of [-1, 1]) {
           const up = [-nx * s * Math.sin(th), -ny * s * Math.sin(th), Math.cos(th)], fn = [nx * s * Math.cos(th), ny * s * Math.cos(th), Math.sin(th)];
           const c = [cx + nx * s * L2 * Math.sin(th), cy + ny * s * L2 * Math.sin(th), cz];
@@ -295,13 +296,13 @@ export function buildClutter({ D, L, level, ground, insideBuilding, stairInfo, r
     cones() {
       const out = [], n = 2 + (r() * 2 | 0);
       for (let i = 0; i < n; i++) out.push({ a: (i - (n - 1) / 2) * 0.55, b: 0.5, hu: 0.19, hn: 0.19, h: 0.55, draw(cx, cy, z0, ux, uy) {
-        gb.as('cut'); tbox(cx, cy, z0, ux, uy, r(), 0.18, 0.18, 0.035, { side: uv.plain }, C('#33302d'));
+        thing('cone', cx, cy, z0, cx * 7); gb.as('cut'); tbox(cx, cy, z0, ux, uy, r(), 0.18, 0.18, 0.035, { side: uv.plain }, C('#33302d'));
         gb.as('cut', true); gb.prism(cx, cy, z0 + 0.035, z0 + 0.55, 0.14, 0.026, 12, uv.cone, C('#ffffff')); gb.prism(cx, cy, z0 + 0.03, z0 + 0.06, 0.165, 0.145, 12, uv.plain, C('#a8553a'));
       } });
       return out;
     },
     barrier() {                                                 // low concrete barrier, grindable on its top edges
-      return [{ a: 0, b: 0.9, hu: 0.95, hn: 0.25, h: 0.5, grind: true, draw(cx, cy, z0, ux, uy) {
+      return [{ a: 0, b: 0.9, hu: 0.95, hn: 0.25, h: 0.5, grind: true, draw(cx, cy, z0, ux, uy) { thing('barrier', cx, cy, z0);
         gb.as('stone'); tbox(cx, cy, z0 - 0.04, ux, uy, 0, 0.95, 0.25, 0.54, { side: uv.conc, end: uv.hazard, top: uv.conc }, C('#e6e0d4')); gb.as('metal'); const P = at(cx, cy, ux, uy), t = z0 + 0.503, k = C('#8f8b84'); for (const s of [-1, 1]) { gb.face(P(-0.95, s * 0.252, t), P(0.95, s * 0.252, t), P(0.95, s * 0.215, t), P(-0.95, s * 0.215, t), uv.plain, k); gb.face(P(-0.95, s * 0.253, t - 0.037), P(0.95, s * 0.253, t - 0.037), P(0.95, s * 0.253, t), P(-0.95, s * 0.253, t), uv.plain, k); }      // steel along the edges, worn bright
       } }];
     },
@@ -345,6 +346,7 @@ export function buildClutter({ D, L, level, ground, insideBuilding, stairInfo, r
       return z0 === null ? null : { it, cx, cy, z0 };
     });
     if (ok.some((o, k) => !o && !items[k].soft)) continue;
+    face = Math.atan2(sp.nx, -sp.ny);
     for (const o of ok) {
       if (!o) continue;
       gb.gz = o.z0; o.it.draw(o.cx, o.cy, o.z0 - 0.01, sp.ux, sp.uy);
@@ -404,14 +406,14 @@ export function buildClutter({ D, L, level, ground, insideBuilding, stairInfo, r
       gb.box([x, y, z + 0.1], [0.6, 0, 0], [0, 0.6, 0], [0, 0, 0.1], { side: uv.conc, top: uv.conc }, C('#d8d2c6'));        // plinth
       gb.as('cut', true); gb.prism(x, y, z + 0.2, z + 1.25, 0.56, 0.5, 10, uv.tank, col, uv.tank, a0);
       gb.prism(x, y, z + 1.25, z + 1.32, 0.22, 0.22, 10, uv.plain, col.clone().multiplyScalar(0.8), uv.plain, a0);
-      solid(x, y, 1, 0, 0.58, 0.58, z + 1.3); tanks++; roofSpots.push(['tank', x, y, z]);
+      solid(x, y, 1, 0, 0.58, 0.58, z + 1.3); tanks++; roofSpots.push(['tank', x, y, z]); face = 0; thing('water-tank', x, y, z, a0 * 6.28);
     } else {
       if (aerials >= 30) return;
       const [x, y, z] = cand.reduce((a, b) => (b[2] > a[2] ? b : a)), yaw = r() * Math.PI, ux = Math.cos(yaw), uy = Math.sin(yaw), col = C('#8a9096'); gb.gz = z - 9; gb.as('sign');
       gb.box([x, y, z + 1.2], [0.025, 0, 0], [0, 0.025, 0], [0, 0, 1.25], { side: uv.plain }, col);
       [[1.7, 0.55], [1.95, 0.42], [2.2, 0.3]].forEach(([h, l]) => gb.box([x, y, h + z], [ux * l, uy * l, 0], [-uy * 0.015, ux * 0.015, 0], [0, 0, 0.015], { side: uv.plain }, col));
       gb.box([x + ux * 0.25, y + uy * 0.25, z + 2.05], [ux * 0.3, uy * 0.3, 0], [-uy * 0.012, ux * 0.012, 0], [0, 0, 0.012], { side: uv.plain }, col);
-      aerials++; roofSpots.push(['aerial', x, y, z]);
+      aerials++; roofSpots.push(['aerial', x, y, z]); face = 0; thing('aerial', x, y, z - 0.03, yaw);
     }
   });
 
@@ -423,5 +425,5 @@ export function buildClutter({ D, L, level, ground, insideBuilding, stairInfo, r
     const m2 = new THREE.Mesh(pb.build(), pm); m2.receiveShadow = true; group.add(m2);
   }
   const stats = { clusters: placed.length, ...tally, solids: solids.length, grindEdges: grinds.length, posters: nPost, tanks, aerials, tris, ms: Math.round(performance.now() - t0) };
-  return { group, solids, grinds, stats, placed, posterSpots, roofSpots };
+  return { group, solids, grinds, stats, placed, posterSpots, roofSpots, places, stand: [m1] };
 }

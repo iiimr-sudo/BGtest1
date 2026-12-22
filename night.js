@@ -1,10 +1,19 @@
 import * as THREE from 'three';
 import { CRAFT_PARS, craftGlsl } from './felt.js';
 
-export const LAMP = { uNight: { value: 0 }, tLamp: { value: null }, uLampR: { value: new THREE.Vector4(0, 0, 1, 1) }, uFelt: { value: 0 }, tFelt: { value: null }, uWeave: { value: 1 } };
+export const LAMP = { uNight: { value: 0 }, tLamp: { value: null }, uLampR: { value: new THREE.Vector4(0, 0, 1, 1) }, uFelt: { value: 0 }, tFelt: { value: null }, uWeave: { value: 1 }, uPow: { value: 1 }, uWet: { value: 0 }, uRain: { value: 0 }, uWT: { value: 0 }, uSkyC: { value: new THREE.Color(0.5, 0.55, 0.6) } };      // uPow: 0 in a blackout; uWet, uRain: events.js
 export const OWN = { value: 0 };
-export const LAMP_GLSL = `uniform float uNight; uniform sampler2D tLamp; uniform vec4 uLampR;
-vec3 lampAt(vec2 g){ vec2 u = vec2((g.x - uLampR.x) / uLampR.z, (g.y - uLampR.y) / uLampR.w); return texture2D(tLamp, clamp(u, 0.0, 1.0)).rgb; }`;
+export const LAMP_GLSL = `uniform float uNight, uPow, uWet, uRain, uWT; uniform vec3 uSkyC; uniform sampler2D tLamp; uniform vec4 uLampR;
+vec3 lampAt(vec2 g){ vec2 u = vec2((g.x - uLampR.x) / uLampR.z, (g.y - uLampR.y) / uLampR.w); return texture2D(tLamp, clamp(u, 0.0, 1.0)).rgb; }
+float wh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1.0, 0.0)), f.x), mix(wh(i + vec2(0.0, 1.0)), wh(i + vec2(1.0, 1.0)), f.x), f.y); }`;
+const WET = `
+if (uWet > 0.004) { vec3 wG = inverseTransformDirection(nonPerturbedNormal, viewMatrix), wV = normalize(cameraPosition - vLampW); float wu = smoothstep(0.78, 0.96, wG.y), felt = step(0.5, uFelt), wd = length(cameraPosition - vLampW);
+  outgoingLight *= 1.0 - uWet * mix(0.10 + 0.32 * wu, 0.16 * wu, felt);
+  if (wu > 0.0 && felt < 0.5) { vec2 g = vLampW.xz; float pn = wn(g * 0.42) * 0.62 + wn(g * 1.3 + 7.0) * 0.28 + wn(g * 4.1) * 0.10, pud = smoothstep(0.60 - 0.14 * uWet, 0.70 - 0.10 * uWet, pn) * wu; vec3 nn = normalize(mix(inverseTransformDirection(normal, viewMatrix), wG, 0.35 + 0.65 * pud));
+    if (uRain > 0.05 && wd < 22.0) { vec2 q = g * 3.2, c = floor(q); float h = wh(c), t = fract(uWT * 1.4 + h * 7.0); vec2 o = fract(q) - 0.5 - (vec2(wh(c + 3.1), wh(c + 9.7)) - 0.5) * 0.4; float r = length(o), ring = sin((r - t * 0.45) * 42.0) * smoothstep(0.09, 0.0, abs(r - t * 0.45)) * (1.0 - t) * uRain * step(h, 0.75); nn = normalize(nn + vec3(o.x, 0.0, o.y) / (r + 0.01) * ring * (0.16 + 0.5 * pud) * smoothstep(22.0, 8.0, wd)); }
+    float ct = 1.0 - clamp(dot(nn, wV), 0.0, 1.0), fr = mix(0.03 + 0.62 * pow(ct, 5.0), 0.07 + 0.80 * ct * ct * ct, pud), gl = uWet * wu * mix(0.62, 1.0, pud); vec3 wR = reflect(-wV, nn); outgoingLight = mix(outgoingLight, mix(uSkyC * vec3(0.34, 0.33, 0.33), uSkyC, smoothstep(0.10, 0.62, wR.y + 0.10 * (pn - 0.5))), clamp(fr, 0.0, 0.86) * gl);
+    if (uNight > 0.001) outgoingLight += lampAt(vec2(vLampW.x, -vLampW.z) + vec2(wR.x, -wR.z) * 3.2) * uNight * uPow * gl * (0.10 + 0.75 * fr); } }`;
 
 export function bakeLamps(lights, rings, [x0, y0, x1, y1], ppm = 2) {
   const c = document.createElement('canvas'); c.width = Math.round((x1 - x0) * ppm); c.height = Math.round((y1 - y0) * ppm); const g = c.getContext('2d');
@@ -33,7 +42,7 @@ lampW = instanceMatrix * lampW;
 vLampW = (modelMatrix * lampW).xyz;`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLampW;${mv ? '\nvarying vec3 vLampO, vLampN;' : ''}\n${LAMP_GLSL}${m.userData.body ? '' : '\n' + CRAFT_PARS}`).replace('#include <lights_physical_fragment>', (m.userData.body ? '' : craftGlsl(mv)) + '#include <lights_physical_fragment>').replace('#include <opaque_fragment>', `
 if (uNight > 0.001) { vec3 lnW = inverseTransformDirection(normal, viewMatrix); vec3 lampL = lampAt(vec2(vLampW.x, -vLampW.z) + vec2(lnW.x, -lnW.z) * 0.8);
-  outgoingLight += diffuseColor.rgb * lampL * uNight * 1.5 * (0.75 + 0.25 * lnW.y)${H ? ` * mix(1.0, 0.12, smoothstep(2.6, 7.5, ${H}))` : ''}; }
+  outgoingLight += diffuseColor.rgb * lampL * uNight * uPow * 1.5 * (0.75 + 0.25 * lnW.y)${H ? ` * mix(1.0, 0.12, smoothstep(2.6, 7.5, ${H}))` : ''}; }${m.userData.body || mv ? '' : WET}
 #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => 'lamp|' + key; m.needsUpdate = true;

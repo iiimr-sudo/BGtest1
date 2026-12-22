@@ -3,7 +3,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Body, STYLE } from './body.js';
 import { gait, solvePose } from './rider.js';
 import { passerby } from './cast.js';
+import { who, build, FOLK } from './folk.js';
+import { wearBoth, bare, detail } from './model.js';
 
+const BARE = { quality: 0.12, sheet: 32 };      // what hides under a model
 const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 function rng(s) { let a = (s * 2654435761) >>> 0 || 1; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -14,8 +17,9 @@ export class Life {
     this.roads = L.roads.filter(o => o.c !== 'steps').map(o => { const pts = [], d = [0]; for (let i = 0; i < o.p.length; i += 2) pts.push([o.p[i], o.p[i + 1]]); for (let i = 1; i < pts.length; i++) d.push(d[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, d, len: d[d.length - 1], w: o.w || 4, road: o.c === 'road', lane: FURN.lanes ? FURN.lanes[L.roads.indexOf(o)] : null }; }).filter(o => o.len > 12);
     this.clear = (x, y, m) => !insideBuilding(x, y) && !stairInfo(x, y, 0.6) && !RAILS.some(q => q.kind !== 3 && q.kind !== 5 && seg(x, y, q.ax, q.ay, q.bx, q.by) < m) && !LEDGES.some(q => seg(x, y, q.ax, q.ay, q.bx, q.by) < q.w / 2 + m) && [0, 1, 2, 3, 4, 5].every(k => !insideBuilding(x + Math.cos(k * 1.05) * m, y + Math.sin(k * 1.05) * m));
     this.people = []; const nW = LOW ? 7 : 17, nP = LOW ? 4 : 8, opt = { quality: LOW ? 0.42 : 0.5, sheet: LOW ? 256 : 512, shells: 0 };
-    const mk = (type, o) => { const spec = passerby(r, type), b = new Body(spec, { ...opt, height: (spec.fem ? 0.90 : 0.96) + r() * 0.09 }); this.group.add(b.root); const p = { b, spec, E: { hip: V3(0, 0.93, 0), lean: V3(0, 0.5, 0.03), tw: 0, hipTw: 0, fF: V3(0.09, 0.05, 0), fB: V3(-0.09, 0.05, 0), yF: 0.15, yB: -0.15, pF: 0, pB: 0, hF: V3(), hB: V3(), look: 0, nod: 0 }, ph: r() * 3, sp: 1.05 + r() * 0.5, cheer: 0, jump: 0, x: 0, y: 0, z: 0, th: 0, off: 0, seed: r() * 100, v: 0, ...o }; this.people.push(p); return p; };
-    this.npc = (type, x, y, th) => mk(type, { kind: 'chat', npc: true, hx: x, hy: y, hth: th, x, y, th, bx: x, by: y, z: H(x, y) });      // someone who gives you a job (jobs.js)
+    this.opt = opt; const mk = (type, o) => { const spec = passerby(r, type), id = who(type, this.people.length, o.part), b = new Body(id ? { ...spec, ...build(id) } : spec, { ...opt, ...(id ? BARE : null), height: (spec.fem ? 0.90 : 0.96) + r() * 0.09 }); if (id) wearBoth(b, FOLK.now[id].near, FOLK.now[id].far); this.group.add(b.root); const p = { b, spec, type, id, n: this.people.length, E: { hip: V3(0, 0.93, 0), lean: V3(0, 0.5, 0.03), tw: 0, hipTw: 0, fF: V3(0.09, 0.05, 0), fB: V3(-0.09, 0.05, 0), yF: 0.15, yB: -0.15, pF: 0, pB: 0, hF: V3(), hB: V3(), look: 0, nod: 0 }, ph: r() * 3, sp: 1.05 + r() * 0.5, cheer: 0, jump: 0, x: 0, y: 0, z: 0, th: 0, off: 0, seed: r() * 100, v: 0, ...o }; this.people.push(p); return p; };
+    this.npc = (type, x, y, th, part) => mk(type, { part, kind: 'chat', npc: true, hx: x, hy: y, hth: th, x, y, th, bx: x, by: y, z: H(x, y) });      // someone who gives you a job (jobs.js)
+    this.driver = (type, part) => { const p = mk(type, { part, kind: 'cart', on: false }); p.b.root.visible = false; return p; };      // sits in a cart (events.js) and is moved from there
     for (let i = 0; i < nW; i++) mk(['student', undefined, undefined, 'ruana', undefined, 'elder', 'student'][i % 7], { kind: 'walk', gone: true });
     const spots = []; for (let k = 0; k < 400 && spots.length < Math.ceil(nP / 2); k++) { const a = r() * TAU, d = 6 + r() * 15, x = P0.x + Math.cos(a) * d, y = P0.y + Math.sin(a) * d; if (!this.clear(x, y, 1.5) || avoid(x, y) || Math.abs(H(x + 1, y) - H(x - 1, y)) > 0.3 || spots.some(s => Math.hypot(s[0] - x, s[1] - y) < 7) || Math.hypot(x - P0.x, y - P0.y) < 5) continue; spots.push([x, y, r() * TAU]); }
     spots.forEach(([x, y, a], i) => { for (const s of [0, 1]) { if (this.people.length >= nW + nP) return; mk(i % 2 && s ? 'student' : i === 0 && s ? 'ruana' : undefined, { kind: 'chat', hx: x + Math.cos(a + s * Math.PI) * 0.55, hy: y + Math.sin(a + s * Math.PI) * 0.55, hth: a + (s ? 0 : Math.PI) + (r() - 0.5) * 0.4 }); } });
@@ -47,13 +51,14 @@ export class Life {
     this.t += dt; const t = this.t, first = !this.started; this.started = true; let calls = 0;
     const vx = S.air ? S.vx : Math.cos(S.th) * (S.v || 0), vy = S.air ? S.vy : Math.sin(S.th) * (S.v || 0);
     for (const p of this.people) {
+      if (p.kind === 'cart') { this.drive(p, dt, S, t); continue; }
       if (p.gone || (p.kind === 'walk' && Math.hypot(p.x - S.x, p.y - S.y) > 86)) { if (!this.place(p, S, first)) { p.gone = true; p.b.root.visible = false; continue; } }
       const dx = p.x - S.x, dy = p.y - S.y, d = Math.hypot(dx, dy), vis = d < 80; p.b.root.visible = vis; if (!vis && p.kind === 'chat') continue;
       let v = 0, th = p.th;
       const close = (vx * dx + vy * dy) / (moving + 0.01), miss = Math.abs(-vy * dx + vx * dy) / (moving + 0.01); let dodge = 0;
       if (Math.abs(p.z + 0.5 - S.z) < 2 && moving > 2 && close > -0.3 && close < 1 + moving * 0.7 && miss < 1.0) dodge = Math.sign(-vy * dx + vx * dy) || 1; if (dodge && !p.scare) { p.scare = 1; p.jump = 0.45; } p.scare = Math.max(0, (p.scare || 0) - dt * 0.8);
       if (p.kind === 'walk') {
-        const R = p.R, look = p.s + p.dir * 1.1; v = p.sp * (p.cheer > 0 ? 0 : 1) * (dodge ? 0.3 : 1);
+        const R = p.R, look = p.s + p.dir * 1.1; v = p.sp * (p.cheer > 0 ? 0 : 1) * (dodge ? 0.3 : 1) * (1 + 0.85 * (this.wet || 0));
         if (look < 0.3 || look > R.len - 0.3) { const [ex, ey] = p.dir > 0 ? R.pts[R.pts.length - 1] : R.pts[0], opt = this.roads.filter(q => q !== R && (Math.hypot(q.pts[0][0] - ex, q.pts[0][1] - ey) < 4 || Math.hypot(q.pts[q.pts.length - 1][0] - ex, q.pts[q.pts.length - 1][1] - ey) < 4)); if (opt.length && Math.random() < 0.85) { const q = opt[(Math.random() * opt.length) | 0], st = Math.hypot(q.pts[0][0] - ex, q.pts[0][1] - ey) < 4; p.R = q; p.s = st ? 0.4 : q.len - 0.4; p.dir = st ? 1 : -1; p.l0 = q.road ? this.walkLat(q, p.s, Math.sign(p.lat || 1)) : Math.sign(p.lat || 1) * q.w * 0.25; } else p.dir = -p.dir; }
         p.s += p.dir * v * dt; if (R.road) p.l0 = this.walkLat(R, p.s, Math.sign(p.l0 || 1)); let want = p.l0; const [tx, ty] = this.at(p.R, p.s + p.dir * 1.4, want + Math.sign(want) * 0.35); if (this.insideBuilding(tx, ty)) want *= 0.35; else { const [qx, qy] = this.at(p.R, p.s + p.dir * 1.3, want), g = this.ground(qx, qy); if (g.z - this.H(qx, qy) > 0.32 && !this.stairInfo(qx, qy, 0.2)) want *= 0.2; }
         p.lat += (want - p.lat) * Math.min(1, dt * 1.6); let [nx, ny, a] = this.at(p.R, p.s, p.lat); if (this.insideBuilding(nx, ny)) { if (Math.abs(p.lat) > 0.3) p.lat *= 0.6; else { p.dir = -p.dir; p.s += p.dir * 0.7; } [nx, ny, a] = this.at(p.R, p.s, p.lat); if (this.insideBuilding(nx, ny) && ++p.lost > 40) p.gone = true; } else p.lost = 0; const ox = p.off * Math.cos(p.offA || 0), oy = p.off * Math.sin(p.offA || 0); th = v > 0.05 ? Math.atan2(ny + oy - p.y, nx + ox - p.x) : p.th; if (v > 0.05 && Math.hypot(nx + ox - p.x, ny + oy - p.y) < 0.002) th = p.dir > 0 ? a : a + Math.PI; p.bx = nx; p.by = ny;
@@ -68,7 +73,7 @@ export class Life {
       p.th += wrap(th - p.th) * Math.min(1, dt * 7); p.v += (v - p.v) * Math.min(1, dt * 6);
       const g = this.ground(p.x, p.y), hz = this.H(p.x, p.y), gz = g.roof >= 0 || g.z - hz > 1.2 ? hz : g.z; p.z += (gz - p.z) * Math.min(1, dt * 12);
       if (!vis) continue; p.skip = ((p.skip || 0) + 1) % (d > 45 ? 4 : d > 25 ? 2 : 1); p.ph += p.v * dt * 0.74; if (p.jump > 0) p.jump -= dt;
-      p.b.root.position.set(p.x, p.z + (p.jump > 0 ? 0.16 * Math.sin(Math.PI * p.jump / 0.45) : 0), -p.y); p.b.root.rotation.y = p.th + Math.PI / 2; p.b.mesh.castShadow = d < 40; if (p.b.fuzz) p.b.fuzz.visible = d < 9;
+      p.b.root.position.set(p.x, p.z + (p.jump > 0 ? 0.16 * Math.sin(Math.PI * p.jump / 0.45) : 0), -p.y); p.b.root.rotation.y = p.th + Math.PI / 2; p.b.mesh.castShadow = d < 40; if (p.b.model) detail(p.b, d); else if (p.b.fuzz) p.b.fuzz.visible = d < 9;
       if (p.skip === 0) { this.pose(p, dt, watch ? wrap(Math.atan2(-dy, -dx) - p.th) : null, t); calls++; }
     }
     this.pigeons(dt, S, moving); this.dogStep(dt, S, moving); this.near = calls;
@@ -81,16 +86,21 @@ export class Life {
     else if (p.scare > 0.35) { this.hand(p, 1, 0.1, 0.02, 0.3); this.hand(p, -1, 0.1, 0.05, 0.28); }
     else if (p.kind === 'chat') { const g = Math.max(0, Math.sin(q * 0.55 + p.seed)); this.hand(p, 1, 0.05, -0.46 + 0.24 * g, 0.06 + 0.22 * g + 0.05 * Math.sin(q * 4) * g); this.hand(p, -1, 0.04, -0.46, 0.05); }
     else { this.hand(p, 1, 0.045, -0.47, 0.05 - sw * 0.2 * a); this.hand(p, -1, 0.045, -0.47, 0.05 + sw * 0.2 * a); }
-    if (p.b.rag) this.face(p, dt, look, t); solvePose(p.b, E);
+    if (p.umb && this.wet > 0.05 && p.scare <= 0.35 && p.cheer <= 0) this.hand(p, 1, -0.05, -0.10, 0.16);      // holding an umbrella
+    if (p.b.alive) this.face(p, dt, look, t); solvePose(p.b, E);
+  }
+  drive(p, dt, S, t) {                    // knees up, rope in both hands, leaning into the bend
+    const q = p.seat, d = q ? Math.hypot(q.x - S.x, q.y - S.y) : 1e9; p.b.root.visible = p.on && !!q && d < 110; if (!p.b.root.visible) return; const E = p.E, w = Math.min(1, q.v / 9), b = 0.012 * Math.sin(t * 31 + p.seed) * w; p.x = q.x; p.y = q.y; p.z = q.z; p.th = q.th; E.hip.set(0, 0.27 + b, -0.24); E.hipTw = 0; E.tw = -q.turn * 0.4; E.lean.set(q.turn * 0.16, 0.5, 0.02 + 0.13 * w); E.fF.set(0.17, 0.19, 0.50); E.fB.set(-0.17, 0.19, 0.50); E.pF = E.pB = -0.5; E.yF = 0.1; E.yB = -0.1; E.look += (clamp(wrap(Math.atan2(S.y - q.y, S.x - q.x) - q.th), -0.9, 0.9) * (d < 7 ? 1 : 0) - E.look) * 0.08; E.nod = 0.02; this.hand(p, 1, -0.10, -0.30 - q.turn * 0.12, 0.36 + q.turn * 0.1); this.hand(p, -1, -0.10, -0.30 + q.turn * 0.12, 0.36 - q.turn * 0.1);
+    p.b.root.position.set(q.x, q.z, -q.y); p.b.root.rotation.set(q.rx, q.th + Math.PI / 2, q.rz, 'YXZ'); p.b.mesh.castShadow = d < 40; if (p.b.model) detail(p.b, d); else if (p.b.fuzz) p.b.fuzz.visible = d < 9; if (p.b.alive) this.face(p, dt, null, t); solvePose(p.b, E);
   }
   face(p, dt, look, t) {
     const q = t + p.seed, turn = p.kind === 'chat' && !p.npc && p.cheer <= 0 && Math.sin(q * 0.55 + p.seed) > 0.1; p.ft = (p.ft || 0) + dt; if (p.ft < 0.034 && !p.talk) return; const h = Math.min(0.1, p.ft); p.ft = 0;
     STYLE.rag.animateFace(p.b, h, { talk: p.talk || turn ? 1 : 0, happy: p.cheer > 0 ? 0.7 + 0.5 * Math.abs(Math.sin(q * 7)) : p.npc ? 0.25 : 0, shout: p.scare > 0.35 ? 0.7 : 0, wide: p.scare > 0.35 ? 1 : p.cheer > 0 ? 0.4 : 0, look: look === null ? null : [clamp(look - p.E.look, -0.5, 0.5), 0], az: 6 * Math.sin(TAU * 2 * p.ph) * clamp(p.v), ax: 3 * Math.sin(TAU * p.ph) * clamp(p.v), ay: p.cheer > 0 ? 9 * Math.sin(q * 15) : 0, ...(p.scare > 0.35 ? { hF: 'splay', hB: 'splay' } : p.cheer > 0 ? (p.seed % 2 < 1 ? { hF: 'fist', hB: 'fist' } : { hF: 'flat', hB: 'flat' }) : p.talk || turn ? { hF: Math.sin(q * 1.9) > 0 ? 'open' : 'hold', hB: Math.sin(q * 1.3 + 1) > 0.3 ? 'open' : 'relax' } : {}) });
   }
-  restyle() { for (const p of this.people) p.b.dress(p.spec); }      // sew everybody again after switching style
+  restyle() { for (const p of this.people) { const b = p.b, id = p.id = who(p.type, p.n, p.part); bare(b); Object.assign(b, id ? BARE : { quality: this.opt.quality, sheet: this.opt.sheet }); b.dress(id ? { ...p.spec, ...build(id) } : p.spec); if (id) wearBoth(b, FOLK.now[id].near, FOLK.now[id].far); } }
   pigeons(dt, S, moving) {
     const M = mM, Q = qQ, P = vP, Sc = vS, t = this.t; let flap = false;
-    for (const h of this.homes) { const d = Math.hypot(h.x - S.x, h.y - S.y); if (!h.up && d < 3.4 + moving * 0.32 && moving > 1.2 && S.z < this.H(h.x, h.y) + 3) { h.up = true; h.t = 5.5 + Math.random() * 3; flap = d < 14; for (const b of this.birds) if (b.h === h) { const a = Math.atan2(b.y - S.y, b.x - S.x) + (Math.random() - 0.5) * 1.5, v = 3 + Math.random() * 2.4; b.fly = 0.001 + Math.random() * 0.22; b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.vz = 3.2 + Math.random() * 2; } } else if (h.up && (h.t -= dt) < 0 && d > 9) h.up = false; }
+    for (const h of this.homes) { const d = Math.hypot(h.x - S.x, h.y - S.y); if (!h.up && (h.boo || (d < 3.4 + moving * 0.32 && moving > 1.2 && S.z < this.H(h.x, h.y) + 3))) { h.boo = false; h.up = true; h.t = 5.5 + Math.random() * 3; flap = d < 14; for (const b of this.birds) if (b.h === h) { const a = Math.atan2(b.y - S.y, b.x - S.x) + (Math.random() - 0.5) * 1.5, v = 3 + Math.random() * 2.4; b.fly = 0.001 + Math.random() * 0.22; b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.vz = 3.2 + Math.random() * 2; } } else if (h.up && (h.t -= dt) < 0 && d > 9) h.up = false; }
     if (flap) this.sfx.flap();
     this.birds.forEach((b, i) => {
       let wing = 0, pitch = 0;
@@ -100,9 +110,12 @@ export class Life {
         else { const a = Math.atan2(b.y - b.h.y, b.x - b.h.x) + 1.45, r = Math.hypot(b.x - b.h.x, b.y - b.h.y), sp = 6.5; b.vx += (Math.cos(a) * sp - (b.x - b.h.x) * Math.max(0, r - 9) * 0.1 - b.vx) * dt * 0.9; b.vy += (Math.sin(a) * sp - (b.y - b.h.y) * Math.max(0, r - 9) * 0.1 - b.vy) * dt * 0.9; b.vz += ((gz + 8 + (i % 5) - b.z) * 0.8 - b.vz) * dt * 1.4; }
         b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.th = Math.atan2(b.vy, b.vx); wing = Math.sin((t + b.ph) * 38) * 0.95; pitch = clamp(b.vz * 0.09, -0.4, 0.5);
       } else { const q = Math.sin(t * 0.9 + b.ph), w = Math.sin(t * 5 + b.ph * 3); if (q > 0.55) { const nx = b.x + Math.cos(b.th) * dt * 0.28, ny = b.y + Math.sin(b.th) * dt * 0.28; if (Math.hypot(nx - b.h.x, ny - b.h.y) < 2.4) { b.x = nx; b.y = ny; } else b.th += 2.2; b.gx = b.x; b.gy = b.y; } else if (q < -0.2) pitch = -0.55 * Math.max(0, w); else b.th += Math.sin(t * 0.7 + b.ph * 5) * dt * 0.8; }
-      Q.setFromAxisAngle(UP, b.th).multiply(q2.setFromAxisAngle(ZA, pitch)); Sc.setScalar(b.s * 1.25); P.set(b.x, b.z, -b.y); this.bB.setMatrixAt(i, M.compose(P, Q, Sc));
+      Q.setFromAxisAngle(UP, b.th).multiply(q2.setFromAxisAngle(ZA, pitch));
+      if (this.hers) { P.set(b.x, b.z, -b.y); const up = b.fly > 0, [s, f] = this.hers; s.setMatrixAt(i, M.compose(P, Q, Sc.setScalar(up ? 1e-4 : b.s * 1.08))); f.setMatrixAt(i, M.compose(P, Q, Sc.setScalar(up ? b.s * 1.08 : 1e-4))); f.geometry.attributes.aFlap.setX(i, wing); return; }
+      Sc.setScalar(b.s * 1.25); P.set(b.x, b.z, -b.y); this.bB.setMatrixAt(i, M.compose(P, Q, Sc));
       for (const s of [0, 1]) { const m2 = b.fly > 0 ? 1 : 0.001; qW.copy(Q).multiply(q2.setFromAxisAngle(XA, (s ? 1 : -1) * wing)); P.set(0.0, 0.13, (s ? -1 : 1) * 0.035).multiplyScalar(b.s * 1.25).applyQuaternion(Q); P.x += b.x; P.y += b.z; P.z -= b.y; Sc.setScalar(b.s * 1.25 * m2); this.bW[s].setMatrixAt(i, M.compose(P, qW, Sc)); }
     });
+    if (this.hers) { for (const q of this.hers) q.instanceMatrix.needsUpdate = true; this.hers[1].geometry.attributes.aFlap.needsUpdate = true; return; }
     this.bB.instanceMatrix.needsUpdate = this.bW[0].instanceMatrix.needsUpdate = this.bW[1].instanceMatrix.needsUpdate = true;
   }
   dogStep(dt, S, moving) {
@@ -112,16 +125,30 @@ export class Life {
     let tx = d.hx, ty = d.hy, want = 0; const keep = moving > 1.5 ? 2.1 : 1.6;
     if (d.follow) { while (d.tr.length > 1 && Math.hypot(d.tr[0][0] - d.x, d.tr[0][1] - d.y) < 1.1) d.tr.shift(); if (d.tr.length) [tx, ty] = d.tr[0]; if (D < 7 && !this.insideBuilding(d.x + dx * 0.5, d.y + dy * 0.5)) { const s = (d.side = d.side || 1); tx = S.x - Math.cos(S.th) * 0.8 - Math.sin(S.th) * 1.3 * s; ty = S.y - Math.sin(S.th) * 0.8 + Math.cos(S.th) * 1.3 * s; } }
     else if (Math.hypot(d.x - d.hx, d.y - d.hy) > 30 && D > 60) { d.x = d.hx; d.y = d.hy; d.z = H(d.x, d.y); }
-    const ex = tx - d.x, ey = ty - d.y, e = Math.hypot(ex, ey); if (e > (d.follow ? 0.7 : 0.4)) want = d.follow ? clamp(e * 2.2, 1.2, Math.max(4, moving + 2.2)) : 1.5; want = Math.min(9.5, want); if (d.follow && D < keep && moving < 0.6) want = 0;
-    d.v += (want - d.v) * Math.min(1, dt * 5); if (e > 0.1 && d.v > 0.15) d.th += wrap(Math.atan2(ey, ex) - d.th) * Math.min(1, dt * 8); else if (D < 8) d.th += wrap(Math.atan2(dy, dx) - d.th) * Math.min(1, dt * 3);
+    if (d.run) { const w = d.run.p; while (w.length > 1 && Math.hypot(w[0][0] - d.x, w[0][1] - d.y) < 1.7) w.shift(); [tx, ty] = w[0]; }      // she took something and she is off (jobs.js)
+    const ex = tx - d.x, ey = ty - d.y, e = Math.hypot(ex, ey); if (e > (d.follow ? 0.7 : 0.4)) want = d.follow ? clamp(e * 2.2, 1.2, Math.max(4, moving + 2.2)) : 1.5; want = Math.min(9.5, want); if (d.follow && D < keep && moving < 0.6) want = 0; if (d.run) want = d.run.v;
+    d.v += (want - d.v) * Math.min(1, dt * (d.run ? 3 : 5)); if (e > 0.1 && d.v > 0.15) d.th += wrap(Math.atan2(ey, ex) - d.th) * Math.min(1, dt * 8); else if (D < 8) d.th += wrap(Math.atan2(dy, dx) - d.th) * Math.min(1, dt * 3);
     let nx = d.x + Math.cos(d.th) * d.v * dt, ny = d.y + Math.sin(d.th) * d.v * dt; if (this.insideBuilding(nx, ny)) { nx = d.x + ex / (e + 0.01) * d.v * dt; ny = d.y + ey / (e + 0.01) * d.v * dt; if (this.insideBuilding(nx, ny)) { nx = d.x; ny = d.y; } } d.x = nx; d.y = ny;
     const g = this.ground(d.x, d.y), hz = H(d.x, d.y), gz = g.roof >= 0 || g.z - hz > 1.3 ? hz : g.z; d.z += (gz - d.z) * Math.min(1, dt * 14); d.sit += ((d.v < 0.2 ? 1 : 0) - d.sit) * Math.min(1, dt * 4);
     if (d.follow && D < 14 && (d.bark -= dt) < 0) { d.bark = 6 + Math.random() * 12; this.sfx.bark(clamp(1 - D / 16, 0.2, 0.9)); d.yap = 0.4; } d.yap = Math.max(0, (d.yap || 0) - dt);
     const G = d.g, gal = clamp((d.v - 2.5) / 2.5), a = clamp(d.v / 1.4), st = d.sit; d.ph += dt * d.v * lerp(1.5, 0.62, gal); G.visible = D < 90; G.position.set(d.x, d.z, -d.y); G.rotation.y = d.th;
-    const sw = p => Math.sin(TAU * (d.ph + p)), amp = lerp(0.42, 0.85, gal) * a; d.body.position.y = 0.40 + 0.05 * gal * Math.abs(sw(0.1)) - 0.09 * st; d.body.rotation.z = 0.16 * gal * sw(0.05) + 0.52 * st; const ph = gal > 0.5 ? [0, 0.12, 0.52, 0.62] : [0, 0.5, 0.5, 0];
-    d.legs.forEach((l, i) => { const hind = i > 1, s = sw(ph[i]), c = Math.sin(TAU * (d.ph + ph[i]) + 1.4); l.rotation.z = amp * s - d.body.rotation.z * (hind ? 0 : 1) + (hind ? 0.75 * st : -0.02 * st); l.children[1].rotation.z = (hind ? 0.55 : -0.12) * (1 - st) - amp * 0.9 * Math.max(0, c) * (hind ? -1 : 1) + (hind ? 1.0 * st : 0); });
-    d.neck.rotation.z = 0.1 - 0.4 * st + 0.14 * gal * sw(0.3) + (d.yap ? 0.3 * Math.sin(d.yap * 30) : 0); d.tail.rotation.y = Math.sin(t * (d.follow ? 13 : 5)) * 0.6; d.tail.rotation.z = -0.5 + 0.3 * gal; d.jaw.rotation.z = d.yap ? -0.4 : -0.12 - 0.08 * Math.sin(t * 9) * (d.follow ? 1 : 0);
+    const sw = p => Math.sin(TAU * (d.ph + p)), amp = lerp(0.42, 0.85, gal) * a; d.body.position.y = (d.h0 || 0.40) + 0.05 * gal * Math.abs(sw(0.1)) - (d.h0 ? 0.12 : 0.09) * st; d.body.rotation.z = 0.16 * gal * sw(0.05) + (d.h0 ? 0.8 : 0.52) * st; const ph = gal > 0.5 ? [0, 0.12, 0.52, 0.62] : [0, 0.5, 0.5, 0];
+    d.legs.forEach((l, i) => { const hind = i > 1, s = sw(ph[i]), c = Math.sin(TAU * (d.ph + ph[i]) + 1.4); l.rotation.z = amp * s - d.body.rotation.z * (hind ? 0 : 1) + (hind ? (d.h0 ? d.K[0] : 0.75) * st : -0.02 * st); l.children[1].rotation.z = (hind ? 0.55 : -0.12) * (1 - st) - amp * 0.9 * Math.max(0, c) * (hind ? -1 : 1) + (hind ? (d.h0 ? d.K[1] : 1.0) * st : 0); });
+    d.neck.rotation.z = 0.1 - (d.h0 ? 0.62 : 0.4) * st + 0.14 * gal * sw(0.3) + (d.yap ? 0.3 * Math.sin(d.yap * 30) : 0); d.tail.rotation.y = Math.sin(t * (d.follow ? 13 : 5)) * 0.6; d.tail.rotation.z = -0.5 + 0.3 * gal; d.jaw.rotation.z = d.yap ? -0.4 : -0.12 - 0.08 * Math.sin(t * 9) * (d.follow ? 1 : 0);
   }
+}
+export function animals(life, o) {
+  const T = new THREE.Matrix4().makeRotationY(Math.PI / 2), geo = q => { let g = null, m = null; q.updateMatrixWorld(true); q.traverse(k => { if (k.isMesh) { g = k.geometry.clone().applyMatrix4(k.matrixWorld).applyMatrix4(T); m = k.material; } }); return [g, m]; }, at = q => q.userData.at.clone().applyMatrix4(T);      // theirs look towards +z, ours towards +x
+  if (o['dog.body'] && o['dog.head']) { const d = life.dog, g = d.g, body = new THREE.Group(), b0 = at(o['dog.body']), put = (name, par) => { const q = new THREE.Group(), [ge, ma] = geo(o[name]), m = new THREE.Mesh(ge, ma); m.castShadow = m.receiveShadow = true; q.position.copy(at(o[name])).sub(b0); q.add(m); par.add(q); return q; };
+    const old = d.neck.children.filter(c => c !== d.jaw && !c.isMesh); { const [ge, ma] = geo(o['dog.body']), m = new THREE.Mesh(ge, ma); m.castShadow = m.receiveShadow = true; body.add(m); }
+    const neck = put('dog.head', body), tail = put('dog.tail', body), jaw = new THREE.Group(); for (const c of old) neck.add(c); g.clear(); g.add(body); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.setScalar(1); g.updateMatrixWorld(true);
+    const legs = ['fr', 'fl', 'br', 'bl'].map(n => { const l = new THREE.Group(), k = new THREE.Group(), [ge, ma] = geo(o['dog.leg-' + n]); l.position.copy(at(o['dog.leg-' + n])).sub(b0); k.position.y = -0.2; l.add(k); body.add(l); l.updateMatrixWorld(true); const P = ge.attributes.position, I = new Uint16Array(P.count * 4), W = new Float32Array(P.count * 4);
+      for (let i = 0; i < P.count; i++) { const w = clamp((-0.2 - P.getY(i)) / 0.09 + 0.5); I[i * 4 + 1] = 1; W[i * 4] = 1 - w; W[i * 4 + 1] = w; } ge.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); ge.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); const m = new THREE.SkinnedMesh(ge, ma); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; l.add(m); l.children.reverse(); l.updateMatrixWorld(true); m.bind(new THREE.Skeleton([l, k]), m.matrixWorld); return l; });
+    Object.assign(d, { body, neck, tail, jaw, legs, h0: b0.y, K: [1.1, -1.75] }); }
+  if (o.pigeon && o['pigeon-flying']) { const n = Math.max(1, life.birds.length), im = (g, m) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.castShadow = true; life.group.add(q); return q; }, [gs, ms] = geo(o.pigeon), [gf, mf0] = geo(o['pigeon-flying']), mf = mf0.clone(); mf.userData = { body: true, key: 'flap' };
+    gf.setAttribute('aFlap', new THREE.InstancedBufferAttribute(new Float32Array(n), 1)); mf.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFlap;').replace('#include <begin_vertex>', `#include <begin_vertex>
+{ float wl = max(abs(transformed.z) - 0.035, 0.0), wa = aFlap * (0.75 + wl * 1.6); transformed.y += sin(wa) * wl; transformed.z = sign(transformed.z) * (min(abs(transformed.z), 0.035) + cos(wa) * wl); }`); };
+    if (life.hers) for (const q of life.hers) { life.group.remove(q); q.dispose(); } const c = new THREE.Color(); life.hers = [im(gs, ms), im(gf, mf)]; life.birds.forEach((b, i) => { c.set(b.c < 0.65 ? 0xffffff : b.c < 0.85 ? 0xe2d6c8 : 0xb4b8c0); for (const q of life.hers) q.setColorAt(i, c); }); life.bB.visible = life.bW[0].visible = life.bW[1].visible = false; }
 }
 const seg = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1, t = clamp(((px - ax) * dx + (py - ay) * dy) / l); return Math.hypot(px - ax - dx * t, py - ay - dy * t); };
 const UP = V3(0, 1, 0), XA = V3(1, 0, 0), ZA = V3(0, 0, 1), mM = new THREE.Matrix4(), qQ = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qW = new THREE.Quaternion(), vP = V3(), vS = V3();

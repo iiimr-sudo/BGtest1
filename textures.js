@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LIGHT } from './light.js';
 
 export function rng(seed) {
   return () => {
@@ -198,11 +199,11 @@ const same = (P, n) => P[n] ? P[n].url + '|' + (P[n].tone || '') : '';      // w
 function groundLayers(cs, P, LOW) {
   const names = Object.keys(GROUND), N = !LOW && names.some(k => P[k]) ? 1024 : 512, n = cs.length, size = names.map(k => P[k] ? P[k].m : GROUND[k][1]), kept = new Map(), on = names.map(k => same(P, k));
   const layer = (i, P) => { const [c, k, rough] = cs[i], p = P[names[i]], a = p ? fitTo(p.c, N, p.gain) : fitTo(c, N); return [a.getContext('2d').getImageData(0, 0, N, N).data, normalsOf(soften(lumOf(a), N), N, p ? p.relief ?? 3 : k * N / 512, rough)]; };
-  const col = new Uint8Array(N * N * 4 * n), nor = new Uint8Array(N * N * 4 * n);
+  let col = new Uint8Array(N * N * 4 * n), nor = new Uint8Array(N * N * 4 * n);
   const put = (i, [a, b]) => { col.set(a, N * N * 4 * i); nor.set(b, N * N * 4 * i); }; cs.forEach((_, i) => put(i, layer(i, P)));
   const mk = (d, srgb) => { const t = new THREE.DataArrayTexture(d, N, N, n); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
-  const tc = mk(col, true), tn = mk(nor, false), tan = { value: P.pavers ? 0 : 1 };
-  return { col: tc, nor: tn, size, tan, repaint(P) {
+  const tc = mk(col, true), tn = mk(nor, false), tan = { value: P.pavers ? 0 : 1 }; if (LIGHT) col = nor = null;      // phones start the page again to change the look
+  return { col: tc, nor: tn, size, tan, repaint(P) { if (!col) return;
     names.forEach((k, i) => { const id = same(P, k); if (id === on[i]) return; const key = i + '|' + id, old = i + '|' + on[i], cut = d => d.slice(N * N * 4 * i, N * N * 4 * (i + 1)); if (!kept.has(old)) kept.set(old, [cut(col), cut(nor)]); if (!kept.has(key)) kept.set(key, layer(i, P)); put(i, kept.get(key)); on[i] = id; size[i] = P[k] ? P[k].m : GROUND[k][1]; for (const t of [tc, tn]) { t.addLayerUpdate(i); t.needsUpdate = true; } }); tan.value = P.pavers ? 0 : 1; } };      // tan: the drawn pavers are grey and get their colour in the shader
 }
 function stone(r, base = [170, 162, 148], N = 256) {

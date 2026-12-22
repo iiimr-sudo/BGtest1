@@ -169,11 +169,11 @@ export class Murals {
     this.list = walls.map((w, i) => {
       const ppm = LOW ? 64 : 104, W = Math.round(w.w * ppm / 4) * 4, Hh = Math.round(w.h * ppm / 4) * 4, art = new THREE.CanvasTexture(paintDesign(pick[i], W, Hh)); art.colorSpace = THREE.SRGBColorSpace; art.anisotropy = LOW ? 2 : 8;
       const mw = Math.max(16, Math.round(w.w * 7)), mh = Math.max(12, Math.round(w.h * 7)), data = new Uint8Array(mw * mh), mask = new THREE.DataTexture(data, mw, mh, THREE.RedFormat); mask.magFilter = mask.minFilter = THREE.LinearFilter; mask.unpackAlignment = 1; mask.needsUpdate = true;
-      const U = { uMask: { value: mask }, uAll: { value: 0 }, uSize: { value: new THREE.Vector2(w.w, w.h) }, uPx: { value: new THREE.Vector2(1 / W, 1 / Hh) }, uGlow: { value: 0 }, uPaintC: { value: new THREE.Color('#ffffff') } };
+      const U = { uMask: { value: mask }, uAll: { value: 0 }, uSize: { value: new THREE.Vector2(w.w, w.h) }, uPx: { value: new THREE.Vector2(1 / W, 1 / Hh) }, uGlow: { value: 0 }, uDark: this.dark || (this.dark = { value: 0 }), uPaintC: { value: new THREE.Color('#ffffff') } };
       const m = new THREE.MeshStandardMaterial({ map: art, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       m.onBeforeCompile = s => { Object.assign(s.uniforms, U);
         s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D uMask; uniform float uAll, uGlow; uniform vec2 uSize, uPx; uniform vec3 uPaintC;
+uniform sampler2D uMask; uniform float uAll, uGlow, uDark; uniform vec2 uSize, uPx; uniform vec3 uPaintC;
 float mh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float mn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mh(i), mh(i + vec2(1, 0)), f.x), mix(mh(i + vec2(0, 1)), mh(i + vec2(1, 1)), f.x), f.y); }
 float mf(vec2 p){ return mn(p) * 0.55 + mn(p * 2.3 + 7.0) * 0.3 + mn(p * 5.1 + 3.0) * 0.15; }`)
@@ -191,7 +191,7 @@ float mk = max(texture2D(uMask, vMapUv).r, texture2D(uMask, vMapUv + vec2(0.0, r
 float all = uAll * 1.5 - (1.0 - vMapUv.y) * 0.0 - mf(pm * 0.9) * 0.45; float f = max(mk * 1.35 - mf(pm * 4.0) * 0.55, all);
 float a = smoothstep(0.24, 0.30, f), rim = smoothstep(0.17, 0.24, f) * (1.0 - smoothstep(0.30, 0.42, f)) * (1.0 - uAll);
 vec3 col = mix(primer, art, a); col = mix(col, uPaintC, rim * 0.75); col += art * uGlow; diffuseColor.rgb *= col;`)
-          .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += col * a * 0.10;'); };
+          .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += col * a * (0.10 + 1.15 * uDark);'); };
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w.w, w.h), m); mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false; mesh.matrix.makeBasis(new THREE.Vector3(w.tx, 0, -w.ty), new THREE.Vector3(0, 1, 0), new THREE.Vector3(w.nx, 0, -w.ny)).setPosition(w.x + w.nx * 0.045, (w.z0 + w.z1) / 2, -(w.y + w.ny * 0.045)); this.group.add(mesh);
       const D = DESIGNS[pick[i]], o = { ...w, i, name: D.name, paint: D.paint, cols: D.paint.map(c => new THREE.Color(c)), cost: wallCost(i), got: 0, owed: 0, done: false, U, mask, data, mw, mh, mesh, fin: 0, r: rng(i * 77 + 3) };
@@ -203,6 +203,7 @@ vec3 col = mix(primer, art, a); col = mix(col, uPaintC, rim * 0.75); col += art 
   get doneCount() { return this.list.filter(o => o.done).length; }
   save() { this.store.setJSON('bogota-skate-plaza-murals', { tank: Math.round(this.tank), p: this.list.map(o => o.done ? 1 : +(o.got / o.cost).toFixed(3)) }); }
   reset() { this.tank = 0; for (const o of this.list) { o.got = o.owed = 0; o.done = false; o.fin = 0; o.U.uAll.value = 0; o.data.fill(0); o.mask.needsUpdate = true; } this.save(); }
+  glow(k) { this.dark.value = k; }      // in a blackout the paint shines by itself
   fill(n) { const b = this.tank; this.tank = Math.min(TANK, this.tank + n); this.save(); return this.tank - b; }
   splat(o, u, v, R) {
     const px = u / o.w * o.mw, py = v / o.h * o.mh, k = o.mw / o.w, rr = R * k;

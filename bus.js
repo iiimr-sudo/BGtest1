@@ -26,7 +26,15 @@ export class Bus {
     for (const s of [-1, 1]) { F.rod([-h + 0.05, RACK, s * 0.98], [h - 1.45, RACK, s * 0.98], 0.035, '#d9dcd8', 'metal', 8); for (let i = 0; i < 7; i++) F.rod([-h + 0.1 + i * 1.16, ROOF + 0.08, s * 0.98], [-h + 0.1 + i * 1.16, RACK, s * 0.98], 0.02, '#d9dcd8', 'metal', 5); } for (const f of [-h + 0.05, h - 1.45]) F.rod([f, RACK - 0.08, -0.98], [f, RACK - 0.08, 0.98], 0.025, '#d9dcd8', 'metal', 5);
     for (let i = 0; i < 9; i++) { const f = -h + 0.6 + i * 0.75, t = i % 4; if (t === 0) F.box(f, ROOF + 0.09, 0.05, 0.6, 0.24, 0.5, pick(['#8a5a32', '#6a3f2a'])); else if (t === 1) F.geo(new THREE.SphereGeometry(0.33, 8, 6), f, ROOF + 0.22, 0, '#b9a06a', { sy: 0.5 }); else if (t === 2) { F.cyl(f, ROOF + 0.09, -0.1, 0.24, 0.28, 0.2, '#a88450'); for (let q = 0; q < 7; q++) F.ball(f + R() * 0.3 - 0.15, ROOF + 0.32, -0.1 + R() * 0.3 - 0.15, 0.07, pick(['#6fae4a', '#f2cf3a', '#e8801a']), { seg: 6, seg2: 5 }); } else F.box(f, ROOF + 0.09, 0, 0.5, 0.18, 0.66, '#2f6b8a'); }
     for (const s of [-0.6, -0.2]) F.rod([-h - 0.08, 0.55, s], [-h - 0.05, RACK, s], 0.02, '#d9dcd8', 'metal', 5); for (let i = 0; i < 8; i++) F.rod([-h - 0.08, 0.72 + i * 0.29, -0.6], [-h - 0.08, 0.72 + i * 0.29, -0.2], 0.016, '#d9dcd8', 'metal', 4); F.geo(new THREE.CylinderGeometry(0.4, 0.4, 0.2, 14).rotateZ(Math.PI / 2), -h - 0.12, 1.2, 0.6, '#17171a', { grad: 0 });
-    const g = k.build(); this.kit = k; this.group.add(g); const c = new Crowd({ H: () => 0, LOW }); for (let i = 0; i < 5; i++) for (const s of [-0.72, 0, 0.72]) if (R() < 0.62) c.add(-h + 0.66 + i * 1.32, s, 0, pick(['sit', 'sit', 'drink']), { z: 0.74, type: pick([undefined, 'ruana', 'student', 'elder']), v: 2, amp: 0.012, f: 3.1 }); c.add(h - 1.75, 0.5, 0, 'sit', { z: 0.74, type: 'band', v: 1 }); this.pass = c.build(); this.group.add(this.pass);
+    const g = k.build(); this.kit = k; this.own = g; this.group.add(g); const c = this.riders = new Crowd({ H: () => 0, LOW, still: true });
+    for (let i = 0; i < 5; i++) for (const s of [-0.72, 0, 0.72]) if (R() < 0.62) c.add(-3.6 + i * 1.15, s, 0, pick(['sit', 'sit', 'drink']), { z: 0.38, type: pick([undefined, 'ruana', 'student', 'elder']), v: 2, amp: 0.004, f: 3.1 });
+    c.add(1.8, -0.563, 0, 'drive', { z: 0.45, type: 'band', part: 'chiva-driver', v: 1, s: 1 }); this.pass = c.build(); this.group.add(this.pass);
+  }
+  restyle() { this.pass = this.riders.restyle(); }      // the passengers, after switching the look
+  dress(o) {
+    if (!o.chiva || !o.wheel) return; if (this.hers) this.group.remove(this.hers); const G = this.hers = new THREE.Group(), b = o.chiva.clone(true); b.rotation.y = Math.PI / 2; G.add(b); this.wheels = [];
+    for (const f of [3.235, -2.995]) for (const s of [1, -1]) { const a = new THREE.Group(), w = o.wheel.clone(true); w.rotation.y = s > 0 ? 0 : Math.PI; a.add(w); a.rotation.set(0, Math.PI / 2, 0); const spin = new THREE.Group(); spin.position.set(f, 0.42, s * 0.99); spin.add(a); G.add(spin); this.wheels.push(spin); }
+    G.traverse(q => { if (q.isMesh) q.castShadow = q.receiveShadow = true; }); this.group.add(G); this.own.visible = false;
   }
   P(f, l, u) { const c = Math.cos(this.th), s = Math.sin(this.th), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), q = f * cp - u * sp; return [this.x + c * q - s * l, this.y + s * q + c * l, this.z + f * sp + u * cp]; }
   local(x, y) { const dx = x - this.x, dy = y - this.y, c = Math.cos(this.th), s = Math.sin(this.th); return [dx * c + dy * s, -dx * s + dy * c]; }
@@ -42,5 +50,5 @@ export class Bus {
   push(s, feet, rad) {                        // the bus is solid: pushed out through its nearest side
     if (feet > this.z + BUS.ROOF - 0.15 || feet < this.z - 2) return null; const [f, l] = this.local(s.x, s.y), h = BUS.L / 2 + rad, w = BUS.W / 2 + rad; if (Math.abs(f) >= h || Math.abs(l) >= w) return null; const pf = h - Math.abs(f), pl = w - Math.abs(l), c = Math.cos(this.th), q = Math.sin(this.th); let nf = 0, nl = 0; if (pl < pf) nl = Math.sign(l) || 1; else nf = Math.sign(f) || 1; const nx = c * nf - q * nl, ny = q * nf + c * nl, d = Math.min(pf, pl); s.x += nx * d; s.y += ny * d; return { nx, ny };
   }
-  draw(t) { const g = this.group; g.position.set(this.x, this.z + 0.012 * Math.sin(t * 9) * Math.min(1, this.v), -this.y); g.rotation.set(0, this.th, this.pitch, 'YXZ'); }
+  draw(t) { const g = this.group; g.position.set(this.x, this.z + 0.012 * Math.sin(t * 9) * Math.min(1, this.v), -this.y); g.rotation.set(0, this.th, this.pitch, 'YXZ'); if (this.wheels) for (const w of this.wheels) w.rotation.z = -this.s / 0.42; }
 }

@@ -355,6 +355,7 @@ export class Body {
     if (this.fuzz) { this.root.remove(this.fuzz); this.fuzz.geometry.dispose(); this.fuzz = null; }
     if (rag && this.shells) { const f = this.fuzz = new THREE.SkinnedMesh(rag.shellGeometry(g, this.shells), this.felt.fuzz); this.felt.fuzz.map = this.mat.map; this.felt.fuzz.needsUpdate = true; f.receiveShadow = true; f.boundingSphere = this.mesh.boundingSphere; f.boundingBox = this.mesh.boundingBox; f.bind(this.skel, new THREE.Matrix4()); this.root.add(f); }
   }
+  get alive() { return this.rag || !!this.model; }      // has a face and fingers that move
   get shoulder() { return 0.182 * (this.o.fem ? 0.9 : 1) * this.o.shoulder; }
   rest() {
     const J = this.J, sx = this.shoulder, an = 0.42;
@@ -400,6 +401,8 @@ export function ik(root, target, l1, l2, hint, mid) {
   mid.copy(root).addScaledVector(kA, a).addScaledVector(kB, h);
 }
 
+const BOARDS = new Set(); let boardParts = null;
+export function dressBoards(parts) { boardParts = parts; for (const g of BOARDS) g.userData.dress(parts); }
 export function makeBoard(o = {}) {
   const g = new THREE.Group(), L = 0.41, W = 0.105, nx = 26, nz = 6, top = [], P = [], U = [], I = [];
   const half = x => { const a = Math.abs(x), k = L - W; return a < k ? W : Math.sqrt(Math.max(0, W * W - (a - k) ** 2)) * 1.0; };
@@ -431,5 +434,16 @@ export function makeBoard(o = {}) {
     c.save(); c.beginPath(); c.rect(0, 768, 1024, 256); c.clip(); c.translate(0, 768); art ? art(c, 1024, 256) : (c.fillStyle = o2.deck || '#2b6fd6', c.fillRect(0, 0, 1024, 256)); c.restore();
     wheel.color.set(o2.wheel || 0xf2efe6); tex.needsUpdate = true; } };
   g.traverse(q => { if (q.isMesh) q.castShadow = q.receiveShadow = true; });
+  const own = [...g.children], ownWheels = wheels, paintOwn = g.userData.paint; let last = [{}, null], look = null;
+  g.userData.paint = (o2, art) => { last = [o2, art]; paintOwn(o2, art); if (look) look.paint(o2, art); };
+  g.userData.dress = parts => {
+    if (look) { g.remove(look.g); look.tex.dispose(); look = null; } const ok = parts && parts.deck && parts.truck && parts.wheel; for (const q of own) q.visible = !ok; g.userData.wheels = ownWheels; if (!ok) return;
+    const G = new THREE.Group(), DY = 0.0833, LONG = (DY - 0.027) / 0.047, cv2 = document.createElement('canvas'); cv2.width = 1024; cv2.height = 256; const c2 = cv2.getContext('2d'), t2 = new THREE.CanvasTexture(cv2); t2.userData.live = true; t2.colorSpace = THREE.SRGBColorSpace; t2.flipY = false; t2.anisotropy = 8;      // the deck sits as high as ours, so the feet fit: the trucks are a little taller
+    const deck2 = parts.deck.clone(true); deck2.position.set(0, DY, 0); G.add(deck2); deck2.traverse(q => { if (q.isMesh && q.material.name === 'art') { q.material = q.material.clone(); q.material.userData = { body: true }; q.material.map = t2; q.material.normalMap = null; q.material.needsUpdate = true; } });
+    const W2 = []; for (const s of [1, -1]) { const k = parts.truck.clone(true); k.position.set(s * 0.211, DY, 0); k.rotation.y = s > 0 ? 0 : Math.PI; k.scale.y = LONG; G.add(k); for (const z of [0.08, -0.08]) { const w = new THREE.Group(), q = parts.wheel.clone(true); q.rotation.x = -Math.PI / 2; w.rotation.x = Math.PI / 2; w.position.set(s * 0.211, 0.027, z); w.add(q); G.add(w); W2.push(w); } }
+    G.traverse(q => { if (q.isMesh) q.castShadow = q.receiveShadow = true; }); g.add(G); g.userData.wheels = W2;
+    look = { g: G, tex: t2, paint(o2, art) { c2.clearRect(0, 0, 1024, 256); if (art) art(c2, 1024, 256); else { c2.fillStyle = o2.deck || '#2b6fd6'; c2.fillRect(0, 0, 1024, 256); } for (let i = 0; i < 46; i++) { const x = Math.random() * 1024, y = Math.random() * 256; c2.strokeStyle = `rgba(${Math.random() < 0.5 ? '225,205,170' : '40,30,24'},${0.12 + Math.random() * 0.3})`; c2.lineWidth = 0.6 + Math.random() * 2; c2.beginPath(); c2.moveTo(x, y); c2.lineTo(x + (Math.random() - 0.5) * 190, y + (Math.random() - 0.5) * 16); c2.stroke(); } t2.needsUpdate = true; } };      // the picture, with the scratches of every rail
+    look.paint(...last); };
+  BOARDS.add(g); if (boardParts) g.userData.dress(boardParts);
   return g;
 }

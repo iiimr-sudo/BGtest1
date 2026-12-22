@@ -19,7 +19,7 @@ export async function loadPaint(lists = ['paint/']) {
   const L = Object.assign({}, ...await Promise.all(lists.map(listOf)));
   const P = {}; await Promise.all(Object.entries(L).map(async ([n, o]) => { try { const k = o.url + '|' + (o.tone || ''); if (!seen.has(k)) seen.set(k, pic(o.url, o.tone)); P[n] = { ...o, c: await seen.get(k) }; } catch { console.warn('no picture for', n); } }));
   Object.assign(WALL.uPaint.value, { x: 0, z: 0 }); for (const k of ['uWood', 'uCloth', 'uMetal']) MADE[k].value.x = 0; hung.splice(0).forEach(t => t.dispose());
-  const tex = (c, wrapT) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = wrapT; t.anisotropy = 8; hung.push(t); return t; }, U = WALL.uPaint.value;
+  const tex = (c, wrapT) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = wrapT; t.anisotropy = 8; t.userData.most = 512; hung.push(t); return t; }, U = WALL.uPaint.value;      // most: on a phone (light.js)
   for (const [n, k] of [['wood', 'Wood'], ['cloth', 'Cloth'], ['metal', 'Metal']]) { const o = P[n]; MADE['u' + k].value.x = o ? 1 : 0; if (o) { MADE['t' + k].value = tex(o.c, THREE.RepeatWrapping); MADE['u' + k].value.y = o.m; MADE['u' + k + 'K'].value.setRGB(...mean(o.c)); } }
   if (P.plaster) { WALL.tPlaster.value = tex(P.plaster.c, THREE.RepeatWrapping); WALL.uPlasterK.value.setRGB(...mean(P.plaster.c)); U.x = P.plaster.k ?? 1; U.y = P.plaster.m; }
   if (P.foot) { WALL.tFoot.value = tex(P.foot.c, THREE.ClampToEdgeWrapping); WALL.uFootK.value.setRGB(...mean(P.foot.c, 0, 0.12)); U.z = P.foot.k ?? 1; U.w = P.foot.m; WALL.uFootH.value = P.foot.h || 1.6; }

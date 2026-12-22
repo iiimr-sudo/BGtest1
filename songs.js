@@ -52,14 +52,18 @@ export class Songs {
   open(b) { b = new Uint8Array(b); return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, this.key, b.subarray(12)); }
   async unlock(code) {
     const d = await (await kept('s/index.json', true)).json(), word = new TextEncoder().encode(code.toLowerCase().replace(/[^a-z0-9]/g, '')), was = this.key;
-    this.key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(d.salt), iterations: d.turns }, await crypto.subtle.importKey('raw', word, 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-    try { this.locked = JSON.parse(new TextDecoder().decode(await this.open(b64(d.list)))); } catch { this.key = was; return false; }
+    const own = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(d.salt), iterations: d.turns }, await crypto.subtle.importKey('raw', word, 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    try {      // each code opens one of the boxes, and the key to the songs is in it
+      this.key = own; let k = null; for (const x of d.keys) try { k = await this.open(b64(x)); break; } catch { /* another code's box */ } if (!k) throw 0;
+      this.key = await crypto.subtle.importKey('raw', k, 'AES-GCM', false, ['decrypt']); this.locked = JSON.parse(new TextDecoder().decode(await this.open(b64(d.list))));
+    } catch { this.key = was; return false; }
     this.queue = []; if (!this.now) await this.ready(); this.onList(this.count); return true;
   }
   wake() { if (!this.now && !this.woken) { this.woken = true; this.a.src = HUSH; this.a.play().catch(() => {}); } }
   play() { this.on = true; if (!this.now) return; if (this.a.paused) this.a.play().then(() => { if (this.said !== this.now) { this.said = this.now; this.onSong(this.name); } }).catch(() => {}); }
   pause() { this.on = false; this.a.pause(); }
   async next() { if (!this.count) return; await this.ready(); if (this.on) this.play(); }
+  slow(k) { const a = this.a; a.preservesPitch = a.webkitPreservesPitch = false; a.playbackRate = 0.62 + 0.38 * k; }      // slow motion: the tape drags
   mute(m) { this.a.muted = m; }
   duck(low) { this.a.volume = low ? 0.22 : 0.5; }      // quieter in the menu (an iPhone ignores this: use its own buttons)
   async add(files, say = () => {}) {
