@@ -1,0 +1,84 @@
+{
+ "pavers": {
+  "file": "pavers.jpg",
+  "m": 4,
+  "tone": "saturate(0.72) brightness(0.92)",
+  "relief": 2.4
+ },
+ "bricks": {
+  "file": "bricks.jpg",
+  "m": 4,
+  "tone": "saturate(0.92) brightness(1.18)",
+  "relief": 2.6
+ },
+ "plaster": {
+  "file": "plaster.jpg",
+  "m": 4
+ },
+ "foot": {
+  "file": "foot.jpg",
+  "m": 4,
+  "h": 1.6
+ },
+ "asphalt": {
+  "file": "asphalt.jpg",
+  "m": 4,
+  "relief": 1.4
+ },
+ "sidewalk": {
+  "file": "sidewalk.jpg",
+  "m": 4,
+  "relief": 2.2
+ },
+ "cobble": {
+  "file": "cobble.jpg",
+  "m": 4,
+  "relief": 3.4
+ },
+ "laja": {
+  "file": "laja.jpg",
+  "m": 4,
+  "relief": 3
+ },
+ "slab": {
+  "file": "slab.jpg",
+  "m": 4,
+  "relief": 1.2
+ },
+ "grass": {
+  "file": "grass.jpg",
+  "m": 4,
+  "relief": 2.6
+ },
+ "earth": {
+  "file": "earth.jpg",
+  "m": 4,
+  "relief": 2.4
+ },
+ "stone": {
+  "file": "stone.jpg",
+  "m": 4,
+  "relief": 1.6,
+  "tone": "brightness(1.25)"
+ },
+ "roof": {
+  "file": "roof.jpg",
+  "m": 3.2,
+  "relief": 3
+ },
+ "wood": {
+  "file": "wood.jpg",
+  "m": 2,
+  "relief": 2
+ },
+ "cloth": {
+  "file": "cloth.jpg",
+  "m": 2,
+  "relief": 2
+ },
+ "metal": {
+  "file": "metal.jpg",
+  "m": 2,
+  "relief": 2
+ }
+}

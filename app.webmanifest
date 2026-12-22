@@ -1,0 +1,26 @@
+{
+ "name": "BGtest1",
+ "short_name": "BGtest1",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "display_override": [
+  "fullscreen",
+  "standalone"
+ ],
+ "orientation": "landscape",
+ "background_color": "#15120f",
+ "theme_color": "#15120f",
+ "icons": [
+  {
+   "src": "app/plain-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "app/plain-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

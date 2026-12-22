@@ -1,0 +1,4 @@
+- Buildings, terrain and aerial measurements: Catastro Bogotá / Datos Abiertos Bogotá (CC BY 4.0), https://datosabiertos.bogota.gov.co/
+- Streets, plazas and parks: © OpenStreetMap contributors (ODbL), https://www.openstreetmap.org/copyright
+- 3D library: three.js (MIT, see lib/LICENSE-three.txt). Lettering: Google Fonts (see lib/fonts/fonts.css).
+- What is real and what is invented is written in the menu.
