@@ -36,7 +36,8 @@ export class Luna {
     if (this.first('luna')) this.intro(); else { this.bite = GONE; this.throwDough(); } this.moon();
   }
   stop(won) { this.job = null; this.step = -1; this.m.visible = false; this.toss = this.fly = null; this.heat = 0; if (!won) this.bite = this.owned ? this.keep.bites || 0 : 0; this.moon(); }
-  throwDough() { const p = this.job.p, s = this.sp; this.fly = { from: [p.x, p.y, p.z + 1.4], to: [s.x, s.y, s.z], T: 0, dur: 1.25, h: 5, end: () => { this.thud(s, 26); this.squash(9); } }; this.m.visible = true; }
+  throwDough() { if (!this.job || !this.sp) return;      // the favour can be over before her film has had its turn
+    const p = this.job.p, s = this.sp; this.fly = { from: [p.x, p.y, p.z + 1.4], to: [s.x, s.y, s.z], T: 0, dur: 1.25, h: 5, end: () => { this.thud(s, 26); this.squash(9); } }; this.m.visible = true; }
   thud(p, n) { this.sfx.splat(); this.sfx.boom(0.35); this.shake(0.55); for (let i = 0; i < n * 3; i++) { const a = Math.random() * TAU, v = 1.5 + Math.random() * 3.5; this.dust.emit(p.x + Math.cos(a) * 1.2, p.z + 0.15, -p.y + Math.sin(a) * 1.2, Math.cos(a) * v, 0.6 + Math.random() * 2, Math.sin(a) * v, 0.9 + Math.random() * 0.7, 0.16, 0.7, 0.96, 0.92, 0.82, 0.75, 2.4); } this.life.cheer(p.x, p.y, 30); }
   way() {
     const F = this.fountain, S = this.S, s = this.sp || { x: F[0], y: F[1] }, A = this.arc, hi = A && S.z > A.TOP - 0.6;

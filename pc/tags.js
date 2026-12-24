@@ -42,6 +42,7 @@ export class Tags {
     const s = SLOT[q.k], h = q.w * s.h / s.w, rx = -q.ny, ry = q.nx; for (let i = 0; i <= COLS; i++) for (let j = 0; j < 2; j++) { const v = q.i * VN + i * 2 + j, u = (i / COLS - 0.5) * q.w, z = (j - 0.5) * h; this.P.setXYZ(v, q.x + rx * u, q.z + z, -(q.y + ry * u)); this.N.setXYZ(v, q.nx, 0, -q.ny); this.U.setXY(v, (s.x + 3 + (s.w - 6) * i / COLS) / 2048, 1 - (s.y + 3 + (s.h - 6) * (1 - j)) / 2048); this.C.setXYZW(v, 1, 1, 1, 0.96 * clamp(T * (COLS + 2) - i, 0, 1)); }
     this.P.needsUpdate = this.N.needsUpdate = this.U.needsUpdate = this.C.needsUpdate = true;
   }
+  scrub(q) { if (!this.list.includes(q)) return; this.draw(q, 0); this.list = this.list.filter(p => p !== q); this.save(); }
   save() { const r = (x, n = 1000) => Math.round(x * n) / n; this.store.setJSON(KEY, { v: this.version, next: this.next, list: this.list.map(q => [r(q.x), r(q.y), r(q.z), r(q.nx, 1e4), r(q.ny, 1e4), r(q.w), q.k]) }); }
 
   near(x, y, z0, z1, R) {
@@ -73,7 +74,7 @@ export class Tags {
     for (const [a, far] of [[0, 1.9], [0.5, 1.5], [-0.5, 1.5], [1, 1.3], [-1, 1.3], [1.57, 1.2], [-1.57, 1.2]]) { const c = Math.cos(S.th + a), s = Math.sin(S.th + a), h = this.ray(T, S.x, S.y, feet + hi, c, s, far); if (h && h.up < 0.35) { hit = h; dir = S.th + a; break; } }
     if (!hit) return 'none'; const c = Math.cos(dir), s = Math.sin(dir), W = []; for (const u of [-0.45, -0.25, 0, 0.25, 0.45]) for (const z of [0.8, 1.25, 1.6]) { const h = this.ray(T, S.x + s * u, S.y - c * u, feet + z, c, s, hit.t + 1); if (h) W.push([S.x + s * u + c * h.t, S.y - c * u + s * h.t]); }
     let nx = -c, ny = -s, bx = S.x + c * hit.t, by = S.y + s * hit.t, most = 0; for (let i = 0; i < W.length; i++) for (let j = i + 1; j < W.length; j++) { const dx = W[j][0] - W[i][0], dy = W[j][1] - W[i][1], l = Math.hypot(dx, dy); if (l < 0.35) continue; let mx = -dy / l, my = dx / l; if (mx * c + my * s > 0) { mx = -mx; my = -my; } if (-(mx * c + my * s) < 0.35) continue; const n = W.filter(q => Math.abs((q[0] - W[i][0]) * mx + (q[1] - W[i][1]) * my) < 0.015).length + l * 0.5; if (n > most) { most = n; nx = mx; ny = my; bx = W[i][0]; by = W[i][1]; } }
-    const off = (S.x - bx) * nx + (S.y - by) * ny; bx = S.x - nx * off; by = S.y - ny * off; if (this.holy(bx - nx * 0.4, by - ny * 0.4)) return 'chapel';
+    const off = (S.x - bx) * nx + (S.y - by) * ny; bx = S.x - nx * off; by = S.y - ny * off; 
     const nu = Math.round(2 * UW / Q), nv = Math.round(VH / Q), D = new Float32Array(nu * nv).fill(NaN), rx = -ny, ry = nx;
     for (let i = 0; i < T.length; i += 9) { const p = [0, 3, 6].map(j => { const dx = T[i + j] - bx, dy = T[i + j + 1] - by; return [(dx * rx + dy * ry + UW) / Q - 0.5, (T[i + j + 2] - feet) / Q - 0.5, dx * nx + dy * ny]; }), [A, B, C] = p, det = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]); if (Math.abs(det) < 1e-6) continue;
       const u0 = Math.max(0, Math.ceil(Math.min(A[0], B[0], C[0]))), u1 = Math.min(nu - 1, Math.floor(Math.max(A[0], B[0], C[0]))), v0 = Math.max(0, Math.ceil(Math.min(A[1], B[1], C[1]))), v1 = Math.min(nv - 1, Math.floor(Math.max(A[1], B[1], C[1])));
@@ -82,7 +83,7 @@ export class Tags {
     const R = SLOT[k].h / SLOT[k].w, lo = hang ? 0.35 : 0.3, top = hang ? 1.75 : 2.75, mid = hang ? 1.15 : 1.4, spots = []; for (let u = -1.2; u <= 1.21; u += 0.1) for (let v = 0.5; v <= 2.21; v += 0.1) spots.push([u, v, Math.abs(u + (hang ? 0.7 : 0)) + Math.abs(v - mid) * 0.9]); spots.sort((a, b) => a[2] - b[2]);
     for (let w = want; w >= 0.62; w *= 0.88) { const h = w * R; for (const [u, v] of spots) { if (v - h / 2 < lo || v + h / 2 > top || (hang ? u > 0.3 || u < -0.9 : Math.abs(u) > 1.2)) continue;
       const a0 = Math.floor((u - w / 2 + UW) / Q), a1 = Math.ceil((u + w / 2 + UW) / Q) - 1, b0 = Math.floor((v - h / 2) / Q), b1 = Math.ceil((v + h / 2) / Q) - 1; if (a0 < 0 || a1 >= nu || b0 < 0 || b1 >= nv) continue; const m = D[(b0 + b1 >> 1) * nu + (a0 + a1 >> 1)]; if (m !== m) continue; if (!(Math.abs(D[b0 * nu + a0] - m) < 0.05) || !(Math.abs(D[b1 * nu + a1] - m) < 0.05)) continue;
-      let bad = 0, max = m; const can = Math.max(1, Math.floor((a1 - a0 + 1) * (b1 - b0 + 1) * 0.02)); for (let j = b0; j <= b1 && bad <= can; j++) for (let i = a0; i <= a1; i++) { const d = D[j * nu + i]; if (Math.abs(d - m) < 0.045) { if (d > max) max = d; } else if (++bad > can) break; } if (bad > can || [-0.5, 0, 0.5].some(e => this.holy(bx + rx * (u + e * w) - nx * 0.4, by + ry * (u + e * w) - ny * 0.4))) continue;
+      let bad = 0, max = m; const can = Math.max(1, Math.floor((a1 - a0 + 1) * (b1 - b0 + 1) * 0.02)); for (let j = b0; j <= b1 && bad <= can; j++) for (let i = a0; i <= a1; i++) { const d = D[j * nu + i]; if (Math.abs(d - m) < 0.045) { if (d > max) max = d; } else if (++bad > can) break; } if (bad > can) continue;
       return { x: bx + rx * u + nx * (max + 0.012), y: by + ry * u + ny * (max + 0.012), z: feet + v, nx, ny, w, k }; } }
     return mural ? 'mural' : 'rough';
   }
@@ -90,7 +91,7 @@ export class Tags {
   start() {
     const S = this.S, c = S.combo; if (S.tag || (S.fair && !(S.hang && !S.hang.u))) return false; if (S.combo.tagAt && Math.hypot(S.x - S.combo.tagAt[0], S.y - S.combo.tagAt[1]) < 3.5) { this.flash('Another wall', false, 'One tag a spot in a combo'); return false; }
     const want = Math.min(S.hang ? 1.3 : 3, 1 + 0.2 * c.mult), k = this.next, q = this.find(SLOT[k].h === SLOT[k].w ? Math.min(2.2, want * 0.8) : want, k, !!S.hang);
-    if (typeof q === 'string') { this.flash({ none: 'No wall here', chapel: 'Not on the chapel', mural: 'This one is for a mural', rough: 'No flat spot here' }[q], false, q === 'none' ? 'Stand in front of a wall' : 'Try another wall'); return false; }
+    if (typeof q === 'string') { this.flash({ none: 'No wall here', mural: 'This one is for a mural', rough: 'No flat spot here' }[q], false, q === 'none' ? 'Stand in front of a wall' : 'Try another wall'); return false; }
     this.next = (this.next + 1) % 16; this.put(q, 0); const u = (S.x - q.x) * -q.ny + (S.y - q.y) * q.nx, d = (S.x - q.x) * q.nx + (S.y - q.y) * q.ny;
     S.tag = { q, T: 0, dur: 0.42 + 0.26 * q.w, in: 0.14, u0: u, d0: d, d: clamp(d, 0.55, 0.75), hang: !!S.hang, pu: 0, pv: 1.3, pd: d, on: false }; S.v = 0; return true;
   }
@@ -108,7 +109,7 @@ export class Tags {
     if (T >= 1) {
       const c = S.combo, big = q.w > 2.3 ? 'Giant Tag' : q.w > 1.5 ? 'Big Tag' : S.hang ? 'Tag on the Edge' : 'Tag'; this.stop(true); c.tags = (c.tags || 0) + 1; c.tagAt = [S.x, S.y]; this.comboAdd(big, Math.round(100 + 90 * q.w + (S.hang ? 80 : 0))); S.runT = S.run0 = Math.max(1.4, 4.4 - 0.5 * (c.tags + (c.runs || 0)));      // the clock starts again, a little shorter each time
       for (let i = 0; i < 3 + q.w * 2; i++) this.walls.drips.push({ p: [q.x + rx * (Math.random() - 0.5) * q.w * 0.8 + q.nx * -0.02, q.y + ry * (Math.random() - 0.5) * q.w * 0.8 + q.ny * -0.02, q.z - h * (0.18 + Math.random() * 0.12)], n: [q.nx, q.ny], col: this.cols[q.k], l: 0, L: 0.08 + Math.random() * 0.3, w: 0.006 + Math.random() * 0.008, i: -1 });
-      this.EV.push({ t: 'tag', w: q.w, p: [q.x, q.y, q.z] });
+      this.EV.push({ t: 'tag', w: q.w, p: [q.x, q.y, q.z], q, church: this.church(q.x - q.nx * 0.4, q.y - q.ny * 0.4) });      // the church: that is what the police come for (police.js)
     }
   }
   update(dt, playing, hand) {

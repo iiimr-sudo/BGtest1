@@ -295,12 +295,13 @@ body.menu .hud{visibility:hidden}body.menu #prompt,body.menu #talk{display:none}
   <h3>The barrio</h3>
   <dl class="only-keys">
     <dt><kbd>E</kbd></dt><dd>Talk to anyone with a yellow ! over their head. They give you a job; every job done fills your paint can and pays 5,000 points. Do nine and someone new joins the crew. Do all twenty-four and see who stays with you. <kbd>Q</kbd> says no, or drops the job you are on.</dd>
-    <dt>Tags</dt><dd>On foot, <kbd>L</kbd> in front of a wall sprays a tag on it, standing or hanging from an edge. It adds to your combo and gives you new time to run on. The bigger your combo, the bigger the tag. One a spot, then on to the next wall. Not on the chapel, and the walls of the murals stay free.</dd>
+    <dt>Tags</dt><dd>On foot, <kbd>L</kbd> in front of a wall sprays a tag on it, standing or hanging from an edge. It adds to your combo and gives you new time to run on. The bigger your combo, the bigger the tag. One a spot, then on to the next wall. The walls of the murals stay free. The church you can spray too, but then somebody calls the police.</dd>
     <dt>Paint</dt><dd>Every combo you land fills the can. Within about nine metres of an unfinished wall your skater throws it on by itself, on the board or on foot. The arrow at the top left points to the next wall, or to your job.</dd>
     <dt>The chiva</dt><dd>The painted bus drives round the block. Roll up close behind it and you grab the bumper by yourself. <kbd>Space</kbd> climbs onto the roof rack, <kbd>S</kbd> lets go. Up there keep your balance with <kbd>A</kbd> <kbd>D</kbd>; <kbd>Space</kbd> or a trick key jumps off.</dd>
     <dt>The market</dt><dd>By the big yellow hall there is a square made for this: rows of seats to grind, and a bank at the back. Hold <kbd>Space</kbd> up the bank and it throws you onto the tents. They bounce, and from the last one you reach the roof of the hall.</dd>
     <dt>Things that happen</dt><dd>Hernando has a cart full of gunpowder. When it blows up, pink mechas come down all over the centre, in the streets and on the roofs: roll over one and it throws you into the air. In the streets they come in threes. Do his job and you can set the cart off whenever you like. Rain makes every combo worth ×1.5. At night, riding a cable takes the power with it, and in the dark everything counts double. There are twenty-five things like that to find.</dd>
-    <dt>The night</dt><dd>Jump and hit the bell rope by the little tower: it gets dark. Hit it again and the day comes back. At night other people are out. One of them hears a river under the iron lids. Wake it and it runs down the street every night: it carries you, and as long as you ride it your combo does not end. Another one lost a mule, long ago. Come up behind her and you take her tail by yourself; <kbd>A</kbd> <kbd>D</kbd> keep your balance, <kbd>Space</kbd> lets go.</dd>
+    <dt>Police and thieves</dt><dd>Grind over the roof of the police car, or spray the church, and two officers run after you. Get far enough away or up on a roof and you are cool. Two thieves walk around with a handrail: grind it while they carry it. Fall, and one of them runs off with your board. Run after him, or wait half a minute for another one.</dd>
+    <dt>The night</dt><dd>Ride at the church wall from the side, jump, and up there slap the bell: the doors open. Go in and see where you come out. Ring it again while they stand open and day turns into night, or back. At night other people are out. One of them hears a river under the iron lids. Wake it and it runs down the street every night: it carries you, and as long as you ride it your combo does not end. Another one lost a mule, long ago. Come up behind her and you take her tail by yourself; <kbd>A</kbd> <kbd>D</kbd> keep your balance, <kbd>Space</kbd> lets go.</dd>
     <dt>The ends</dt><dd>Every street out of the neighbourhood is shut by something: a crash, a concert, a landslide, a march. Their barriers grind. Jump over one and whoever is behind it throws you back.</dd>
   </dl>
 
@@ -413,6 +414,11 @@ import { Magia } from './magia.js';
 import { Scenes, layScenes } from './scenes.js';
 import { Luna } from './luna.js';
 import { Alive } from './alive.js';
+import { Church, front, OUT } from './church.js';
+import { Hill } from './hill.js';
+import { Police } from './police.js';
+import { Thieves } from './thieves.js';
+import { Stories } from './stories.js';
 import { Menu } from './menu.js';
 import { Houses } from './houses.js';
 {
@@ -459,7 +465,8 @@ function gridH(g, e, n) {          // same triangle split as the rendered mesh
 }
 let AG = null, AH = null;
 let GR = null;                     // the ground as the streets are built on it (roads.js): every metre in the level, the city's 8 m heights further out
-function H(e, n) { return GR ? GR.H(e, n) : H0(e, n); }
+let HILL = null;                   // Monserrate (hill.js): a piece of ground of its own, far outside the map
+function H(e, n) { return HILL && e > 1085 && HILL.in(e, n) ? HILL.z(e, n) : GR ? GR.H(e, n) : H0(e, n); }
 function floorH(e, n) { const z = AG ? AG.at(e, n) : NaN; return z === z ? z : H(e, n); }
 const HS = (x, y) => { const z = AG ? AG.at(x, y) : NaN; return z === z ? z : HS0(x, y); }, HS0 = (x, y) => GR && SWQ.length && swAt(x, y) ? GR.road(x, y) + SW_H : H(x, y);      // where something stands: the ground, or the top of the sidewalk
 function H0(e, n) {                // as measured: 1 m patches around the stairs, 8 m grid elsewhere
@@ -710,7 +717,7 @@ function insideBuilding(x, y) {
   }
   return false;
 }
-const props = new Map(), extra = new THREE.Group(); let kit = null, plaza = null, crowd = null, edgeS = null, market = null, bus = null, jobs = null, barrio = null, magia = null, hooks = null, mercado = null, places = null, smokes = []; let alive = null, scenes = null, luna = null, laid = null, tossT = 0; const zones = new Map();      // hand-built things (kit.js): their outlines, by 8 m cell
+const props = new Map(), extra = new THREE.Group(); let kit = null, plaza = null, crowd = null, edgeS = null, market = null, bus = null, jobs = null, barrio = null, magia = null, hooks = null, mercado = null, places = null, smokes = []; let alive = null, church = null, police = null, thieves = null, stories = null, scenes = null, luna = null, laid = null, tossT = 0; const zones = new Map();      // hand-built things (kit.js): their outlines, by 8 m cell
 function addProp(r, g = props) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]); c = Math.max(c, r[i]); b = Math.min(b, r[i + 1]); d = Math.max(d, r[i + 1]); } addTo(g, 8, a, b, c, d, r); }
 function propAt(x, y, g = props) { for (const r of g.get(key(Math.floor(x / 8), Math.floor(y / 8))) || []) { let ins = false; const n = r.length / 2; for (let i = 0, j = n - 1; i < n; j = i++) { const xi = r[2 * i], yi = r[2 * i + 1], xj = r[2 * j], yj = r[2 * j + 1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins; } if (ins) return true; } return false; }
 const solidAt = (x, y) => insideBuilding(x, y) || propAt(x, y);                                  // where people can't stand
@@ -733,13 +740,16 @@ function pushOut(s) {             // circle vs building edges; returns the stron
         }
     if (!moved) break;
   }
-  if (bus) { const h = bus.push(s, feet, RADIUS); if (h) { h.bus = true; hit = h; } }
+  if (bus) { const h = bus.push(s, feet, RADIUS); if (h) { h.bus = bus; hit = h; } }
+  if (police) { const h = police.car.push(s, feet, RADIUS); if (h) { h.bus = police.car; hit = h; } }
+  if (HILL && s.x > 1085) return HILL.in(s.x, s.y) ? HILL.clip(s) || hit : hit;
   const [x0, y0, x1, y1] = D.bounds;      // edge of the level
   if (s.x < x0 + 1) { s.x = x0 + 1; hit = { nx: 1, ny: 0 }; } if (s.x > x1 - 1) { s.x = x1 - 1; hit = { nx: -1, ny: 0 }; }
   if (s.y < y0 + 1) { s.y = y0 + 1; hit = { nx: 0, ny: 1 }; } if (s.y > y1 - 1) { s.y = y1 - 1; hit = { nx: 0, ny: -1 }; }
   return hit;
 }
 function streetAt(x, y) {
+  if (HILL && x > 1085) return HILL.in(x, y) ? 'Monserrate' : null;
   if (L.fountain && Math.hypot(x - L.fountain[0], y - L.fountain[1]) < 15.5) return 'Chorro de Quevedo';
   let best = null, bd = 18;
   for (const i of streetGrid.get(key(Math.floor(x / 25), Math.floor(y / 25))) || []) {
@@ -750,7 +760,7 @@ function streetAt(x, y) {
 }
 const MAG_R = 1.7;                  // how far a held or tapped grind key reaches out to clip onto a rail
 const AUTO_R = 1.3;                  // how far a grind clips on by itself, with no key
-const onBus = (r, d, al) => r.dyn && autoOK(r, d, al);      // with a controller you grind with the grind button; only the roof of the chiva still takes you by itself
+const onBus = (r, d, al) => r.dyn && !r.slide && autoOK(r, d, al);      // with a controller you grind with the grind button; only the roof of the chiva still takes you by itself
 const autoOK = (r, d, al) => Math.hypot(S.vx, S.vy) > 1 && al >= 0.25 && r.kind !== 7 && (r.kind !== 3 || (S.ollie && d <= 0.5 && al >= 0.6));
 const SHOWS = new Set(['mariposas', 'pintura']); let SHOWN = [], shownOf = -1;
 function towardsShow(feet) {
@@ -775,7 +785,7 @@ function magnetRail(x, y, feet, R, lo, hi, ok) {   // best rail in reach: close,
   }
   for (const i of DYN) {             // the roof of the bus always takes you, however you come down on it
     if (S.noRail.T > 0 && S.noRail.i === i) continue; const r = RAILS[i], raw = ((x - r.ax) * r.ux + (y - r.ay) * r.uy) / r.L; if (raw < -0.12 || raw > 1.08) continue;
-    const t = Math.max(0.05, Math.min(0.95, raw)), d = Math.hypot(x - r.ax - r.ux * r.L * t, y - r.ay - r.uy * r.L * t), rz = r.az + (r.bz - r.az) * t, dz = feet - rz; if (d > 1.5 || dz < -0.55 || dz > 1.8) continue;
+    const t = Math.max(0.05, Math.min(0.95, raw)), d = Math.hypot(x - r.ax - r.ux * r.L * t, y - r.ay - r.uy * r.L * t), rz = r.az + (r.bz - r.az) * t, dz = feet - rz; if (d > (r.slide ? R : 1.5) || dz < (r.kind === 9 ? -0.32 : -0.55) || dz > (r.slide ? 1.1 : 1.8)) continue; if (r.slide && ok && !ok(r, d, Math.abs(sp > 0.5 ? (S.vx * r.ux + S.vy * r.uy) / sp : 1))) continue;
     const sc = d * 0.5; if (sc < bs) { bs = sc; best = { i, t, rz, d }; }
   }
   return best;
@@ -980,8 +990,8 @@ const FLATS = { pogo: ['Pogo', 250, { slow: 1 }], spogo: ['Switch Foot Pogo', 28
 const SUBS = { anti: 'Anti Casper Flip', casper: 'Casper Flip', hand: 'Handflip', rail: 'Rail Flip', hci: 'Half Cab Impossible', pogo: 'Wrap Around', truck: 'Truckstand Flip', spogo: 'Half Wrap Tuck Transfer', space: '360 Fingerflip', onefoot: '360 Fingerflip', finger: '360 Fingerflip' };
 Object.assign(FLATS, { sphand: ['Casper Handstand', 800, { id: 'hand' }], yeah: ['Yeah Right Manual', 700, { id: 'onefoot' }] });
 const FLATKEYS = ['pogo', 'spogo', 'truck', 'hand', 'casper', 'anti', 'rail', 'onefoot', 'finger', 'space'];      // the number keys, 1 to 0
-const RAIL_KIND = ['ledge', 'rail', 'handrail', 'curb', 'bench', 'cable', 'roof of the chiva', 'edge of the roof'];
-const METAL = k => k === 1 || k === 2 || k === 5 || k === 6;
+const RAIL_KIND = ['ledge', 'rail', 'handrail', 'curb', 'bench', 'cable', 'roof of the chiva', 'edge of the roof', 'police car', 'handrail'];
+const METAL = k => k === 1 || k === 2 || k === 5 || k === 6 || k === 8 || k === 9;
 
 const newCombo = () => ({ list: [], base: 0, mult: 0, count: {} });
 const S = { x: 0, y: 0, z: 0, th: 0, v: 0, air: false, foot: false, fair: false, climb: 0, runT: 0, charge: 0, popPow: 0, vx: 0, vy: 0, vz: 0, spin: 0, airT: 0, pushT: 0, dip: 0, lean: 0, gvz: 0,
@@ -1093,7 +1103,7 @@ function step(dt) {
   if (S.charge > 0) S.charge += dt;
   let steer = !can ? 0 : touch.ax ? -touch.ax : (input('left') ? 1 : 0) - (input('right') ? 1 : 0);      // touch.ax: the thumb stick on a phone leans by degrees
   if (pad.spin && can && S.air) steer = Math.max(-1, Math.min(1, steer + pad.spin));                           // L1 and R1
-  if (bus) { const b = bus; b.px = b.x; b.py = b.y; b.pz = b.z; b.pth = b.th; b.pp = b.pitch; b.step(dt, S, !!(S.skitch && !S.skitch.mule) || (S.grind && RAILS[S.grind.i].dyn)); if (b.ev) EV.push({ t: b.ev }); }
+  if (bus) { const b = bus; b.px = b.x; b.py = b.y; b.pz = b.z; b.pth = b.th; b.pp = b.pitch; b.step(dt, S, !!(S.skitch && !S.skitch.mule) || (S.grind && RAILS[S.grind.i].dyn && !RAILS[S.grind.i].car)); if (b.ev) EV.push({ t: b.ev }); }
   if (S.hook) hookStep(dt, steer, can);
   else if (S.foot) footStep(dt, can);
   else if (S.skitch) S.skitch.mule ? muleStep(dt, steer, can) : skitchStep(dt, steer, can);
@@ -1191,7 +1201,7 @@ function groundStep(dt, steer, can) {
   if (!can) S.v -= Math.sign(S.v) * Math.min(Math.abs(S.v), 4 * dt);
   const over = Math.max(0, Math.abs(S.v) - 11);
   S.v -= Math.sign(S.v) * Math.min(Math.abs(S.v), (man ? 0.003 : 0.008) * G * dt) + (man ? 0.002 : 0.006) * S.v * Math.abs(S.v) * dt + Math.sign(S.v) * 0.09 * over * over * dt;
-  S.v = Math.max(-VMAX, Math.min(VMAX, S.v));
+  S.v = Math.max(-VMAX, Math.min(VMAX + (S.rush || 0), S.v)); if (S.rush) S.rush = Math.max(0, S.rush - 6 * dt);      // rush: what is left of the ride down from Monserrate
   const rate = slide ? 5.4 : man ? 1.5 : Math.max(1.6, 3.1 - 0.09 * Math.abs(S.v));   // brake + turn swings the board round hard
   S.turnV += (steer * rate - S.turnV) * Math.min(1, 15 * dt);
   S.th += S.turnV * dt; S.lean += (-S.turnV / 2.4 * Math.min(1, Math.abs(S.v) / 7) * 0.42 - S.lean) * Math.min(1, 9 * dt);
@@ -1365,14 +1375,14 @@ function wallNear(x, y, feet, R, nx0, ny0) {      // the nearest house wall besi
 }
 function wallCatch(hit) {
   const feet = S.z - RIDE, key = S.arm || input('grind') || input('grind2') || pressed.has('grind') || pressed.has('grind2'), kick = pressed.has('ollie') && (hit || XWALLS.length); if ((!key && !kick) || S.bailT > 0) return false;
-  const w = wallNear(S.x, S.y, feet, key ? 0.85 : 0.5); if (!w || (S.noWall && S.noWall.nx * w.nx + S.noWall.ny * w.ny > 0.7)) return false;
+  const w = wallNear(S.x, S.y, feet, key ? 0.85 : 0.5); if (!w && key && church && church.pull()) return false; if (!w || (S.noWall && S.noWall.nx * w.nx + S.noWall.ny * w.ny > 0.7)) return false;
   const vn = S.vx * w.nx + S.vy * w.ny, vt = -S.vx * w.ny + S.vy * w.nx, sp = S.pre || Math.hypot(S.vx, S.vy), low = feet - ground(S.x, S.y).z;
   if (kick && (hit || (w.o < 0 && vn < -1)) && Math.abs(vt) < 0.62 * sp && sp > 2.5) {      // more at it than along it
     P('ollie'); if (S.flip && S.flip.p >= 0.38) endFlip(); else S.flip = null; if (S.grab) endGrab(); spinOut(); S.airTricks++; const plant = pad.on && input('push'); comboAdd(plant ? 'Wallplant' : pad.on ? 'Sticker Slap' : 'Wall Kick', plant ? 260 : 180); const out = Math.max(4.6, sp * 0.62);
     S.vx = w.nx * out - w.ny * vt; S.vy = w.ny * out + w.nx * vt; S.vz = 6.4; S.gA = 1; S.ollie = true; S.airT = 0.05; S.arm = 0; face(Math.atan2(S.vy, S.vx)); S.dip = 0.2; S.noWall = { nx: w.nx, ny: w.ny, T: 0.35 }; EV.push({ t: 'wallkick', p: [w.x, w.y, feet + 0.12], n: [w.nx, w.ny] }); return true;
   }
   if (!key || low < 0.22 || vn > 0.6 || Math.abs(vt) < 2.6 || S.airT < 0.05 || (S.flip && S.flip.p < 0.38)) return false;
-  if (S.vz < 0.5) { const m = magnetRail(S.x, S.y, feet, 0.8, -0.3, 1.1); if (m && (RAILS[m.i].kind !== 3 || low < 0.7)) return false; }      // there is something to grind right below: that comes first (the kerb only when you are nearly on it)
+  if (S.vz < 0.5 && !(church && church.rides())) { const m = magnetRail(S.x, S.y, feet, 0.8, -0.3, 1.1); if (m && (RAILS[m.i].kind !== 3 || low < 0.7)) return false; }      // there is something to grind right below: that comes first (the kerb only when you are nearly on it)
   if (S.flip) endFlip(); if (S.grab) endGrab(); spinOut(); P('grind'); P('grind2'); S.arm = 0; const dir = Math.sign(vt), v = Math.min(VMAX, Math.max(6, sp)), L = S.lastWall, across = L && S.combo.mult && L.nx * w.nx + L.ny * w.ny < -0.6;
   S.wall = { nx: w.nx, ny: w.ny, dir, v, T: 0, top: w.top, m: 0, hi: S.z, across }; S.vx = -w.ny * dir * v; S.vy = w.nx * dir * v; S.vz = Math.min(3.7, Math.max(1.1, 1 + S.vz * 0.72)); face(Math.atan2(S.vy, S.vx)); S.spinV = S.turnV = 0; S.pushT = 0; S.lean = 0; S.dip = 0.12; EV.push({ t: 'wall' }); if (across) comboAdd('Wall to Wall', 300); return true;
 }
@@ -1422,7 +1432,7 @@ function airStep(dt, steer, can) {
   if (can && pressed.has('ollie') && sp > 2.5 && S.airT > 0.12 && (insideBuilding(S.x + S.vx * 0.12, S.y + S.vy * 0.12) || insideBuilding(S.x + S.vx * 0.26, S.y + S.vy * 0.26))) pressed.set('ollie', Math.max(pressed.get('ollie'), 0.05));      // a wall right ahead: the press waits for it
   const hit = pushOut(S);
   if (can && wallCatch(hit)) return;
-  if (hit) { const dot = (S.vx - (hit.bus ? bus.vx : 0)) * hit.nx + (S.vy - (hit.bus ? bus.vy : 0)) * hit.ny; if (dot < 0) { S.vx -= 1.25 * dot * hit.nx; S.vy -= 1.25 * dot * hit.ny; } }
+  if (hit) { const dot = (S.vx - (hit.bus ? hit.bus.vx : 0)) * hit.nx + (S.vy - (hit.bus ? hit.bus.vy : 0)) * hit.ny; if (dot < 0) { S.vx -= 1.25 * dot * hit.nx; S.vy -= 1.25 * dot * hit.ny; } }
   let g = ground(S.x, S.y);
   if (g.hard && g.z > S.z - RIDE + 0.25 && !(g.li >= 0 && LEDGES[g.li].sweep)) {                                           // into the side of a step or ledge: slip along it, or drop
     const l = g.li >= 0 ? LEDGES[g.li] : null; S.x = ox; S.y = oy;
@@ -1511,9 +1521,9 @@ function flatTrick(id) {      // one more link in the combo, and a little help w
 }
 function endManual() { const m = S.manual; S.manual = null; S.groundT = 0; if (m.T > 0.25) comboAdd(m.name, m.pts + 100 * m.T); }
 function lockRail(hit, set = 1, auto = false) {
-  const r = RAILS[hit.i]; if (r.dyn) { S.vx = Math.cos(S.th) * 0.4 + (S.vx - bus.vx); S.vy = Math.sin(S.th) * 0.4 + (S.vy - bus.vy); }      // from here on, speed is measured against the bus
-  const sp = r.dyn ? 0 : Math.hypot(S.vx, S.vy); let along = S.vx * r.ux + S.vy * r.uy;
-  if (sp > 0.5 && Math.abs(along) < 0.12 * sp) return false;      // dead square to it
+  const r = RAILS[hit.i], c = r.car || bus, surf = r.dyn && !r.slide; if (r.dyn) { S.vx = Math.cos(S.th) * 0.4 + (S.vx - c.vx); S.vy = Math.sin(S.th) * 0.4 + (S.vy - c.vy); }      // from here on, speed is measured against the bus (or the police car, or the thieves)
+  const sp = surf ? 0 : Math.hypot(S.vx, S.vy); let along = S.vx * r.ux + S.vy * r.uy;
+  if (sp > 0.5 && Math.abs(along) < 0.12 * sp && !r.slide) return false;      // dead square to it
   if (S.flip && S.flip.p < 0.38 || S.body && S.body.p < 0.7) return false; if (S.body) { comboAdd(S.body.name, S.body.pts); S.body = null; } S.acid = null;
   if (S.flip) endFlip();
   if (S.grab) endGrab();
@@ -1523,9 +1533,9 @@ function lockRail(hit, set = 1, auto = false) {
   let [name, pts, pose] = pad.on ? pad.grind() : (set === 2 ? GRINDS2 : GRINDS)[d];
   if ((auto || pad.on) && !d && METAL(r.kind) && sp > 0.5 && Math.abs(along) < 0.55 * sp) [name, pts, pose] = GRINDS.left;   // came in across a rail: boardslide
   if (sp <= 0.5 || Math.abs(along) < 0.3 * sp) along = Math.cos(S.th) * r.ux + Math.sin(S.th) * r.uy;   // came in steep: go the way you face
-  if (r.dyn) { along = Math.cos(S.th - bus.th) + 0.3; if (!d) [name, pts, pose] = ['Chiva Surf', 250, {}]; }
+  if (surf) { along = Math.cos(S.th - bus.th) + 0.3; if (!d) [name, pts, pose] = ['Chiva Surf', 250, {}]; }
   const dir = along >= 0 ? 1 : -1, ox = S.x, oy = S.y, oz = S.z, lat = -(ox - r.ax) * r.uy + (oy - r.ay) * r.ux, sg = (Math.abs(lat) > 0.05 ? lat : S.vx * r.uy - S.vy * r.ux) >= 0 ? 1 : -1;
-  S.grind = { i: hit.i, t: hit.t, t0: hit.t, dir, v: Math.max(r.kind === 5 ? 5 : sp > 2.5 ? GRIND_V : 2.5, 0.97 * sp), name, pts: pts * (r.kind === 2 || r.kind === 7 ? 1.5 : r.kind === 5 ? 2 : 1), pose, T: 0, cable: r.kind === 5, sx: -r.uy * sg, sy: r.ux * sg }; if (r.dyn) S.grind.v = Math.min(3, Math.abs(S.vx * r.ux + S.vy * r.uy));
+  S.grind = { i: hit.i, t: hit.t, t0: hit.t, dir, v: Math.max(r.kind === 5 ? 5 : sp > 2.5 ? GRIND_V : 2.5, 0.97 * sp), name, pts: pts * (r.kind === 2 || r.kind === 7 ? 1.5 : r.kind === 5 ? 2 : 1), pose, T: 0, cable: r.kind === 5, sx: -r.uy * sg, sy: r.ux * sg }; if (surf) S.grind.v = Math.min(3, Math.abs(S.vx * r.ux + S.vy * r.uy));
   S.air = false; face(Math.atan2(r.uy * dir, r.ux * dir)); S.spin = 0; S.spinV = 0; S.turnV = 0; S.z = hit.rz + RIDE; S.dip = 0.12;
   S.x = r.ax + r.ux * r.L * hit.t; S.y = r.ay + r.uy * r.L * hit.t;
   S.snap.x += ox - S.x; S.snap.y += oy - S.y; S.snap.z += oz - S.z;          // slide the body onto the rail instead of popping
@@ -1557,12 +1567,12 @@ function acidDrop() {
 function pivot() { const m = S.manual; comboAdd(m.nose ? 'Nose Pivot' : 'Pivot', 90); m.nose = !m.nose; m.name = m.nose ? 'Nose Manual' : 'Manual'; S.yo += Math.PI; S.bal *= 0.5; S.balV *= 0.4; EV.push({ t: 'revert' }); }
 function rage() { S.flow = Math.min(1, S.flow + 0.45); S.flowOn = S.flow >= 0.3; flash('¡Qué piedra!', false, 'Freak out: the anger lights your Flow bar'); shake = Math.max(shake, 0.4); EV.push({ t: 'revert' }); }
 function grindStep(dt) {
-  const g = S.grind; let r = RAILS[g.i]; if (r.dyn) return busRide(dt, g, r); if (g.stall) return stallStep(dt, g, r);
+  const g = S.grind; let r = RAILS[g.i]; if (r.dyn && !r.slide) return busRide(dt, g, r); if (g.stall) return stallStep(dt, g, r);
   const rise = (r.bz - r.az) / r.L * g.dir, cosA = 1 / Math.sqrt(1 + rise * rise), sinA = rise * cosA;
-  g.v += (-G * sinA * (sinA > 0 ? 0.25 : 0.7) - 0.012 * G) * dt; if (!g.cable && g.v < GRIND_V) g.v += 5 * dt; g.v = Math.min(g.v, VMAX); g.T += dt;   // grinds are slick: they carry your speed, uphill too
+  g.v += (-G * sinA * (sinA > 0 ? 0.25 : 0.7) - 0.012 * G) * dt; if (!g.cable && g.v < GRIND_V) g.v += 5 * dt; g.v = Math.min(g.v, r.tele ? 31 : VMAX); g.T += dt; if (r.tele) g.v += 1.6 * dt;   // grinds are slick: they carry your speed, uphill too
   g.t += g.dir * g.v * cosA * dt / r.L;
   if ((g.t >= 1 || g.t <= 0) && g.v >= 0.6) {
-    const e = g.t >= 1 ? 1 : 0, nx = nextRail(g.i, r.ax + r.ux * r.L * e, r.ay + r.uy * r.L * e, r.az + (r.bz - r.az) * e, r.ux * g.dir, r.uy * g.dir);
+    const e = g.t >= 1 ? 1 : 0, nx = r.dyn ? r.link && r.link[e] !== null ? { j: r.link[e], t: 1 - e, dir: e ? 1 : -1 } : null : nextRail(g.i, r.ax + r.ux * r.L * e, r.ay + r.uy * r.L * e, r.az + (r.bz - r.az) * e, r.ux * g.dir, r.uy * g.dir);
     if (nx) {
       const over = Math.abs(g.t - e) * r.L; r = RAILS[nx.j];
       g.i = nx.j; g.dir = nx.dir; g.t = g.t0 = nx.t + nx.dir * over / r.L; face(Math.atan2(r.uy * g.dir, r.ux * g.dir));
@@ -1570,25 +1580,25 @@ function grindStep(dt) {
   }
   const t = Math.min(1, Math.max(0, g.t));
   S.x = r.ax + r.ux * r.L * t; S.y = r.ay + r.uy * r.L * t; S.z = r.az + (r.bz - r.az) * t + RIDE; S.v = g.v;
-  if (balStep(dt, (input('right') ? 1 : 0) - (input('left') ? 1 : 0))) {       // fell off the side
+  if (!r.tele && balStep(dt, (input('right') ? 1 : 0) - (input('left') ? 1 : 0))) {       // fell off the side
     const side = S.bal > 0 ? 1 : -1; S.grind = null; S.air = true; S.airT = 0; S.spin = 0;
     S.vx = r.ux * g.dir * g.v * 0.5 + r.uy * side * 1.2; S.vy = r.uy * g.dir * g.v * 0.5 - r.ux * side * 1.2; S.vz = 0;
     S.noRail = { i: g.i, T: 0.6 };
     return void bail(`Lost balance on the ${RAIL_KIND[r.kind]}`);
   }
   if (pad.on) { const n = pad.rail(S, dt, P); if (n) { comboAdd(g.name, g.pts + 120 * g.T); [g.name, , g.pose] = n; g.pts = n[1] * (r.kind === 2 || r.kind === 7 ? 1.5 : r.kind === 5 ? 2 : 1); g.T = 0.12; S.bal *= 0.5; S.balV *= 0.4; EV.push({ t: 'tap' }); } }      // another grind on the same rail
-  const pop = P('ollie') || wantsTrick();      // a trick key pops off the rail and does the trick
+  const pop = r.tele ? S.x < D.bounds[2] - 4 && S.z - floorH(S.x, S.y) < 15 && (P('ollie') || wantsTrick()) : P('ollie') || wantsTrick();      // a trick key pops off the rail and does the trick. Nobody jumps off the teleférico over the clouds
   if (pop || g.t <= 0 || g.t >= 1 || g.v < 0.6) {
     S.grind = null;
     comboAdd(g.name, g.pts + 120 * g.T);
     if (r.kind === 7 && g.T > 1.2) comboAdd('Al Filo', 250);      // a long one, with the street below you
     if (r.kind === 2 && r.n >= 3 && Math.abs(t - g.t0) >= 0.7) comboAdd(`${r.n}-Stair Rail`, 60 * r.n);
-    if (g.cable && !pop && (g.t >= 1 || g.t <= 0) && g.T > 0.5) comboAdd('Roof to Roof', 400);          // rode a cable all the way across the street
+    if (r.tele) S.rush = Math.max(0, g.v - VMAX); else if (g.cable && !pop && (g.t >= 1 || g.t <= 0) && g.T > 0.5) comboAdd('Roof to Roof', 400);          // rode a cable all the way across the street
     const hv = g.cable && !pop && (g.t >= 1 || g.t <= 0) ? Math.max(2.5, g.v * cosA) : g.v * cosA;   // step off a cable onto the roof with some roll left
     const aim = pop ? (input('left') ? 0.3 : 0) - (input('right') ? 0.3 : 0) : 0, ca = Math.cos(aim), sa = Math.sin(aim);          // hold a side to hop off that way
     S.air = true; S.gA = g.cable && !pop ? 0 : 1; S.vx = (r.ux * ca - r.uy * sa) * g.dir * hv; S.vy = (r.uy * ca + r.ux * sa) * g.dir * hv; S.vz = pop ? Math.max(4, g.v * sinA + 5.6) : Math.max(0, g.v * sinA) + (g.cable ? 0.8 : 1.4); S.spinV = 0; S.kick = 0; S.armM = false;
     S.ollie = pop; S.spin = 0; S.airT = 0; S.airTricks = 1; S.toInfo = stairInfo(S.x, S.y, 0.5); S.toFeet = S.z - RIDE; S.toX = S.x; S.toY = S.y;
-    S.noRail = { i: g.i, T: 0.4 };
+    S.noRail = { i: g.i, T: 0.4 }; if (r.car) { S.vx += r.car.vx; S.vy += r.car.vy; }
     const ex = r.ux * g.dir, ey = r.uy * g.dir;
     if (!pop && !g.cable && (g.t <= 0 || g.t >= 1) && (inWay(S.x + ex * 0.5, S.y + ey * 0.5, r) || inWay(S.x + ex * 1.1, S.y + ey * 1.1, r))) {      // the line runs into a house: hop off to the side you came from
       let nx = g.sx, ny = g.sy; if (insideBuilding(S.x + nx * 0.9, S.y + ny * 0.9)) { nx = -nx; ny = -ny; } S.vx = nx * 3.6 - ex * 0.8; S.vy = ny * 3.6 - ey * 0.8; S.vz = 2.6; face(Math.atan2(S.vy, S.vx)); S.noRail = { i: g.i, T: 0.75, all: true };
@@ -1601,6 +1611,7 @@ function blockTop(x, y) { const i = roofAt(x, y); return i < 0 ? 1e9 : ROOFS[i].
 const RUN_V = 5.6, FOOT_STEP = 0.36, CLIMB = 1.45;
 function toggleFoot() {
   if (!ready || S.bailT > 0 || S.grind || S.skitch || S.hook || S.climb > 0) return; if (S.tag) tags.stop(false); if (S.hang) hang.off();
+  if (S.foot && S.noBoard) return void flash('No board', false, 'He still has it. Run');
   if (!S.foot) {
     if (S.manual) endManual();
     if (S.air) {                       // in the air: kick the board up into your hand and come down running, with the jump you had
@@ -1702,7 +1713,7 @@ function endSession() {
 
 const tmp = new THREE.Vector3(), look = new THREE.Vector3();
 let camOX = 0, camOY = 0, camR = 0, wallK = 0, calmK = 1, stripe = null, stripeC = 0; const walls = new WallPaint(); scene.add(walls.mesh);
-let cine = null; const film = (shots, end = null) => { cine = { shots, i: -1, t: 0, T: 0, end }; document.documentElement.classList.add('cine'); $('film').className = ''; }, showPlace = (f, dur, end = null) => film([{ T: dur, cam: k => f(k * k * (3 - 2 * k)) }], end);
+let cine = null; const reel = []; const film = (shots, end = null) => { if (cine) { reel.push([shots, end]); return; } /* one after the other, so that no film's ending is lost */ cine = { shots, i: -1, t: 0, T: 0, end }; document.documentElement.classList.add('cine'); $('film').className = ''; }, showPlace = (f, dur, end = null) => film([{ T: dur, cam: k => f(k * k * (3 - 2 * k)) }], end);
 const filming = () => !!cine, jolt = v => { shake = Math.max(shake, v); }; let skipFilm = false;
 const CAM = { back: 2.6, up: 1.12, fov: 57, look: 0.76, clear: 0.95 };
 let camW = 0, camG = 0, camLift = 0, camDip = 0, dipV = 0, fovK = 0, lastN = 0, showN = 6, fitN = 0;      // camera: turn speed, eased height, lift over slopes, landing dip, a touch of zoom
@@ -1747,7 +1758,7 @@ function poseSkater(dt, moving) {
   POSE.vel.x = S.air ? S.vx : c * (S.v || 0); POSE.vel.y = S.air ? S.vy : s * (S.v || 0); POSE.vel.z = S.air ? S.vz : 0;
   if (!S.air && !S.grind && !S.foot && !S.hook && playing) { const dz = S.snap.z; if (Math.abs(dz) > 0.03 && Math.abs(dz - lastGz) > 0.02) rider.kick(Math.min(1.1, Math.abs(dz) * 7)); lastGz = dz; }   // knees soak up curbs and steps
   const iv = S.grind && S.grind.pose.inv && S.grind, mn = S.manual; if (iv) { S.manual = { nose: false, T: iv.T, flat: iv.fl || (iv.fl = { id: 'hand', T: 0 }) }; S.grind = null; } rider.menu = !playing; const wl = S.wall, ps = S.post; if (wl) S.air = false; else if (ps) { S.air = false; S.grind = SPINPOSE; }      // on a wall it stands on the board, on a post it balances
-  rider.update(playing || !ready ? dt : dt, S, POSE); if (iv) { S.grind = iv; S.manual = mn; } if (wl) S.air = true; else if (ps) { S.air = true; S.grind = null; }
+  rider.update(playing || !ready ? dt : dt, S, POSE); rider.board.visible = !S.noBoard; if (iv) { S.grind = iv; S.manual = mn; } if (wl) S.air = true; else if (ps) { S.air = true; S.grind = null; }
 }
 function updateVisuals(dt) {
   const ks = Math.exp(-dt * 13); S.snap.x *= ks; S.snap.y *= ks; S.snap.z *= Math.exp(-dt * (S.grind ? 15 : 22));
@@ -1773,7 +1784,7 @@ function updateVisuals(dt) {
   if (S.body && S.air) {      // over the head: the whole skater turns round the middle of the body
     const b = S.body, e = b.p < 0.5 ? 2 * b.p * b.p : 1 - 2 * (1 - b.p) * (1 - b.p), a = 2 * Math.PI * e, side = b.k === 'left' || b.k === 'right'; OVQ.setFromAxisAngle(VX.set(side ? 1 : 0, 0, side ? 0 : 1), b.k === 'front' ? -a : b.k === 'left' ? -a : a); if (b.k === 'mc') OVQ.premultiply(OVQ2.setFromAxisAngle(VY.set(0, 1, 0), a));
     VX.set(0, 0.85, 0); VY.copy(VX).applyQuaternion(OVQ); VX.sub(VY).applyQuaternion(skater.quaternion); skater.position.add(VX); skater.quaternion.multiply(OVQ); }
-  const moving = S.post ? 3 : S.grind ? (RAILS[S.grind.i].dyn ? bus.v : S.grind.v) : S.air ? Math.hypot(S.vx, S.vy) : Math.abs(S.v);
+  const moving = S.post ? 3 : S.grind ? (RAILS[S.grind.i].dyn && !RAILS[S.grind.i].slide ? bus.v : S.grind.v) : S.air ? Math.hypot(S.vx, S.vy) : Math.abs(S.v);
   poseSkater(dt, moving); if (swap) swap.pose(dt); if (friends) friends.update(dt); const BIG = swap ? swap.big : 0;      // BIG: the man on the wheel is taller, so the camera stands a little further off
   const travel = S.vert ? Math.atan2(S.vert.p.uy, S.vert.p.ux) : S.foot ? S.th : S.air ? Math.atan2(S.vy, S.vx) : S.th + (S.v < 0 ? Math.PI : 0), vis = S.z + S.snap.z;
   if (moving > 0.6 || S.foot || S.vert) { const w = S.vert ? 5 : swingT > 0 ? 5.5 : wall ? 3.2 : S.foot ? (pad.on ? 1.7 : 5) : S.air ? 4.5 : S.grind ? 6 : 7.5, n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n; for (let i = 0; i < n; i++) { let e = wrap(travel - camYaw); if (swingT > 0.25 && Math.abs(e) > 2.2 && Math.sign(e) !== swingD) e += swingD * 2 * Math.PI; camW += (w * w * e - 2 * w * camW) * h; camYaw += camW * h; } } else camW = 0;
@@ -1812,12 +1823,12 @@ function updateVisuals(dt) {
     camera.position.copy(camPos); look.set(S.x, gz + 0.86 + BIG * 0.12, -S.y); camera.lookAt(look); const mf = PHONE ? 44 : innerWidth > 760 ? 40 : 74; if (Math.abs(camera.fov - mf) > 0.05) { camera.fov += (mf - camera.fov) * Math.min(1, dt * 5); camera.updateProjectionMatrix(); }
   }
   let lx = S.x, ly = S.y, lz = S.z;
-  if (cine) { const c = cine; c.T += dt; c.t += dt; if (c.i < 0 || c.t >= c.shots[c.i].T) { c.t = c.i < 0 ? 0 : c.t - c.shots[c.i].T; const q = c.shots[++c.i], f = $('film'); if (q) { if (q.title) { f.querySelector('b').textContent = q.title; f.querySelector('span').textContent = q.sub || ''; } f.className = q.title ? 'on' : ''; if (q.go) q.go(); } }
+  if (cine) { const c = cine; c.T += dt; c.t += dt; if (c.i < 0 || c.t >= c.shots[c.i].T) { c.t = c.i < 0 ? 0 : c.t - c.shots[c.i].T; const q = c.shots[++c.i], f = $('film'); if (q) { const say = q.title || q.sub; if (say) { f.querySelector('b').textContent = q.title || ''; f.querySelector('span').textContent = q.sub || ''; } f.className = say ? 'on' : ''; if (q.go) q.go(); } }
     const q = c.shots[c.i], off = !playing || (c.T > 0.6 && (pressed.size || S.charge > 0 || skipFilm)); if (q) { if (q.each) q.each(dt, c.t); const [p, l, fov = 58] = q.cam(Math.min(1, c.t / q.T), c.t), j = shake * 0.3; camera.position.set(p[0] + (Math.random() - 0.5) * j, p[2] + (Math.random() - 0.5) * j, -p[1] + (Math.random() - 0.5) * j); look.set(l[0], l[2], -l[1]); camera.lookAt(look); if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); } [lx, ly, lz] = l; }
-    if (!q || off) { cine = null; document.documentElement.classList.remove('cine'); camPos.x = NaN; pressed.clear(); S.charge = 0; if (c.end) c.end(); } }
+    if (!q || off) { cine = null; document.documentElement.classList.remove('cine'); camPos.x = NaN; pressed.clear(); S.charge = 0; if (c.end) c.end(); if (!cine && reel.length) film(...reel.shift()); } }
   skipFilm = false; { const eye = cine ? { x: lx, y: ly, z: lz } : null; if (magia) magia.eye = eye; if (scenes) scenes.eye = eye; if (life) life.eye = eye; }      // during a film, what is near the picture counts, not what is near you
   sun.position.set(lx + sunDir.x * 250, S.z + sunDir.y * 250, -S.y + sunDir.z * 250); sun.target.position.set(lx, lz, -ly);
-  sky.position.copy(camera.position); FAR.shift.value.set((camera.position.x - FAR.mid[0]) * FAR.side, (camera.position.y - 30) * FAR.up, (camera.position.z - FAR.mid[1]) * FAR.side); sky.material.uniforms.uEye.value.set(camera.position.x - FAR.mid[0], camera.position.y - 34, camera.position.z - FAR.mid[1]); sky.material.uniforms.uGo.value.set((camera.position.x - FAR.mid[0]) / 420, 0, (camera.position.z - FAR.mid[1]) / 420);      // the horizon answers (nature.js)
+  sky.position.copy(camera.position); FAR.shift.value.set((camera.position.x - FAR.mid[0]) * FAR.side, (camera.position.y - 30) * FAR.up, (camera.position.z - FAR.mid[1]) * FAR.side); { const q = HILL ? 1 - HILL.k : 1; sky.material.uniforms.uEye.value.set((camera.position.x - FAR.mid[0]) * q, (camera.position.y - 34) * q + (HILL ? HILL.k * HILL.sink : 0), (camera.position.z - FAR.mid[1]) * q); } sky.material.uniforms.uGo.value.set((camera.position.x - FAR.mid[0]) / 420, 0, (camera.position.z - FAR.mid[1]) / 420);      // the horizon answers (nature.js)
   if (murals) {
     rider.body.bones[7].getWorldPosition(tmp);
     throwing = murals.update(dt, S, tmp, PAINTFX, playing && S.bailT <= 0); tossT = Math.max(0, tossT - dt); rider.toss = throwing || tossT > 0 ? 1 : 0;
@@ -1828,7 +1839,7 @@ function updateVisuals(dt) {
   }
   if (party > 0) { party -= dt; for (let i = 0; i < 5; i++) { const a = Math.random() * 6.283, d = 1 + Math.random() * 9; mixC.set(PAL[(Math.random() * PAL.length) | 0]); dust.emit(S.x + Math.cos(a) * d, S.z + 4 + Math.random() * 3, -S.y + Math.sin(a) * d, (Math.random() - 0.5) * 1.5, -0.8, (Math.random() - 0.5) * 1.5, 2.6, 0.08, 0.1, mixC.r * 1.2, mixC.g * 1.2, mixC.b * 1.2, 1, 0.8); } if (life && Math.random() < dt * 0.7) life.cheer(S.x, S.y, 60); }
   if (murals && !S.foot && moving > 2.5 && S.bailT <= 0 && murals.doneCount === murals.list.length) { trailT += dt; mixC.set(PAL[Math.floor(trailT * 2.2) % PAL.length]); const c = Math.cos(S.th), sn = Math.sin(S.th); for (const o of [0.1, -0.1]) dust.emit(S.x - c * 0.35 - sn * o, S.z - RIDE + 0.05, -(S.y - sn * 0.35 + c * o), 0, 0.15, 0, 0.8, 0.07, 0.12, mixC.r, mixC.g, mixC.b, 0.9, 2); }
-  if (S.wall && playing) { const q = S.wall, a = [S.x + S.snap.x * 0 - q.nx * 0.12, S.y - q.ny * 0.12, S.z - RIDE + 0.02]; if (stripe && stripe.w === q) { if (Math.hypot(a[0] - stripe.a[0], a[1] - stripe.a[1]) > 0.16) { walls.line(stripe.a, a, [q.nx, q.ny], stripe.c); stripe.a = a; } } else stripe = { w: q, a, c: PAL[stripeC++ % PAL.length] };
+  if (S.wall && playing) { const q = S.wall, a = [S.x + S.snap.x * 0 - q.nx * 0.12, S.y - q.ny * 0.12, S.z - RIDE + 0.02]; if (stripe && stripe.w === q) { if (Math.hypot(a[0] - stripe.a[0], a[1] - stripe.a[1]) > 0.16) { if (!(church && church.door(a[0], a[1], a[2]))) walls.line(stripe.a, a, [q.nx, q.ny], stripe.c); stripe.a = a; } } else stripe = { w: q, a, c: PAL[stripeC++ % PAL.length] };
     mixC.set(stripe.c); for (let i = 0; i < 2; i++) dust.emit(a[0], a[2], -a[1], q.nx * (0.5 + Math.random()) - Math.cos(S.th) * 1.4, Math.random() * 1.6 - 0.3, -q.ny * (0.5 + Math.random()) + Math.sin(S.th) * 1.4, 0.3 + Math.random() * 0.25, 0.04, 0.09, mixC.r, mixC.g, mixC.b, 0.9, 1.5); } else stripe = null;
   if (tags) tags.update(dt, playing, rider.body.bones[7]);
   walls.update(dt);
@@ -1845,6 +1856,9 @@ function updateVisuals(dt) {
   if (scenes) { for (const e of [...EV]) scenes.event(e); scenes.update(dt, playing); }      // the big moments (scenes.js)
   if (luna) { for (const e of [...EV]) luna.event(e); luna.update(dt, playing); }      // Rosa's moon (luna.js)
   if (alive) { for (const e of [...EV]) alive.event(e); alive.update(dt, playing); }      // what the city does back (alive.js)
+  if (church) { for (const e of [...EV]) church.event(e); church.update(dt, playing); HILL.update(dt, playing); }
+  if (stories) { for (const e of [...EV]) stories.event(e); stories.update(dt, playing); }
+  if (police) { for (const e of [...EV]) { police.event(e); thieves.event(e); } police.update(dt, playing); thieves.update(dt, playing); }      // a car to grind, a rail that walks (police.js, thieves.js)      // the bell, the doors, and where they lead (church.js, hill.js)
   if (bus) {                         // drawn between its last two physics steps, like the skater
     const b = bus, k = playing ? drawK : 1, sx = b.x, sy = b.y, sz = b.z, st = b.th, sp = b.pitch; if (!playing) { b.px = sx; b.py = sy; b.pz = sz; b.pth = st; b.pp = sp; } b.x = b.px + (sx - b.px) * k; b.y = b.py + (sy - b.py) * k; b.z = b.pz + (sz - b.pz) * k; b.th = b.pth + wrap(st - b.pth) * k; b.pitch = b.pp + (sp - b.pp) * k; b.draw(performance.now() / 1000); b.x = sx; b.y = sy; b.z = sz; b.th = st; b.pitch = sp; const D1 = Math.hypot(sx - S.x, sy - S.y); b.group.visible = Math.hypot(sx - lx, sy - ly) < 150; sfx.engine(playing ? D1 : 99, b.v);
   }
@@ -1884,7 +1898,7 @@ function updateVisuals(dt) {
     else if (e.t === 'revert') { sfx.skid(); emitDust(7, 1.4, 0.14, 0.4, 0.4); }
     else if (e.t === 'clean') { sfx.clean(); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; dust.emit(S.x + Math.cos(a) * 0.35, S.z - RIDE + 0.05, -S.y + Math.sin(a) * 0.35, Math.cos(a) * 2.6, 0.15, Math.sin(a) * 2.6, 0.3, 0.05, 0.16, 0.95, 0.9, 0.7, 0.6, 5); } }
     else if (e.t === 'wall') { sfx.land(3); fovK = 5; dipV -= 0.9; shake = Math.max(shake, 0.12); }
-    else if (e.t === 'wallkick') { sfx.pop(); sfx.splat(); fovK = 4; mixC.set(PAL[stripeC % PAL.length]); walls.splat(e.p, e.n, PAL[stripeC++ % PAL.length], e.soft ? 0.42 : 0.66); shake = Math.max(shake, e.soft ? 0.1 : 0.22); for (let i = 0; i < 12; i++) dust.emit(e.p[0], e.p[2], -e.p[1], e.n[0] * (1 + Math.random() * 2.5) + (Math.random() - 0.5) * 2.5, Math.random() * 3 - 0.6, -e.n[1] * (1 + Math.random() * 2.5) + (Math.random() - 0.5) * 2.5, 0.4 + Math.random() * 0.3, 0.05, 0.12, mixC.r, mixC.g, mixC.b, 0.95, 1.4); }
+    else if (e.t === 'wallkick') { sfx.pop(); sfx.splat(); fovK = 4; mixC.set(PAL[stripeC % PAL.length]); if (church && church.door(e.p[0], e.p[1], e.p[2])) stripeC++; else walls.splat(e.p, e.n, PAL[stripeC++ % PAL.length], e.soft ? 0.42 : 0.66); shake = Math.max(shake, e.soft ? 0.1 : 0.22); for (let i = 0; i < 12; i++) dust.emit(e.p[0], e.p[2], -e.p[1], e.n[0] * (1 + Math.random() * 2.5) + (Math.random() - 0.5) * 2.5, Math.random() * 3 - 0.6, -e.n[1] * (1 + Math.random() * 2.5) + (Math.random() - 0.5) * 2.5, 0.4 + Math.random() * 0.3, 0.05, 0.12, mixC.r, mixC.g, mixC.b, 0.95, 1.4); }
     else if (e.t === 'bail') { shake = Math.max(shake, 0.45); sfx.bail(); emitDust(14, 1.2, 0.4, 0.5); }
     else if (e.t === 'bank') { sfx.bank(e.mult); if (life && cheerT <= 0 && (e.mult >= 3 || e.total > 900)) { life.cheer(S.x, S.y, 20, Math.min(1, e.mult / 5)); cheerT = 2.5; } }
     else if (e.t === 'honk') sfx.horn(1 - Math.hypot(bus.x - S.x, bus.y - S.y) / 40);
@@ -1945,7 +1959,7 @@ function hud(dt, moving) {
 }
 let goal = null;                       // the wall the arrow points to
 function wallHud() {
-  const job = jobs && jobs.status(); $('wall').classList.toggle('job', !!job);
+  const job = jobs && jobs.status() || thieves && thieves.status() || police && police.status(); $('wall').classList.toggle('job', !!job);
   const f = murals.tank / TANK, all = murals.doneCount, n = murals.list.length, nr = murals.near;
   $('canfill').setAttribute('y', 88 - 64 * f); $('can').classList.toggle('full', f >= 0.999); $('can').setAttribute('aria-label', `Paint can ${Math.round(f * 100)} percent full`);
   goal = null; let bd = 1e9; for (const o of murals.list) if (!o.done) { const d = Math.hypot(o.x - S.x, o.y - S.y); if (d < bd) { bd = d; goal = o; } }
@@ -1969,7 +1983,7 @@ function drawMap() {
   }
   const pin = (o, c, R, edge) => { let x = W / 2 + (o.x - S.x) * k, y = Hh / 2 - (o.y - S.y) * k; if (x < 12 || y < 12 || x > W - 12 || y > Hh - 12) { if (!edge) return; const q = Math.min((W / 2 - 16) / Math.abs(x - W / 2 || 1), (Hh / 2 - 16) / Math.abs(y - Hh / 2 || 1)); x = W / 2 + (x - W / 2) * q; y = Hh / 2 + (y - Hh / 2) * q; } g.beginPath(); g.arc(x, y, R, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = 4; g.strokeStyle = '#15120f'; g.stroke(); };
   if (friends) for (const f of friends.pins()) pin(f, f.c, 12, true);
-  if (bus) pin(bus, '#ff7a1a', 11, false); if (magia && magia.mule.out) pin(magia.mule, '#c98a4b', 10, false); if (jobs) { if (!jobs.on) for (const j of jobs.heads) if (!j.p.out && !jobs.done.has(jobs.offer(j).id)) pin(j.p, '#f4ef2a', 9, false); const q = jobs.on ? jobs.status().goal : jobs.wish && jobs.asker(jobs.wish); if (q) pin(q, '#ff3f8e', 13, true); }
+  if (bus) pin(bus, '#ff7a1a', 11, false); if (magia && magia.mule.out) pin(magia.mule, '#c98a4b', 10, false); if (jobs) { if (!jobs.on) for (const j of jobs.heads) if (!j.p.out && !jobs.done.has(jobs.offer(j).id)) pin(j.p, '#f4ef2a', 9, false); const q = jobs.on ? jobs.status().goal : thieves && thieves.goal() || jobs.wish && jobs.asker(jobs.wish); if (q) pin(q, '#ff3f8e', 13, true); } if (police) { if (police.on) for (const m of police.men) { if (!m.p.out) pin(m.p, '#2a6bff', 10, true); } pin(police.car, '#2a6bff', 11, !!police.on); }
   g.save(); g.translate(W / 2, Hh / 2); g.rotate(-S.th);
   g.fillStyle = '#fff'; g.strokeStyle = '#15120f'; g.lineWidth = 4;
   g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, 10); g.lineTo(-4, 0); g.lineTo(-10, -10); g.closePath(); g.fill(); g.stroke();
@@ -2066,7 +2080,7 @@ function setTrapo(on) {
     renderer.compile(scene, camera); last = performance.now(); acc = 0; sewing = false; $('sewing').hidden = true; refreshMenu(); if (playing) flash(on ? 'Trapo' : 'Original', false, on ? 'Everybody is sewn out of felt and wool' : '');
   }, 60);
 }
-function sewn() { for (const g of [bus.group, life.group, jobs.group, barrio.group, magia.group, hooks.group, scenes.group, skater]) g.traverse(o => { if (o.material) for (const m of [].concat(o.material)) if (!m.userData.lamp) m.userData.moving = true; }); lampify(scene); }
+function sewn() { for (const g of [bus.group, life.group, jobs.group, barrio.group, magia.group, hooks.group, scenes.group, skater, ...(police ? [police.group, thieves.group, stories.group, church.group, HILL.group] : [])]) g.traverse(o => { if (o.material) for (const m of [].concat(o.material)) if (!m.userData.lamp) m.userData.moving = true; }); lampify(scene); }
 for (const b of document.querySelectorAll('#style button')) b.addEventListener('click', () => setTrapo(b.dataset.t === '1'));
 for (const b of document.querySelectorAll('.sets button')) b.addEventListener('click', () => { sfx.start(); toggle(b.dataset.s); });
 for (const b of document.querySelectorAll('#when button')) b.addEventListener('click', () => setNight(b.dataset.n === '1'));
@@ -2104,8 +2118,8 @@ function tick(now) {
   const real = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; if (ready) pad.poll(real);
   if (playing && S.calm) { S.flow -= 0.2 * real; if (!S.flowOn || S.flow < 0.3 || S.foot || S.bailT > 0) S.calm = false; } { const to = playing && S.calm ? 0.36 : 1; if (calmK !== to) { calmK += (to - calmK) * (1 - Math.exp(-real * 8)); if (Math.abs(calmK - to) < 0.004) calmK = to; songs.slow(calmK); } } const dt = real * calmK;
   if (ready) {
-    if (playing && (cine || (jobs && jobs.talk))) acc = 0; else if (playing) { acc += dt; while (acc >= DT) { PV.x = S.x; PV.y = S.y; PV.z = S.z; PV.th = S.th; step(DT); acc -= DT; } }
-    const x = S.x, y = S.y, z = S.z, th = S.th, k = acc / DT, d = wrap(th - PV.th), even = playing && Math.abs(x - PV.x) + Math.abs(y - PV.y) < 0.3 && Math.abs(z - PV.z) < 0.12 && Math.abs(d) < 0.15;
+    if (playing && (cine || (jobs && jobs.talk))) { acc = 0; PV.x = S.x; PV.y = S.y; PV.z = S.z; PV.th = S.th; } else if (playing) { acc += dt; while (acc >= DT) { PV.x = S.x; PV.y = S.y; PV.z = S.z; PV.th = S.th; step(DT); acc -= DT; } }
+    const x = S.x, y = S.y, z = S.z, th = S.th, k = acc / DT, d = wrap(th - PV.th), even = playing && !cine && Math.abs(x - PV.x) + Math.abs(y - PV.y) < 0.3 && Math.abs(z - PV.z) < 0.12 && Math.abs(d) < 0.15;
     if (even) { S.x = PV.x + (x - PV.x) * k; S.y = PV.y + (y - PV.y) * k; S.z = PV.z + (z - PV.z) * k; S.th = PV.th + d * k; }
     drawK = even ? k : 1; const ix = S.x, iy = S.y, iz = S.z; updateVisuals(dt); const put = Math.abs(S.x - ix) + Math.abs(S.y - iy) + Math.abs(S.z - iz) > 0.5; if (put) { PV.x = S.x; PV.y = S.y; PV.z = S.z; PV.th = S.th; }      // put: a film or an event has set you down somewhere else
     if (even && !put) { S.x = x; S.y = y; S.z = z; S.th = th; }
@@ -2181,7 +2195,7 @@ async function boot() {
     clutter = buildClutter({ D, L, level, ground, insideBuilding: busy, stairInfo, roofAt: (x, y) => { const i = roofAt(x, y); return i >= 0 && ROOFS[i].own ? -1 : i; }, roofZ, ROOFS: (() => { const q = ROOFS.slice(); if (AH) for (const i of AH.own) delete q[i]; return q; })(), LEDGES, RAILS, FURN, roadFar: GR.roadFar, spawns: D.spawns });
     wear = buildWear({ L, level, H, HS, GR, ground, stairInfo, solidAt: AG ? (x, y) => AG.by(x, y, 0.4) || solidAt(x, y) : solidAt, insideBuilding, STAIRS, LEDGES, RAILS, FURN, kit, LOW }); scene.add(wear.group);      // dirt and wear, only looks (wear.js)
     murals = new Murals({ walls: level.murals, LOW, store }); scene.add(murals.group);
-    { const M = AH ? AH.map : {}; let v = 7; for (const c of JSON.stringify([M.ground, M.lot, M.free, M.own, M.v])) v = (v * 31 + c.charCodeAt(0)) | 0; tags = new Tags({ own: M.tags, version: v, S, RIDE, G, store, ground, pushOut, walls, dust, sfx, EV, comboAdd, flash, press: P, jump: () => pressed.has('ollie'), murals: () => murals.list, holy: (x, y) => roofAt(x, y) === L.chapel, still: () => [AH && AH.group, AG && AG.group, extra, mercado && mercado.group, places && places.group, level.group, clutter && clutter.group, stalls && stalls.group, square && square.group, street && street.group, PUT] }); scene.add(tags.group); }
+    { const M = AH ? AH.map : {}; let v = 7; for (const c of JSON.stringify([M.ground, M.lot, M.free, M.own, M.v])) v = (v * 31 + c.charCodeAt(0)) | 0; tags = new Tags({ own: M.tags, version: v, S, RIDE, G, store, ground, pushOut, walls, dust, sfx, EV, comboAdd, flash, press: P, jump: () => pressed.has('ollie'), murals: () => murals.list, holy: (x, y) => false, church: (x, y) => roofAt(x, y) === L.chapel, still: () => [AH && AH.group, AG && AG.group, extra, mercado && mercado.group, places && places.group, level.group, clutter && clutter.group, stalls && stalls.group, square && square.group, street && street.group, PUT] }); scene.add(tags.group); }
     { const [bx0, by0, bx1, by1] = L.box; bakeLamps([...level.lights, ...bulbs], level.rings, [bx0 - 20, by0 - 20, bx1 + 20, by1 + 20], LOW ? 1 : 2); }
     if (!LIGHT) { lookDown(renderer, [level.group, AG && AG.group, AH && AH.group].filter(Boolean), L.box); bakeBounce(SUN0); }      // the light sunny walls throw back (bounce.js)
     scene.add(clutter.group);                   // invented street clutter: solid boxes you can ollie onto; barriers grind
@@ -2192,11 +2206,18 @@ async function boot() {
     barrio = new Barrio({ sky: hooks, S, H, ground, L, LEDGES, RAILS, solid: solidAt, taken, stairInfo, edgeS, bus, life, murals, sfx, store, flash, addScore, comboAdd, EV, dust, sparks, LOW, launch, night: () => nightK > 0.5, place: (x, y, th) => { Object.assign(S, { x, y, z: ground(x, y).z + RIDE, th, v: 0, vx: 0, vy: 0, vz: 0, air: false, foot: false, grind: null, manual: null, skitch: null, hook: null, wall: null, post: null, vert: null, yo: 0, lean: 0, snap: { x: 0, y: 0, z: 0 } }); camYaw = th; } }); scene.add(barrio.group); stalls = new Street(kit.places.filter(p => p.set === 'market'), tents, { LOW }); scene.add(stalls.group); square = new Street(kit.places.filter(p => p.set === 'square'), stones, { LOW }); scene.add(square.group); street = new Street([...level.places, ...kit.places.filter(p => !p.set), ...clutter.places], [...level.stand, ...globes, ...clutter.stand], { LOW, glow: level.glow }); scene.add(street.group); held = new Street(kit.places.filter(p => p.set === 'hands'), [], { LOW }); scene.add(held.group); if (FOLK.hands && FOLK.hands.drum) held.dress(FOLK.hands); await dressThings(level, trapo, THINGS, barrio, street, stalls, life, bus, square, hooks, jobs);
     barrio.H = floorH;
     magia = new Magia({ bus, dust: drops, shake: jolt, show: film, seen: () => !!store.get('bogota-skate-river'), saw: () => store.set('bogota-skate-river', 1), asked: () => !!(jobs && jobs.on && jobs.on.id === 'vicacha' && jobs.on.up), gate: plaza && plaza.gate, S, H: floorH, ground, barrio, life, sfx, flash, comboAdd, EV, sparks, LOW, launch, lights: level.lights, rings: level.rings, night: () => nightK > 0.5, free: id => (id === 'mula' && !(jobs && jobs.on && jobs.on.id === 'luna')) || id !== 'mula' && (!!jobs && jobs.done.has(id)), busy: () => !jobs || !!(jobs.on || jobs.talk) }); scene.add(magia.group);
-    jobs = new Jobs({ magia, isNight: () => nightOn, hooks, cables: level.kites, look: showPlace, inPatio: (x, y) => roofAt(x, y) < 0 && insideBuilding(x, y), barrio, setNight, S, H: floorH, ground, solidAt: (x, y) => taken(x, y) || solidAt(x, y), roadFar: GR.roadFar, RAILS, L, kit, life, edgeS, market, plaza, bus, store, sfx, murals, flash, addScore, LOW, onPick: () => go(), onDone: o => { $('trick').style.opacity = 0; menu.stamp(o); }, onAll: () => { party = 9; crewMenu(); flash('Mariposas', false, 'Everybody’s favour is done. The butterflies have decided to stay.'); } }); scene.add(jobs.group); crewMenu(); await dressThings(level, trapo, THINGS, barrio, street, stalls, life, bus, square, hooks, jobs);
+    jobs = new Jobs({ magia, chased: () => !!(police && police.on) || !!(thieves && thieves.lost), isNight: () => nightOn, hooks, cables: level.kites, look: showPlace, inPatio: (x, y) => roofAt(x, y) < 0 && insideBuilding(x, y), barrio, setNight, S, H: floorH, ground, solidAt: (x, y) => taken(x, y) || solidAt(x, y), roadFar: GR.roadFar, RAILS, L, kit, life, edgeS, market, plaza, bus, store, sfx, murals, flash, addScore, LOW, onPick: () => go(), onDone: o => { $('trick').style.opacity = 0; menu.stamp(o); }, onAll: () => { party = 9; crewMenu(); flash('Mariposas', false, 'Everybody’s favour is done. The butterflies have decided to stay.'); } }); scene.add(jobs.group); crewMenu(); await dressThings(level, trapo, THINGS, barrio, street, stalls, life, bus, square, hooks, jobs);
     alive = new Alive({ S, barrio, magia, jobs, life, bus, murals, launch, sparks: glow, H: floorH, trees: [...(L.trees || []), [...BIGTREE, 3.2, 7]], ground, solid: solidAt, sfx, flash, comboAdd, dust: drops, LOW, lights: level.lights, fountain: FOUNTAIN, night: () => nightK > 0.5 });
     scenes = new Scenes({ S, H: floorH, ground, solid: solidAt, lay: laid, barrio, square, arc: plaza && plaza.arc, fountain: FOUNTAIN, POSTS, RAILS, store, sfx, flash, dust: drops, LOW, lampify, show: film, busyFilm: filming, jet: v => { if (v !== undefined) alive.jet = v; return alive ? alive.jet : 0; }, shake: jolt, spot: [...SPOT], onSwap: q => { if (swap) swap.first(q); }, place: (x, y, th) => { barrio.place(x, y, th); rider.cheer = 3; }, woke: () => jobs.done.has('juglar') || store.get('bogota-skate-juggler') === 1, onWake: () => { party = 6; if (jobs.on && jobs.on.id === 'juglar') jobs.stop(true); else { jobs.done.add('juglar'); jobs.count(); store.setJSON('bogota-skate-plaza-jobs', [...jobs.done]); addScore(5000); flash('El Malabarista', false, 'The bronze fellow wants to skate with you. He is in the menu'); } crewMenu(); }, done: id => { if (jobs.on && jobs.on.id === id) jobs.stop(true); } }); scene.add(scenes.group); await dressThings(level, trapo, THINGS, barrio, street, stalls, life, bus, square, hooks, jobs, [scenes, magia]); swap = new Swap({ S, ground, solid: solidAt, life, scenes, rider, skater, suits, heroes: OUTFITS, store, sfx, flash, camera, fountain: FOUNTAIN, show: film, busyFilm: filming, now: () => outfit, wear: i => { applyOutfit(i); store.set('bogota-skate-outfit', outfit); }, place: (x, y, th) => barrio.place(x, y, th), fit: () => { if (ready) sewn(); } }); if (outfit === OUTFITS.length - 1 && !scenes.awake) applyOutfit(0); swap.refresh(); jobs.other = () => swap.near(); jobs.arch = () => scenes.way(); jobs.intro = j => scenes.intro(j); alive.up = F => scenes.throwUp(F); luna = new Luna({ S, H: floorH, ground, solid: solidAt, fountain: FOUNTAIN, arc: plaza && plaza.arc, store, sfx, flash, dust: drops, glow, LOW, lampify, life, camera, sky, launch, comboAdd, show: film, busyFilm: filming, shake: jolt, setNight, night: () => nightK > 0.5, first: id => scenes.first(id), throwUp: () => scenes.throwUp(), place: (x, y, th) => { barrio.place(x, y, th); rider.cheer = 3; }, end: () => { party = 5; if (jobs.on && jobs.on.id === 'luna') jobs.stop(true); } }); scene.add(luna.group); jobs.luna = luna; { const c = scenes.car.F, [x, y] = c.P(0, 0, 0), [fx, fy] = c.P(1, 0, 0), ux = fx - x, uy = fy - y, by = r => { const mx = (r.ax + r.bx) / 2 - x, my = (r.ay + r.by) / 2 - y; return r.kind === 3 && !r.tag && Math.abs(mx * ux + my * uy) < 4 && Math.abs(my * ux - mx * uy) < 2.3; }; for (const [k, a] of railGrid) if (a.some(i => by(RAILS[i]))) railGrid.set(k, a.filter(i => !by(RAILS[i]))); }      // the kerb the car is parked against is not for grinding: it kept catching you on the way up to the roof
     friends = new Friends({ S, rider, skater, swap, scenes, heroes: OUTFITS, suits, store, sfx, flash, lampify, scene, camera, now: () => outfit, house: (x, y) => { const i = roofAt(x, y); return i < 0 ? -1e9 : ROOFS[i].par ? ROOFS[i].top : roofZ(ROOFS[i], x, y); }, playing: () => playing, play: go, busy: () => filming() || !!(jobs && jobs.talk), beside, hush: q => { songs.talk(q); music.talk = q; } });
-    barrio.bellAt = () => jobs.bell; barrio.hitLamp = o => { const l = nightK > 0.5 && alive.lamps.find(l => Math.hypot(l.x - o.x, l.y - o.y) < 0.6 && Math.abs(l.z - o.z) < 2.5); if (l) { sfx.crash(0.4); alive.dark(9); } return !!l; };
+    { const jobOn = id => !!(jobs.on && jobs.on.id === id), first = id => scenes.first(id), dark = () => nightK;
+      HILL = new Hill({ S, RAILS, rail: addRail, ledge: addLedge, street: floorH, sfx, flash, shake: jolt, show: film, busyFilm: filming, first, comboAdd, find: id => barrio.find(id), EV, dark, lock: h => lockRail(h, 1, false), stop: () => { Object.assign(S, { air: false, fair: false, foot: false, grind: null, manual: null, skitch: null, hook: null, wall: null, post: null, vert: null, flip: null, grab: null, body: null, tag: null }); }, put: (x, y, th, v) => { barrio.place(x, y, th); S.v = v; S.go = true; }, back: () => { const p = front(4.7, 1.5, 0); barrio.place(p[0], p[1], OUT); S.v = 10; S.go = true; church.cool = 5; church.left = 6; sfx.whoosh(); } }); scene.add(HILL.group);
+      church = new Church({ S, house: AH && AH.group, barrio, life, sfx, flash, shake: jolt, show: film, busyFilm: filming, first, comboAdd, EV, dust, lights: glow, dark, isNight: () => nightOn, setNight: on => { if (jobs.on && (jobs.on.night || jobs.on.id === 'apagon')) return; setNight(on); }, asked: () => jobOn('campana'), pad: () => pad.on, go: () => HILL.go() }); scene.add(church.group); jobs.church = church; }
+    { const first = id => scenes.first(id);
+      police = new Police({ S, bus, life, clear: () => !!(magia && magia.mule && magia.mule.show), barrio, RAILS, H: floorH, solid: insideBuilding, sfx, flash, comboAdd, addScore, shake: jolt, show: film, busyFilm: filming, first, EV, stop: () => { Object.assign(S, { v: 0, vx: 0, vy: 0, manual: null, flip: null, grab: null, charge: 0, popPow: 0, runT: 0 }); if (S.combo.mult) $('combo').className = 'hud on bail'; S.combo = newCombo(); }, flow: () => { S.flow = 1; S.flowOn = true; }, scrub: q => tags.scrub(q) }); scene.add(police.group); life.car = bus.ahead = police.car;
+      thieves = new Thieves({ S, life, barrio, H: floorH, ground, solid: insideBuilding, sfx, flash, comboAdd, shake: jolt, show: film, busyFilm: filming, first, EV, dust, bail, board: () => rider.board, free: (x, y) => !jobs.list.some(j => j.at && Math.hypot(j.at.x - x, j.at.y - y) < 4), busy: () => !!jobs.on, kit: on => { S.noBoard = !on; if (!on) { S.foot = true; S.fair = false; S.v = 0; S.runT = 0; } } }); scene.add(thieves.group); DYN = DYN.concat(police.car.addRails(RAILS), thieves.addRails(RAILS)); }
+    stories = new Stories({ S, crowdOf: () => crowd.list, jobs, life, barrio, bus, magia, church, RAILS, LOW, show: film, busyFilm: filming, first: id => scenes.first(id), solid: insideBuilding, H: floorH, ground, sfx, dust, drops, sparks, glow, jet: v => { alive.jet = v; }, shake: jolt, flash }); scene.add(stories.group); jobs.stories = stories; jobs.busyFilm = filming; magia.tale = () => stories.mule();
+    barrio.bellAt = () => church.bell; barrio.hitLamp = o => { const l = nightK > 0.5 && alive.lamps.find(l => Math.hypot(l.x - o.x, l.y - o.y) < 0.6 && Math.abs(l.z - o.z) < 2.5); if (l) { sfx.crash(0.4); alive.dark(9); } return !!l; };
     hand.keep = [level.minimap.canvas, $('map'), canvas]; tidy(hand.keep); await suited; sewn(); applyLook(); shrink();
     statusEl.textContent = ''; barEl.parentElement.hidden = true;
     respawn(0);
@@ -2213,7 +2234,7 @@ S.x = 701.2; S.y = -100.2; S.z = ground(S.x, S.y).z + RIDE; S.th = 0.2; camYaw =
     if (location.search.includes('debug') && location.search.includes('tour')) setTimeout(() => import('/bogota-centro/scripts/tour.js').then(m => m.start()), 0);      // everything that changes the city, one after the other
     if (location.search.includes('debug') && location.search.includes('film')) setTimeout(() => import('/bogota-centro/scripts/record.js').then(m => m.start()), 0);
     if (location.search.includes('debug'))      // test hook for local playtesting only
-      window.__skate = { setLight, bounceHere, menu, get scenes() { return scenes; }, get luna() { return luna; }, get swap() { return swap; }, get friends() { return friends; }, now: () => outfit, saves, bail, film, filming, pad, hang, get tags() { return tags; }, alive, CAM, AG, AH, XWALLS, segOwn, segTop, edgeGrid, mercado, magia, scene, life, tick, S, L, keys, pressed, press, step, respawn, startRun, updateVisuals, H, ground, stairInfo, findRail, DT, setPlaying, setLook: k => { lookKey = k; applyLook(); }, suits, LOOKS, TRAPO, setTrapo, isTrapo: () => trapo, isBusy: () => sewing, lens, applyLook, renderer, keepUp, res: () => resK, toggleFoot, calma, POSTS, wallNear, walls, calmK: () => calmK, ollieDown, ollieUp, applyOutfit, OUTFITS, rider, murals, life, music, setNight, barrio, menuView, go, addScore, bank, comboAdd,
+      window.__skate = { setLight, bounceHere, menu, get church() { return church; }, get HILL() { return HILL; }, get police() { return police; }, get thieves() { return thieves; }, get stories() { return stories; }, get scenes() { return scenes; }, get luna() { return luna; }, get swap() { return swap; }, get friends() { return friends; }, now: () => outfit, saves, bail, film, filming, pad, hang, get tags() { return tags; }, alive, CAM, AG, AH, XWALLS, segOwn, segTop, edgeGrid, mercado, magia, scene, life, tick, S, L, keys, pressed, press, step, respawn, startRun, updateVisuals, H, ground, stairInfo, findRail, DT, setPlaying, setLook: k => { lookKey = k; applyLook(); }, suits, LOOKS, TRAPO, setTrapo, isTrapo: () => trapo, isBusy: () => sewing, lens, applyLook, renderer, keepUp, res: () => resK, toggleFoot, calma, POSTS, wallNear, walls, calmK: () => calmK, ollieDown, ollieUp, applyOutfit, OUTFITS, rider, murals, life, music, setNight, barrio, menuView, go, addScore, bank, comboAdd,
         GR, streetAt, insideBuilding, STAIRS, RAILS, LEDGES, FURN, swAt, magnetRail, ROOFS, roofAt, roofZ, render, kit, edgeS, crowd, plaza, bus, market, BUS, jobs, hooks, flash, magnet: magnetRail, wallHud, edgeStep: throwBack, shot: (p, l, hud = false) => { const d = Math.hypot(l[0] - p[0], l[1] - p[1]) || 1; setPlaying(true); S.x = p[0] - (l[0] - p[0]) / d * 2.5; S.y = p[1] - (l[1] - p[1]) / d * 2.5; S.z = H(S.x, S.y) + RIDE; DBG.cam = { p: [p[0], H(p[0], p[1]) + p[2], -p[1]], l: [l[0], H(l[0], l[1]) + l[2], -l[1]] }; crowd.cull = 0; updateVisuals(0.016); if (!hud) document.querySelectorAll('.hud').forEach(e => e.style.display = 'none'); camera.clearViewOffset(); camera.fov = 62; camera.updateProjectionMatrix(); camera.position.set(...DBG.cam.p); camera.lookAt(...DBG.cam.l); render(); return 1; },
         sheet: (views, cols = 3) => { let c = document.getElementById('mv'); if (!c) { c = document.createElement('canvas'); c.id = 'mv'; c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#222'; document.body.append(c); } c.style.display = ''; c.width = innerWidth; c.height = innerHeight; const g = c.getContext('2d'), w = innerWidth / cols, h = w * 0.6; views.forEach((v, i) => { window.__skate.shot(...v); const k = renderer.domElement, sh = k.width * 0.6; g.drawImage(k, 0, (k.height - sh) / 2, k.width, sh, (i % cols) * w, Math.floor(i / cols) * h, w - 3, h - 3); }); return views.length; },
         info: () => renderer.info.render, camera, scene, level, houses, clutter, street, stalls, square, life, sfx, EV, DBG };
