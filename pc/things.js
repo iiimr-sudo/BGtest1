@@ -1,9 +1,9 @@
 import { LIGHT } from './light.js';      // phones get the small copies (make_light.py)
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { once } from './once.js';
 import { dressRamps } from './ramps.js';
 import { dressBoards } from './body.js';
 import { animals } from './life.js';
-const loader = new GLTFLoader(), got = new Map(); let list = null;
+const loader = once(), got = new Map(); let list = null;
 export const load = url => { if (!got.has(url)) got.set(url, loader.loadAsync(url[0] === '/' ? url : (LIGHT ? 'models/light/' : 'models/') + url).then(g => { const o = {}; for (const q of [...g.scene.children]) { q.userData.at = q.position.clone(); q.position.set(0, 0, 0); o[q.userData.name || q.name] = q; q.traverse(m => { if (m.material) { m.material.userData.body = true; if (m.material.map) m.material.map.anisotropy = 8; } }); } return o; })); return got.get(url); };
 const now = {};      // which file each look is wearing
 export async function dressThings(level, felt, test = null, barrio = null, street = null, market = null, life = null, bus = null, square = null, hooks = null, jobs = null, wake = null) {

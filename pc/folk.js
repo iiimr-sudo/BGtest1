@@ -1,7 +1,7 @@
 import { loadModel, drop } from './model.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { once } from './once.js';
 export const FOLK = { list: null, dir: 'models/folk/', now: {}, felt: null, hands: null };
-async function loadHands(light) { if (FOLK.hands !== null) return; FOLK.hands = {}; try { const f = (await (await fetch('models/things.json')).json()).hands; if (f && f.street) { const g = await new GLTFLoader().loadAsync('models/' + (light ? 'light/' : '') + f.street); for (const q of [...g.scene.children]) { q.position.set(0, 0, 0); FOLK.hands[q.userData.name || q.name] = q; } } } catch (e) { console.error('hands', e); } }
+async function loadHands(light) { if (FOLK.hands !== null) return; FOLK.hands = {}; try { const f = (await (await fetch('models/things.json')).json()).hands; if (f && f.street) { const g = await once().loadAsync('models/' + (light ? 'light/' : '') + f.street); for (const q of [...g.scene.children]) { q.position.set(0, 0, 0); FOLK.hands[q.userData.name || q.name] = q; } } } catch (e) { console.error('hands', e); } }
 export const PART = { luna: 'rosa', arepas: 'rosa', chiva: 'fabio', juglar: 'chispa', antenas: 'marleny', foto: 'juli', carro: 'ezequiel', bajada: 'yeison', campana: 'anselmo', vallas: 'vale', carros: 'wilmer', perra: 'ines', monona: 'hernando', naranjas: 'gladys', brocha: 'mona', apagon: 'nubia', vicacha: 'vicenta', mula: 'belisario', chicha: 'chepa', adoquin: 'eleuterio', Brayan: 'brayan', Tatiana: 'tatiana', Kevin: 'kevin', 'chiva-driver': 'chiva-driver' };
 const PLAYS = { guitar: 'guitar-player', drum: 'drummer', horn: 'trumpet-player' };
 const POOL = { any: ['office-woman', 'big-man', 'suit-man', 'punk', 'student-b', 'fan'], student: ['student-a', 'student-b', 'punk', 'fan'], elder: ['grandmother', 'suit-man', 'ruana-man'], ruana: ['ruana-man'], riot: ['guard-a', 'guard-b'], worker: ['worker-a', 'worker-b'], band: ['guitar-player', 'drummer', 'trumpet-player'] };

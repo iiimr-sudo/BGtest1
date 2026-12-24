@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { once } from './once.js';
 import { field, building, edges } from './touch.js';
 import { nearFade } from './fx.js';
 const crisp = o => { o.traverse(q => { if (q.isMesh) for (const m of [].concat(q.material)) for (const n of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m && m[n]) m[n].anisotropy = innerWidth < 900 ? 2 : n === 'map' ? 16 : 8; }); return o; };
@@ -11,7 +11,7 @@ function flat(root, want = () => true) {
   root.traverse(o => { if (!o.isMesh || !want(o)) return; const p = o.geometry.attributes.position, I = o.geometry.index, n = I ? I.count : p.count, P = new Float32Array(n * 3); for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, I ? I.getX(i) : i).applyMatrix4(o.matrixWorld); P[i * 3] = v.x; P[i * 3 + 1] = -v.z; P[i * 3 + 2] = v.y; } T.push(P); }); return T;
 }
 export async function loadGround(urls) {
-  const S = (await Promise.all([].concat(urls).map(u => new GLTFLoader().loadAsync(u)))).map(g => crisp(g.scene)), group = new THREE.Group();
+  const S = (await Promise.all([].concat(urls).map(u => once().loadAsync(u)))).map(g => crisp(g.scene)), group = new THREE.Group();
   for (const p of S) { p.position.set(O[0], O[2], -O[1]); group.add(p); } group.updateMatrixWorld(true); group.traverse(o => { if (o.isMesh) o.receiveShadow = o.castShadow = true; });
   const tris = flat(group, o => { let n = o; while (n && !/^street/.test(n.name)) n = n.parent; return !!n; }), F = field(tris, Q), { x0, y0, x1, y1, W, h, Z, cell, at, plane } = F;
   const edge = []; for (let j = 0; j < h; j += 3) for (let i = 0; i < W; i += 3) { const z = Z[j * W + i]; if (z !== z) continue; const f = (a, b) => a < 0 || b < 0 || a >= W || b >= h || Z[b * W + a] !== Z[b * W + a]; if (f(i - 3, j) || f(i + 3, j) || f(i, j - 3) || f(i, j + 3)) edge.push([x0 + i * Q, y0 + j * Q, z]); }
@@ -42,7 +42,7 @@ export function apart(root, step = 0.004) {
   return moved;
 }
 
-const load = u => new GLTFLoader().loadAsync('models/' + u).then(g => crisp(g.scene));
+const load = u => once().loadAsync('models/' + u).then(g => crisp(g.scene));
 export async function loadHouses(M, AG) {
   const group = new THREE.Group(), own = new Set(), P = M.places || {}, taken = new Set(Object.values(P).flatMap(p => p.lots));
   for (const u of M.houses) { const g = await load(u), out = []; g.traverse(o => { const m = /^h(\d+)/.exec(o.name || ''); if (m) { own.add(+m[1]); if (taken.has(+m[1])) out.push(o); } else if (o.name && o.parent && o.parent.parent === null && !(M.lot && o.name in M.lot)) out.push(o); });
