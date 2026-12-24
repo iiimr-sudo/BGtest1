@@ -14,6 +14,7 @@ export function gait(p, A, lift, stance = 0.42) {
   const q = (p - stance) / (1 - stance); return [-A + 2 * A * ss(0, 1, q), 0.03 * (1 - q) + lift * Math.pow(Math.sin(Math.PI * Math.min(1, q * 1.02)), 1) * (1.25 - 0.5 * q), lerp(0.55, -0.22, ss(0.1, 0.85, q)) + 0.5 * Math.sin(Math.PI * q) * lift * 2];
 }
 
+const kA = new THREE.Vector3();
 export function solvePose(body, E, sp = 0, tiltQ = null, hold = false) {      // hold: somebody else works on the pose before it goes onto the bones
     const J = body.J, sx = body.shoulder, hip = J.hip.copy(E.hip); hip.y += clamp(sp, -0.42, 0.06);
     J.chest.copy(hip).add(tA.copy(E.lean).setLength(0.5)); J.chest.z += clamp(-sp * 0.35, 0, 0.12);
@@ -27,7 +28,7 @@ export function solvePose(body, E, sp = 0, tiltQ = null, hold = false) {      //
       const lift = clamp((a.y - sh.y) * 0.25, 0, 0.06); sh.y += lift;
       tD.copy(fw).multiplyScalar(-0.85).addScaledVector(side, s * 0.42).addScaledVector(up, -0.35); ik(sh, a, ARM[0], ARM[1], tD, J['e' + n]); J['arm' + n].copy(tD).negate();
       const hj = J['h' + n].set(s * 0.09, -0.02, 0).applyQuaternion(J.hipQ).add(hip), f = J['f' + n].copy(E['f' + n]), y = E['y' + n], p = E['p' + n];
-      tD.set(Math.sin(y) + s * 0.22, 0.05, Math.cos(y)).normalize(); ik(hj, f, LEG[0], LEG[1], tD, J['k' + n]); J['leg' + n].copy(tD);
+      tD.set(Math.sin(y) + s * 0.22, 0.05, Math.cos(y)).normalize(); ik(hj, f, LEG[0], LEG[1], tD, J['k' + n]); tD.crossVectors(kA.subVectors(f, hj), tD).normalize(); J['leg' + n].crossVectors(tD, kA.subVectors(J['k' + n], hj)).normalize();      // where the kneecap looks: it goes up with the thigh, it does not flip
       J['ft' + n].setFromAxisAngle(UP, y).multiply(qA.setFromAxisAngle(FX, p)); if (tiltQ) J['ft' + n].premultiply(tiltQ);
     }
     if (!hold) body.write();

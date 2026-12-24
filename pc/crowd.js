@@ -18,7 +18,7 @@ const POSES = {
   sit: { h: [[-0.02, -0.32, 0.36], [-0.02, -0.32, 0.36]], hip: [0, 0.5, -0.05], ff: [[0.13, 0.05, 0.36], [-0.13, 0.05, 0.38]], lean: 0.1 }, drink: { h: [[-0.1, 0.02, 0.24], [0.0, -0.32, 0.32]], hip: [0, 0.5, -0.05], ff: [[0.14, 0.05, 0.34], [-0.12, 0.05, 0.4]], lean: 0.02 }, floor: { h: [[0.0, -0.4, 0.3], [0.0, -0.4, 0.3]], hip: [0, 0.16, 0], ff: [[0.2, 0.05, 0.42], [-0.2, 0.05, 0.42]], lean: 0.1 },
   shield: { h: [[-0.02, -0.2, 0.34], [0.05, -0.2, 0.22]], hip: [0, 0.86, 0], ff: [[0.13, 0.05, 0.24], [-0.15, 0.05, -0.22]], lean: 0.12 }, guitar: { h: [[0.12, -0.18, 0.26], [-0.10, -0.25, 0.262]], tw: 0.1 }, drum: { h: [[0.0, -0.3, 0.36], [0.02, -0.12, 0.4]] }, horn: { h: [[-0.14, 0.05, 0.4], [-0.12, 0.05, 0.28]], nod: -0.12 }, carry: { h: [[-0.02, -0.12, 0.34], [-0.02, -0.12, 0.34]] }, work: { h: [[-0.08, -0.3, 0.42], [0.0, -0.36, 0.26]], lean: 0.24 },
 };
-export const HELD = { guitar: [['guitar', [0.072, 1.075, 0.245], [Math.PI + 0.32, 0.08, 0]]], horn: [['trumpet', [0, 1.505, 0.17], [0, 0, 0.1]]], drum: [['drumstick', [-0.2, 1.235, 0.46], [-0.75, 0.25, 0]]] };
+export const HELD = { guitar: [['guitar', [0.072, 1.075, 0.245], [Math.PI + 0.32, 0.08, 0]]], horn: [['trumpet', [0, 1.505, 0.17], [0, 0, 0.1]]], drum: [['drumstick', [-0.2, 1.235, 0.46], [-0.75, 0.25, 0]]], drink: [['cup', [0, 0, 0], [0, 0, 0]]] };
 export const holds = (id, pose) => !!(FOLK.now[id] && FOLK.hands && (HELD[pose] || []).length && (pose !== 'guitar' || id === 'guitar-player') && HELD[pose].every(h => FOLK.hands[h[0]]));
 const HOLD = { drive: ['grab', 'grab'], arms: ['splay', 'splay'], fist: ['fist', 'relax'], sign: ['grab', 'grab'], clap: ['flat', 'flat'], phone: ['hold', 'hold'], cross: ['hold', 'hold'], point: ['point', 'relax'], wide: ['open', 'open'], drink: ['grab', 'relax'], shield: ['grab', 'grab'], guitar: ['hold', 'grab'], drum: ['grab', 'grab'], horn: ['hold', 'hold'], carry: ['grab', 'grab'], work: ['grab', 'grab'] };
 export function posed(body, name) {
@@ -39,6 +39,11 @@ function film(b, pose, mv, skeleton, age) {
   }
   b.F.lid = lid; b.F.jaw = jaw; b.F.gx = 0; for (const k in own) J[k].copy(own[k]); if (J.wrF) J.wrF = J.wrB = null; const t = new THREE.DataTexture(a, n * 3, N, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return { t, N, T: beat ? ROUND : m.T, beat };
 }
+const GRASP = { drumstick: ['hdF', [0, -24.057], [-0.023, -0.076, -0.09], -90], trumpet: ['hdB', [-104, 24.057], [0.079, 0.052, -0.148], 0], cup: ['hdB', [-90, 24.057], [0.084, 0.072, -0.038], 0] };
+function grasp(g, sk, n) {
+  const [bone, [x, z], at, y] = GRASP[n], D = Math.PI / 180, j = sk.bones.findIndex(b => b.name === bone), T = () => new THREE.Matrix4(), M = T().makeRotationX(x * D).multiply(T().makeRotationZ(z * D)).invert().multiply(T().makeTranslation(...at)).multiply(T().makeRotationY(y * D)), wrist = V3().setFromMatrixPosition(T().copy(sk.boneInverses[j]).invert());
+  g.applyMatrix4(M.premultiply(T().makeTranslation(wrist.x, wrist.y, wrist.z))); follow(g, j);
+}
 const HER = { guitar: 'chest', trumpet: 'hdB', drumstick: 'hdF' };
 const DUMMY = {};
 function pose3d(id, pose, far) {
@@ -49,12 +54,13 @@ function pose3d(id, pose, far) {
     if (fm) for (const n of ['position', 'normal', 'skinIndex', 'skinWeight']) o.setAttribute(n, g.attributes[n]);
     else { const [p2, n2] = skin(g, q.skeleton.bones.map((o, i) => new THREE.Matrix4().multiplyMatrices(o.matrixWorld, q.skeleton.boneInverses[i]))); o.setAttribute('position', new THREE.BufferAttribute(p2, 3)); o.setAttribute('normal', new THREE.BufferAttribute(n2, 3)); }
     if (g.attributes.uv) o.setAttribute('uv', g.attributes.uv); if (g.attributes.color) o.setAttribute('color', g.attributes.color); o.setIndex(g.index); return [o, q.material, fm]; });
-  if (holds(id, pose)) for (const [n, at, t] of HELD[pose]) for (const [g, m] of held(FOLK.hands[n], at, t)) { if (fm) tie(g, sk0, HER[n] || 'chest'); parts.push([g, m, fm]); } bare(b); return parts;
+  if (holds(id, pose)) for (const [n, at, t] of HELD[pose]) { const own = fm && !mv.arms && GRASP[n]; if (n === 'cup' && !own) continue; for (const [g, m] of held(FOLK.hands[n], own ? [0, 0, 0] : at, own ? [0, 0, 0] : t)) { if (own) grasp(g, sk0, n); else if (fm) tie(g, sk0, HER[n] || 'chest'); parts.push([g, m, fm]); } } bare(b); return parts;
 }
 const films = new Map();
-function tie(g, sk, bone) {
-  const j = sk.bones.findIndex(b => b.name === bone), n = g.attributes.position.count, I = new Uint16Array(n * 4).fill(j), W = new Float32Array(n * 4); for (let i = 0; i < n; i++) W[i * 4] = 1;
-  g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(sk.bones[j].matrixWorld, sk.boneInverses[j]).invert()); g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
+function tie(g, sk, bone) { const j = sk.bones.findIndex(b => b.name === bone); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(sk.bones[j].matrixWorld, sk.boneInverses[j]).invert()); follow(g, j); }
+function follow(g, j) {
+  const n = g.attributes.position.count, I = new Uint16Array(n * 4).fill(j), W = new Float32Array(n * 4); for (let i = 0; i < n; i++) W[i * 4] = 1;
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
 }
 function held(thing, at, t) {
   const M = new THREE.Matrix4().compose(V3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(t[2], t[1], t[0], 'YXZ')), V3(1, 1, 1)), out = []; thing.updateMatrixWorld(true); const inv = thing.matrixWorld.clone().invert(); inv.premultiply(new THREE.Matrix4().makeRotationFromQuaternion(thing.quaternion));
@@ -77,10 +83,10 @@ const depths = new Map(), depthOf = f => { if (!depths.has(f)) { const m = new T
 const TYPES = { riot: { top: 0x20262b, pant: 0x1d2226, shoe: 0x111214, sole: 0x111214, longSleeve: true, zip: true, hat: 'beanie', hatC: 0x15181b, hairStyle: 'short', bag: 1.1, waist: 1.06, pack: null, beard: 0, print: null, glasses: false, age: false, fem: false, shoulder: 1.08, uniform: true }, worker: { top: 0xd86a1c, pant: 0x3b4657, shoe: 0x4a3222, longSleeve: true, zip: true, hat: 'cap', hatC: 0xe8c21c, hat2: 0xe8c21c, fem: false, age: false }, band: { top: 0x1c1c1e, pant: 0x1c1c1e, hat: 'sombrero', hatC: 0xe4d6b0, hat2: 0x2a2018, longSleeve: true, zip: false, print: null, uniform: true } };
 export class Crowd {
   constructor({ H, LOW, still = false }) { this.H = H; this.LOW = LOW; this.still = still; this.list = []; this.vars = new Map(); this.r = krng(77); }
-  add(x, y, th, pose = 'idle', o = {}) { this.list.push({ x, y, th, pose, part: o.part, type: o.type, v: Math.floor(this.r() * (o.v || 3)), amp: o.amp === undefined ? 0 : o.amp, z: o.z === undefined ? this.H(x, y) : o.z, s: (0.9 + this.r() * 0.1) * (o.s || 1), f: o.f || 2.1 }); return this; }
+  add(x, y, th, pose = 'idle', o = {}) { this.list.push({ x, y, th, pose, part: o.part, type: o.type, pool: o.pool, rank: o.rank || 0, v: Math.floor(this.r() * (o.v || 3)), amp: o.amp === undefined ? 0 : o.amp, z: o.z === undefined ? this.H(x, y) : o.z, s: (0.9 + this.r() * 0.1) * (o.s || 1), f: o.f || 2.1 }); return this; }
   build() {
     const out = new THREE.Group(); this.lods = []; this.group = out; this.count = this.list.length; const code = [], hers = new Map(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = V3(), V = V3(), UP = V3(0, 1, 0);
-    this.list.forEach((p, i) => { const id = who(p.type, p.x * 7.3 + p.y * 3.7 + i, p.part || p.pose, [p.x, p.y]); if (!id) { code.push(p); return; } const k = id + '|' + p.pose + '|' + Math.floor(p.x / 56) + '|' + Math.floor(p.y / 56); if (!hers.has(k)) hers.set(k, []); p.m = M.compose(V.set(p.x, p.z, -p.y), Q.setFromAxisAngle(UP, p.th + Math.PI / 2), S.setScalar(p.s)).clone(); hers.get(k).push(p); });
+    this.list.map((p, i) => [p, i]).sort((a, b) => a[0].rank - b[0].rank).forEach(([p, i]) => { const id = who(p.pool || p.type, p.x * 7.3 + p.y * 3.7 + i, p.part || p.pose, [p.x, p.y]); if (!id) { code.push(p); return; } const k = id + '|' + p.pose + '|' + Math.floor(p.x / 56) + '|' + Math.floor(p.y / 56); if (!hers.has(k)) hers.set(k, []); p.m = M.compose(V.set(p.x, p.z, -p.y), Q.setFromAxisAngle(UP, p.th + Math.PI / 2), S.setScalar(p.s)).clone(); hers.get(k).push(p); });
     this.buildCode(code, out); const parts = new Map(), skins = new Map();
     for (const [k, a] of hers) { const [id, pose] = k.split('|'), lod = { a, sets: [], c: V3(), r: 0, k: null }; for (const p of a) lod.c.add(V.set(p.x, p.y, 0)); lod.c.divideScalar(a.length); lod.r = Math.max(...a.map(p => Math.hypot(p.x - lod.c.x, p.y - lod.c.y))) + 1;
       for (const far of this.still || FOLK.now[id].far === FOLK.now[id].near ? [false] : [false, true]) { const kk = id + '|' + pose + '|' + far; if (!parts.has(kk)) parts.set(kk, pose3d(id, pose, far)); const set = [];

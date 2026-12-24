@@ -82,5 +82,17 @@
  "nubia": {
   "sk": "woman",
   "street": 1
+ },
+ "juli": {
+  "sk": "woman",
+  "street": 1
+ },
+ "yeison": {
+  "sk": "man",
+  "street": 1
+ },
+ "fabio": {
+  "sk": "man",
+  "street": 1
  }
 }
