@@ -30,6 +30,7 @@ canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-ac
 #wname{display:block;font:400 17px/1.15 var(--wood);color:#fff}#wall.job{box-shadow:5px 5px 0 var(--pink)}#wall.job #wname{color:var(--yel)}
 #wsub{display:block;font:600 14px/1.3 Barlow,sans-serif;color:#d8d0bf;margin-top:2px}
 #wbar{height:7px;min-width:150px;margin-top:5px;background:#3b352d;overflow:hidden}#wbar i{display:block;height:100%;width:0;background:var(--roll)}
+#beta{position:fixed;z-index:30;pointer-events:none;top:172px;right:16px;background:var(--ink);color:#f3ead4;padding:3px 9px;font:italic 800 13px/1.2 'Barlow Condensed',Barlow,sans-serif;text-transform:uppercase;transform:rotate(-1.5deg)}#beta b{color:#ffd20a}.phone #beta{top:auto;bottom:2px;right:50%;font-size:10px}
 #map{top:16px;right:16px;width:216px;height:147px;border:4px solid var(--ink);outline:3px solid #efe4bd;background:#3a3d42;transform:rotate(1deg)}
 #timer{top:12px;left:50%;transform:translateX(-50%) rotate(-1deg);font:400 38px/1 var(--wood);color:var(--ink);background:var(--yel);padding:7px 16px 9px;display:none;font-variant-numeric:tabular-nums}
 #timer.low{background:var(--red);color:#fff}
@@ -173,6 +174,7 @@ body.menu .hud{visibility:hidden}body.menu #prompt,body.menu #talk{display:none}
 <div class="hud" id="plate"><div id="street">Bogotá</div><div id="elev">– m above sea level</div></div>
 <div class="hud" id="edges"></div>
 <canvas class="hud" id="map" width="440" height="300"></canvas><i class="hud tape" id="tape-a"></i><i class="hud tape" id="tape-b"></i>
+<div id="beta"><b>BETA</b> <span>(not finished)</span></div>
 <div class="hud" id="timer">2:00</div>
 <div class="hud" id="flowbox">Flow<div class="bar"><i id="flowfill"></i></div></div>
 <div class="hud" id="speed">0<small>km/h</small></div>
@@ -211,6 +213,7 @@ body.menu .hud{visibility:hidden}body.menu #prompt,body.menu #talk{display:none}
   <p id="lighter" hidden><span id="lightwhy"></span> <button type="button" id="lightfull">Try the full picture</button></p>
   <p id="homehint" hidden>Make it an app: tap <b>Share</b> at the edge of Safari, then <b>Add to Home Screen</b>.</p>
   <nav id="rows" aria-label="Menu">
+    <button type="button" id="lang" data-raw><b></b><span></span></button>
     <button type="button" data-p="new"><b>New game</b><span id="newrow"></span></button>
     <button type="button" data-p="favours"><b>Favours</b><span id="jcount"></span></button>
     <button type="button" data-p="walls"><b>Walls to paint</b><span id="wcount"></span></button>
@@ -359,13 +362,14 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { said, spanish, speak } from './lang.js';
 import { buildLevel, makeSky, LOOK_U } from './level.js';
 import { applyRealMap, FOUNTAIN, BIGTREE } from './real.js';
 import { Kit } from './kit.js';
 import { buildPlaza } from './plaza.js';
 import { buildEdges } from './edges.js';
 import { Crowd } from './crowd.js';
-import { loadFolk, tidyFolk } from './folk.js';
+import { FOLK, loadFolk, tidyFolk } from './folk.js';
 import { buildMarket } from './market.js';
 import { Bus, BUS } from './bus.js';
 import { Jobs } from './jobs.js';
@@ -932,8 +936,8 @@ const GHOST = /[?&]ghost\b/.test(location.search);
 if (GHOST) { renderer.render = () => {}; renderer.initTexture = () => {}; }
 const render = () => GHOST ? (scene.updateMatrixWorld(), camera.updateMatrixWorld()) : composer ? composer.render() : phoneLens && !LOOK.pixel ? phoneLens.draw() : renderer.render(scene, camera);
 
-const suits = { list: {}, got: new Map(), m: null, url: (i, felt = trapo) => { const f = (suits.list[OUTFITS[i].name] || {})[felt ? 'felt' : 'street']; return f && PHONE && f[0] !== '/' ? 'light/' + f : f; },
-  get(url) { if (!url) return Promise.resolve(null); let g = suits.got.get(url); if (!g) { g = { p: null, v: null }; suits.got.set(url, g); g.p = suits.m.loadModel(url[0] === '/' ? url : 'models/' + url).then(v => g.v = v).catch(e => (console.error('model', url, e), null)); } return g.p; },
+const suits = { list: {}, got: new Map(), m: null, url: (i, felt = trapo) => { const f = (suits.list[OUTFITS[i].name] || {})[felt ? 'felt' : 'street']; return f && PHONE && f[0] !== '/' ? f.replace(/([^/]+)$/, 'light/$1') : f; },
+  get(url) { if (!url) return Promise.resolve(null); let g = suits.got.get(url); if (!g) { g = { p: null, v: null }; suits.got.set(url, g); const own = /^folk\/(?:light\/)?([\w-]+)\.glb$/.exec(url); g.p = (own ? folk.then(() => FOLK.now[own[1]] ? FOLK.now[own[1]].near : suits.m.loadModel('models/' + url)) : suits.m.loadModel(url[0] === '/' ? url : 'models/' + url)).then(v => g.v = v).catch(e => (console.error('model', url, e), null)); } return g.p; },
   on() { if (!suits.m) return; const i = outfit, url = suits.url(i), g = url && suits.got.get(url); suits.m.bare(rider.body); if (g && g.v) { suits.info = suits.m.wear(rider.body, g.v); slim(rider.body.mesh); } else if (url) suits.get(url).then(v => { if (v && outfit === i && suits.url(i) === url) { suits.info = suits.m.wear(rider.body, v); slim(rider.body.mesh); if (ready) sewn(); } }); },
   rest() { let q = Promise.resolve(); for (const f of [trapo]) OUTFITS.forEach((_, i) => { if (suits.url(i, f)) q = q.then(() => suits.get(suits.url(i, f))); }); } };      // the others, once the game is running
 const rider = new Rider(HEROES[0], LOW ? 0 : 9), skater = rider.group, OUTFITS = HEROES;
@@ -985,7 +989,7 @@ const keys = {}, touch = {}, pressed = new Map();
 const BUFFER = { ollie: 0.2, flip: 0.22, grab: 0.22, grind: 0.35, manual: 0.35, flip2: 0.22, grab2: 0.22, grind2: 0.35, special: 0.25, revert: 0.25 };
 let murals = null;                    // the walls to paint (murals.js)
 let bestCombo = store.get('bogota-skate-chorro-best-combo'), bestSession = store.get('bogota-skate-chorro-best-session');
-const fmt = n => Math.round(n).toLocaleString('en');
+const fmt = n => Math.round(n).toLocaleString(spanish() ? 'es-CO' : 'en');
 function showBest() {
   $('best').textContent = S.mode === 'session' ? (bestSession ? `Session best ${fmt(bestSession)}` : '') : (bestCombo ? `Best combo ${fmt(bestCombo)}` : '');
 }
@@ -1698,7 +1702,7 @@ let camOX = 0, camOY = 0, camR = 0, wallK = 0, calmK = 1, stripe = null, stripeC
 let cine = null; const film = (shots, end = null) => { cine = { shots, i: -1, t: 0, T: 0, end }; document.documentElement.classList.add('cine'); $('film').className = ''; }, showPlace = (f, dur, end = null) => film([{ T: dur, cam: k => f(k * k * (3 - 2 * k)) }], end);
 const filming = () => !!cine, jolt = v => { shake = Math.max(shake, v); }; let skipFilm = false;
 const CAM = { back: 2.6, up: 1.12, fov: 57, look: 0.76, clear: 0.95 };
-let camW = 0, camG = 0, camLift = 0, camDip = 0, dipV = 0, fovK = 0, lastN = 0;      // camera: turn speed, eased height, lift over slopes, landing dip, a touch of zoom
+let camW = 0, camG = 0, camLift = 0, camDip = 0, dipV = 0, fovK = 0, lastN = 0, showN = 6, fitN = 0;      // camera: turn speed, eased height, lift over slopes, landing dip, a touch of zoom
 const tiltQ = new THREE.Quaternion(); let tiltK = 0, vertK = 0, rampK = 0, rampE = 0.25, rampD = 3.35, rampR = 0, swingT = 0, swingD = 1, slideK = 0;
 function rampView() {
   if (S.vert) { const u = Math.max(-1, Math.min(1, S.vz / 6.5)); return { k: 1, w: 7, e: u > 0 ? 0.55 - 0.7 * u : 0.55 - 0.45 * u }; }
@@ -1713,7 +1717,7 @@ const rPos = new THREE.Vector3(), rLook = new THREE.Vector3();
 let drawK = 1, hudT = 0, camDist = 3.2, menuT = 0, menuA = 0, started = false;
 function camBlocked(x, y, z) { const ri = roofAt(x, y); return ri >= 0 ? roofZ(ROOFS[ri], x, y) + (ROOFS[ri].par && ri !== roofAt(S.x, S.y) ? 0.7 : 0) + 0.25 > z : insideBuilding(x, y); }
 const ease = p => p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p);
-function setText(el, t) { if (el.textContent !== t) el.textContent = t; }
+function setText(el, t) { if (said(el) !== t) el.textContent = t; }
 function emitDust(n, spread, size, alpha, life = 0.6) {
   const y = S.z - RIDE + 0.05;
   for (let i = 0; i < n; i++) {
@@ -1911,7 +1915,8 @@ function hud(dt, moving) {
   const el = $('combo');
   if (c.mult || live) {
     const names = live ? c.list.concat(live[0]) : c.list;
-    setText($('ctricks'), (names.length > 6 ? '… + ' : '') + names.slice(-6).join(' + '));
+    const ct = $('ctricks'); if (names.length !== lastN) { showN = 6; fitN = 4; } else if (fitN > 0 && fitN--) { if (showN > 1 && ct.scrollWidth > ct.clientWidth + 1) { showN--; fitN = 4; } }      // too long for the strip: the oldest goes, never the newest
+    setText(ct, (names.length > showN ? '… + ' : '') + names.slice(-showN).join(' + '));
     const html = `${fmt(c.base + (live ? live[1] : 0))} <em>×</em> ${c.mult + (live ? 1 : 0)}`;
     if ($('cpts').innerHTML !== html) $('cpts').innerHTML = html;
     if (names.length > lastN) { const q = $('combo'); q.style.setProperty('--k', Math.min(1.5, 1.14 + names.length * 0.03)); for (const id of ['cpts', 'ctricks']) { const o = $(id); o.style.animation = 'none'; void o.offsetWidth; o.style.animation = ''; } } lastN = names.length;
@@ -1930,7 +1935,7 @@ function hud(dt, moving) {
   if ((hudT -= dt) <= 0) {
     hudT = 0.2;
     $('street').textContent = streetAt(S.x, S.y) || L.name;
-    $('elev').textContent = `${Math.round(D.z0 + S.z - RIDE).toLocaleString('en')} m above sea level`;
+    $('elev').textContent = `${fmt(D.z0 + S.z - RIDE)} m above sea level`;
   }
   if (murals && (wallT -= dt) <= 0) { wallT = 0.08; wallHud(); }
   drawMap();
@@ -2081,7 +2086,7 @@ $('wipe').addEventListener('click', () => { const b = $('wipe'); if (performance
 function refreshMenu() {
   if (!$('golab') || !$('crew').children.length) return; const press = (sel, f) => { for (const b of document.querySelectorAll(sel)) b.setAttribute('aria-pressed', f(b)); };
   press('#crew button[data-i]', b => +b.dataset.i === outfit); press('#when button', b => (b.dataset.n === '1') === nightOn); if (barrio) press('#sky button', b => b.dataset.w === (!barrio.auto ? 'dry' : barrio.rainT > 0 ? 'now' : 'auto')); press('#style button', b => (b.dataset.t === '1') === trapo); press('#tunes button[data-m]', b => +b.dataset.m === tune); $('songnow').textContent = tune === 2 ? 'Off' : tune === 0 && songs.count ? songs.name || songs.count + (songs.count === 1 ? ' song' : ' songs') : 'The game’s own'; $('whonow').textContent = OUTFITS[outfit].name; $('daynow').textContent = (nightOn ? 'Night' : 'Afternoon') + (S.mode === 'session' ? ', 2 minutes' : ''); $('songnext').hidden = !songs.count || tune !== 0; $('codebox').hidden = !ONLINE || songs.locked.length > 0; $('songhint').textContent = songs.count ? '' : ONLINE ? 'Your songs open with a code. Until then the game plays its own music.' : 'Add songs from this device, one by one or all in one zip file: they stay on it. ' + (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'Or put them in the folder bogota-centro/web/music. ' : '') + 'Until then the game plays its own music.'; press('.sets button', b => b.dataset.s === 'sound' ? !sfx.muted : lookKey === 'retro');
-  if (!ready) return; $('go').disabled = false; saves.show(); $('golab').textContent = !started ? (saves.some ? 'Continue' : 'Skate') : S.run === 'over' ? 'Go again' : S.mode === 'session' && S.run !== 'running' ? 'Start the clock' : 'Keep skating';
+  if (!ready) return; $('go').disabled = false; saves.show(); $('golab').textContent = !started ? (saves.some ? 'Continue' : 'Skate') : S.run === 'over' ? 'Go again' : S.mode === 'session' && S.run !== 'running' ? 'Start the clock' : 'Keep skating'; menu.fit();
   if (murals) {
     $('wcount').textContent = `${murals.doneCount} of ${murals.list.length}`; $('wipe').hidden = !murals.list.some(o => o.got > 0); const g = $('gallery');
     if (!g.children.length) for (const o of murals.list) { const li = document.createElement('li'), c = document.createElement('canvas'), a = o.mesh.material.map.image; c.width = 192; c.height = 96; const k = Math.max(192 / a.width, 96 / a.height); c.getContext('2d').drawImage(a, (192 - a.width * k) / 2, (96 - a.height * k) / 2, a.width * k, a.height * k); li.append(c); g.append(li); }

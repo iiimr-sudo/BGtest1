@@ -1,3 +1,4 @@
+import { spanish, speak } from './lang.js';
 const $ = id => document.getElementById(id);
 const K = s => s.replace(/\[(.+?)\]/g, '<kbd>$1</kbd>');
 
@@ -19,7 +20,8 @@ const MOVES = [
 export class Menu {
   constructor({ store, phone, S, sfx, resume }) {
     Object.assign(this, { store, phone, S, sfx, resume }); this.known = new Set(store.getJSON('bogota-skate-moves') || []); this.teach = store.get('bogota-skate-teach') !== '0'; this.at = ''; this.T = 0; this.stampT = 0; this.wait = 4;
-    for (const b of document.querySelectorAll('#rows button')) b.addEventListener('click', () => this.open(b.dataset.p, b));
+    for (const b of document.querySelectorAll('#rows button[data-p]')) b.addEventListener('click', () => this.open(b.dataset.p, b));
+    const lang = () => { const b = $('lang'); b.firstChild.textContent = spanish() ? 'English' : 'Español'; b.lastChild.textContent = spanish() ? 'Play in English' : 'Jugar en español'; this.fit(); }; $('lang').addEventListener('click', () => { speak(!spanish()); lang(); }); lang(); addEventListener('resize', () => this.fit()); document.fonts.addEventListener('loadingdone', () => this.fit());
     for (const b of document.querySelectorAll('.back')) b.addEventListener('click', () => this.home(true));
     $('teach').addEventListener('click', () => { this.teach = !this.teach; store.set('bogota-skate-teach', this.teach ? '1' : '0'); this.list(); });
     this.list();
@@ -38,6 +40,7 @@ export class Menu {
     for (const o of L) { if (o === L[i]) continue; const q = o.getBoundingClientRect(), x = q.left + q.width / 2 - cx, y = q.top + q.height / 2 - cy, a = Math.abs(d) === 1 ? y * d : x * d / 2, s = Math.abs(d) === 1 ? Math.max(0, Math.abs(x) - (q.width + r.width) / 2 + 8) : Math.abs(y); if (a < 4 || (Math.abs(d) === 2 && s > r.height * 0.6)) continue; const k = a + s * 2; if (k < bd) { bd = k; b = o; } }
     if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' }); this.sfx.clack && this.sfx.clack(0.6); } return true;
   }
+  fit() { requestAnimationFrame(() => { const e = $('golab'), g = $('go'); e.style.fontSize = ''; const c = getComputedStyle(g), arrow = getComputedStyle(g, '::after').content === 'none' ? 0 : parseFloat(getComputedStyle(g, '::after').width) || 0, key = g.querySelector('kbd').offsetWidth, room = g.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - arrow - key - (parseFloat(c.columnGap) || 12) - g.clientWidth * 0.05, w = e.scrollWidth; if (w > room && room > 0) e.style.fontSize = (parseFloat(c.fontSize) * room / w).toFixed(1) + 'px'; }); }
   renew() { this.now = null; $('lesson').className = 'hud'; this.wait = Math.min(this.wait, 0.4); this.list(); }      // from keys to a controller, or back: the hints change with it
   say(m) { if (this.pad && this.pad.on && m.g) return K(this.pad.tell(m.g)); return K(this.phone && m.p || m.s); }
   list() {
@@ -54,5 +57,5 @@ export class Menu {
     const want = this.teach && !busy ? MOVES.find(m => !this.known.has(m.id)) || null : null; if (!want) { if (this.now) { this.now = null; L.className = 'hud'; } return; }
     if ((this.wait -= dt) > 0 || this.now === want) return; this.now = want; L.innerHTML = `<b>${want.t}</b><span>${this.say(want)}</span>`; L.className = 'hud on';
   }
-  stamp({ title, who, say, points, n, all }) { const q = $('stamp'); q.innerHTML = `${who === 'Rosa' && !this.phone ? '<span class="rosa"></span>' : ''}<b>${title}</b><i>¡Listo!</i><em>+${points.toLocaleString('en-US')}${this.phone ? `<small>${n} of ${all} favours</small>` : ''}</em>${this.phone ? '' : `<small>${n} of ${all} favours</small>`}<p><strong>${who}</strong>${say}</p>`; q.className = 'hud'; void q.offsetWidth; q.className = 'hud on'; this.stampT = 3.8; }
+  stamp({ title, who, say, points, n, all }) { const q = $('stamp'); q.innerHTML = `${who === 'Rosa' && !this.phone ? '<span class="rosa"></span>' : ''}<b>${title}</b><i>¡Listo!</i><em>+${points.toLocaleString(spanish() ? 'es-CO' : 'en-US')}${this.phone ? `<small>${n} of ${all} favours</small>` : ''}</em>${this.phone ? '' : `<small>${n} of ${all} favours</small>`}<p><strong>${who}</strong>${say}</p>`; q.className = 'hud'; void q.offsetWidth; q.className = 'hud on'; this.stampT = 3.8; }
 }

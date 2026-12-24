@@ -16,10 +16,11 @@ export class Swap {
   become(i, spot = SPOT) { const was = this.now(); this.scenes.spot = [...spot]; if (i === this.JUG && was !== this.JUG) this.store.set(LAST, was); this.wear(i); this.refresh(); }
   refresh() {
     const him = this.him, J = this.scenes.jug; if (this.scenes.mode === 'film') return; this.scenes.mode = !this.scenes.awake ? 'statue' : him ? 'you' : 'square'; this.rider.turn.visible = !him; if (J) { J.fit(this.scenes.awake ? SMALL : 1); if (J.loose) J.loose = null; Object.assign(J.tr, { uni: 0, kick: 0, splay: 0, high: 0, tip: 0, side: 0 }); if (him) J.root.visible = true; }
-    if (him) this.person(this.last); else if (this.p) { this.p.out = true; this.bd.visible = false; }
+    if (him) this.person(this.last); else if (this.p) { this.p.out = true; this.bd.visible = false; this.twins(); }
   }
+  twins() { const p = this.p, m = /([\w-]+)\.glb$/.exec(this.suits.url(p.hero) || ''); p.id = m ? m[1] : null; for (const o of this.life.people) { if (o.twin) { o.out = o.twin = false; } if (m && !p.out && o !== p && o.id === m[1] && !o.out && Math.hypot(o.x - p.x, o.y - p.y) < 14) o.out = o.twin = true; } }
   async person(i) {
-    const put = () => { const [x, y, th] = this.scenes.spot, p = this.p, z = this.ground(x, y).z; Object.assign(p, { hx: x, hy: y, hth: th, x, y, z, th, bx: x, by: y, out: false, off: 0 }); const a = th - 1.2, bx = x + Math.cos(a) * 0.62, by = y + Math.sin(a) * 0.62; this.bd.position.set(bx, this.ground(bx, by).z, -by); this.bd.rotation.y = th + 0.35; this.bd.visible = true; };
+    const put = () => { const [x, y, th] = this.scenes.spot, p = this.p, z = this.ground(x, y).z; Object.assign(p, { hx: x, hy: y, hth: th, x, y, z, th, bx: x, by: y, out: false, off: 0 }); const a = th - 1.2, bx = x + Math.cos(a) * 0.62, by = y + Math.sin(a) * 0.62; this.bd.position.set(bx, this.ground(bx, by).z, -by); this.bd.rotation.y = th + 0.35; this.bd.visible = true; this.twins(); };
     if (this.p && this.p.hero === i) return put(); const spec = this.heroes[i], url = this.suits.url(i), G = url && this.suits.m ? await this.suits.get(url) : null; if (!this.him || this.last !== i) return;
     if (this.p) { this.life.people.splice(this.life.people.indexOf(this.p), 1); this.life.group.remove(this.p.b.root, this.bd); }
     const b = new Body(spec, G ? { quality: 0.12, sheet: 32 } : { quality: 1, sheet: 1024 }); b.root.scale.setScalar(SCALE); if (G) this.suits.m.wear(b, G, true); this.bd = makeBoard(); this.bd.userData.paint(spec, spec.art); this.bd.scale.setScalar(SCALE); this.life.group.add(this.bd);
