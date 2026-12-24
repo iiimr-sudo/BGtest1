@@ -181,5 +181,5 @@ varying vec3 vLeaf; uniform vec3 uDir;
 float lh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float ln(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(lh(i), lh(i + vec2(1.0, 0.0)), f.x), mix(lh(i + vec2(0.0, 1.0)), lh(i + vec2(1.0, 1.0)), f.x), f.y); }`).replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
 { vec3 u = normalize(cross(uDir, vec3(0.31, 0.0, 0.95))), v = cross(uDir, u); vec2 q = vec2(dot(vLeaf, u), dot(vLeaf, v)); if (ln(q * 0.75) * 0.40 + ln(q * 2.1 + 5.0) * 0.40 + ln(q * 5.3 + 9.0) * 0.20 > 0.53) discard; }`); };
-    m.customProgramCacheKey = () => 'dapple'; o.customDepthMaterial = m; }); return n;
+    m.customProgramCacheKey = () => 'dapple'; m.userData.still = true; o.customDepthMaterial = m; }); return n;
 }

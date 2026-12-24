@@ -12,7 +12,7 @@ export class Street {
     if (!parts) { for (const o of this.stand) o.visible = true; return false; }
     if ([...new Set(this.places.map(p => p.name))].some(n => !parts[n])) { console.warn('a set is not complete'); return this.dress(null); }
     for (const name of new Set(this.places.map(p => p.name))) { const P = this.places.filter(p => p.name === name), meshes = []; parts[name].updateMatrixWorld(true);
-      parts[name].traverse(o => { if (!o.isMesh) return; const m = new THREE.InstancedMesh(o.geometry.clone().applyMatrix4(o.matrixWorld), melt(o.material, /^umbrella/.test(name)), P.length); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; if (P.some(p => p.c)) m.setColorAt(0, WHITE_); meshes.push(m); this.group.add(m);
+      parts[name].traverse(o => { if (!o.isMesh) return; const m = new THREE.InstancedMesh(o.geometry.clone().applyMatrix4(o.matrixWorld), melt(o.material, /^umbrella/.test(name)), P.length); m.frustumCulled = false; m.userData.still = true; m.castShadow = m.receiveShadow = true; if (P.some(p => p.c)) m.setColorAt(0, WHITE_); meshes.push(m); this.group.add(m);
         if (o.material.name === 'glow' && this.glow && !this.glow.some(g => g[0] === o.material)) { o.material.emissive.set(0xffc98a); o.material.emissiveIntensity = 0.12; this.glow.push([o.material, 0.12, 2.6]); } });
       this.kinds.push({ P, meshes, far: (FAR[name] || 58) * (this.LOW ? 0.55 : 1) }); }
     lampify(this.group); for (const o of this.stand) { o.visible = false; slim(o); } this.at = [1e9, 1e9]; return true;
