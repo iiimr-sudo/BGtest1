@@ -214,7 +214,7 @@ export class Rider {
 
   run(dt, S, C) {                    // on foot: the body turns a quarter so its front faces the way you run (+z here)
     const T = this.T, sp = Math.abs(S.v), a = clamp(sp / 5.6), t = this.t, run = ss(0.3, 0.75, a), cl = S.climb > 0 ? S.climb / 0.35 : 0, st = C.steer || 0;
-    this.ph += dt * (sp < 0.12 ? 0 : lerp(0.95, 2.05, run)) * (S.v < 0 ? -1 : 1); const p = this.ph, A = lerp(0.24 * Math.min(1, sp / 1.2), 0.47, run), L = lerp(0.07, 0.30, run) * Math.min(1, sp / 0.8);
+    this.ph += dt * (sp < 0.12 ? 0 : this.clips && this.clips.steps ? this.clips.pace(sp) : lerp(0.95, 2.05, run)) * (S.v < 0 ? -1 : 1); const p = this.ph, A = lerp(0.24 * Math.min(1, sp / 1.2), 0.47, run), L = lerp(0.07, 0.30, run) * Math.min(1, sp / 0.8);
     const f = gait(p, A, L), b = gait(p + 0.5, A, L), sw = Math.sin(TAU * p), bob = Math.cos(TAU * 2 * p + 0.6); let rate = 26, hr = 18;
     T.hip.set(0.018 * Math.sin(TAU * p), 0.93 - 0.055 * a + 0.028 * bob * a + (sp < 0.12 ? 0.004 * Math.sin(t * 1.9) : 0), 0.0); T.hipTw = 0.22 * sw * a * -1; T.tw = 0.3 * sw * a; this.torso(T, 0, st * -0.12 * a, 0.05 + 0.26 * run + 0.04 * Math.max(0, bob) * a); T.look = -st * -0.45; T.nod = -0.02;
     T.fF.set(0.075, SOLE + f[1], f[0] - 0.02 * run); T.fB.set(-0.075, SOLE + b[1], b[0] - 0.02 * run); T.yF = 0.1; T.yB = -0.1; T.pF = f[2] * a; T.pB = b[2] * a;
@@ -229,13 +229,19 @@ export class Rider {
     if (S.hang) { this.edge(T, S.hang, S); rate = 30; hr = 40; }
     if (S.tag) { this.spray(T, S.tag); rate = 16; hr = S.tag.on ? 40 : 16; }
     this.blend(dt, rate, hr, 40);
-    const h = this.E.hB, bx = V3(0, 0.16, 1).normalize(), by = V3(1, 0.06, 0).normalize(), bz = V3().crossVectors(bx, by).normalize(); by.crossVectors(bz, bx);
+    this.carry(this.E.hB); this.back = clamp((this.back || 0) + (S.hang && S.hang.u < 0.85 ? dt / 0.14 : -dt / 0.2)); if (this.back > 0) this.onBack();
+    this.yaw += (0 - this.yaw) * (1 - Math.exp(-14 * dt)); this.turn.rotation.y = this.yaw;
+  }
+
+  carry(h) {
+    const bx = V3(0, 0.16, 1).normalize(), by = V3(1, 0.06, 0).normalize(), bz = V3().crossVectors(bx, by).normalize(); by.crossVectors(bz, bx);
     const m = new THREE.Matrix4().makeBasis(bx, by, bz), q = Q4().setFromRotationMatrix(m), root = this.body.root.quaternion, pos = V3(h.x - 0.012, h.y + 0.085, h.z + 0.04).applyQuaternion(root);
     this.board.quaternion.copy(root).multiply(q); this.board.position.copy(pos);
-    this.back = clamp((this.back || 0) + (S.hang && S.hang.u < 0.85 ? dt / 0.14 : -dt / 0.2)); if (this.back > 0) {      // both hands are needed: the board goes on the back
+  }
+  onBack() {      // both hands are needed: the board goes on the back
+    const root = this.body.root.quaternion;
       const w = ss(0, 1, this.back), E = this.E, u = V3().copy(E.lean).normalize(), n = V3(0, 0, -1).addScaledVector(u, u.z).normalize(), s = V3().crossVectors(u, n), bq = Q4().setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, n, V3().crossVectors(u, n)));
-      const p = V3().copy(E.hip).addScaledVector(u, 0.3).addScaledVector(n, 0.1).applyQuaternion(root); this.board.quaternion.slerp(Q4().copy(root).multiply(bq), w); this.board.position.lerp(p, w); }
-    this.yaw += (0 - this.yaw) * (1 - Math.exp(-14 * dt)); this.turn.rotation.y = this.yaw;
+      const p = V3().copy(E.hip).addScaledVector(u, 0.3).addScaledVector(n, 0.1).applyQuaternion(root); this.board.quaternion.slerp(Q4().copy(root).multiply(bq), w); this.board.position.lerp(p, w);
   }
 
   blend(dt, r, hr, fr) {
@@ -255,11 +261,11 @@ export class Rider {
     this.body.root.quaternion.setFromAxisAngle(UP, S.foot ? Math.PI / 2 : 0); this.body.root.position.set(0, 0, 0); this.poseBoard(dt, S, C);
     const up = S.manual && S.manual.flat && S.manual.flat.id === 'hand'; this.hs = clamp(this.hs + (up ? dt / 0.36 : -dt / 0.24)); if (this.hs > 0 && !S.foot && !this.rag) this.turnOver(this.body.root);
     this.face(dt, S, C);
-    if (S.bailT > 0 && !S.foot) { if (!this.rag) { this.fall(S, C); this.hs = 0; this.body.root.position.set(0, 0, 0); this.body.root.quaternion.identity(); } this.tumble(dt, S, C); return; }
+    if (S.bailT > 0 && !S.foot) { this.body.J.wrF = this.body.J.wrB = null; if (this.clips) this.clips.w = 0; if (!this.rag) { this.fall(S, C); this.hs = 0; this.body.root.position.set(0, 0, 0); this.body.root.quaternion.identity(); } this.tumble(dt, S, C); return; }
     if (this.rag) { this.getUp = { t: 0, J: snap(this.body.J), b: { p: this.board.position.clone(), q: this.board.quaternion.clone() } }; this.rag = null; this.sp = -0.25; this.spV = 0; this.poseBoard(dt, S, C); }
     this.tilt = !S.foot && !S.flip && (S.grind || S.manual || S.air) && !(S.grab && S.grab.pose === 'airwalk') && !(S.manual && S.manual.flat && S.manual.flat.id !== 'onefoot' && S.manual.flat.id !== 'space');
     if (S.foot) this.run(dt, S, C); else this.ride(dt, S, C);
-    this.solve();
+    this.solve(); if (this.clips) { this.clips.apply(this, dt, S, C); if (S.foot && this.clips.w > 0 && !(this.back > 0)) this.carry(this.body.J.aB); }
     if (this.getUp) {
       const g = this.getUp; g.t += dt / 0.4; const w = 1 - ss(0, 1, g.t); if (g.t >= 1) this.getUp = null;
       else { mix(this.body.J, g.J, w); this.body.write(); this.board.position.lerp(g.b.p, w); this.board.quaternion.slerp(g.b.q, w); }

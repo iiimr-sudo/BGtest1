@@ -947,6 +947,7 @@ scene.add(skater);
 try { applyOutfit(+localStorage.getItem('bogota-skate-outfit') || 0); } catch (e) { applyOutfit(0); }
 const suited = (async () => {      // the game waits for the first model, so nobody is seen changing
   const q = new URLSearchParams(location.search), a = q.get('model'), b = q.get('felt'); try { suits.list = await (await fetch('models/list.json')).json(); } catch { /* nobody has a model yet */ }
+  const mv = q.get('moves') || (suits.list.moves || {}).street; if (mv && mv !== 'none') import('./clips.js').then(m => m.loadClips(mv[0] === '/' ? mv : 'models/' + mv)).then(c => rider.clips = c).catch(e => console.error('movements', e));
   const i = +q.get('skater') || 0; if (a || b) suits.list[OUTFITS[i].name] = { street: a || b, felt: b || a }; if (!Object.keys(suits.list).length) return; suits.m = await import('./model.js'); if (a || b) applyOutfit(i); await suits.get(suits.url(outfit)); suits.on();
 })().catch(e => console.error('models', e));
 

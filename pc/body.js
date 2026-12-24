@@ -375,7 +375,7 @@ export class Body {
     m('head').compose((this.headK || 1) !== 1 ? tA.set(0, -0.020, 0.004).applyQuaternion(J.headQ).add(J.head) : J.head, J.headQ, tB.setScalar(this.headK || 1));
     for (const n of ['F', 'B']) {
       const z = J['arm' + n]; basis(m('ua' + n), J['s' + n], tA.subVectors(J['e' + n], J['s' + n]), z); basis(m('fa' + n), J['e' + n], tA.subVectors(J['a' + n], J['e' + n]), z);
-      const hd = m('hd' + n); hd.copy(m('fa' + n)); const pw = J['palm' + n]; if (pw) hd.multiply(MM.makeRotationY(pw)); hd.setPosition(J['a' + n]);
+      const hd = m('hd' + n); hd.copy(m('fa' + n)); const pw = J['palm' + n]; if (pw) hd.multiply(MM.makeRotationY(pw)); if (J['wr' + n]) hd.multiply(MM.makeRotationFromQuaternion(J['wr' + n])); hd.setPosition(J['a' + n]);
       const lz = J['leg' + n]; basis(m('th' + n), J['h' + n], tA.subVectors(J['k' + n], J['h' + n]), lz); basis(m('sh' + n), J['k' + n], tA.subVectors(J['f' + n], J['k' + n]), lz);
       m('ft' + n).compose(J['f' + n], J['ft' + n], tB.set(1, 1, 1));
     }
