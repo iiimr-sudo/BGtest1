@@ -1,0 +1,20 @@
+{
+  "sun": {"from_degrees": 203, "height_degrees": 50, "strength": 7.25, "color": "#ffe7ce"},
+  "sky_light": {"above": "#acbeff", "below": "#b6aac1", "strength": 2.55},
+  "haze": {"color": "#889cc5", "per_metre": 0.00072},
+  "bounce": {"color": "#ffd7b6", "strength": 5.25},
+  "exposure": 0.57,
+  "saturation": 1.09,
+  "contrast": 0.11,
+  "sharpness": 0.56,
+  "night": {
+    "sky_light": {"above": "#879fef", "below": "#817ca4", "strength": 2.65},
+    "moon": {"color": "#9eb8ff", "strength": 1.15},
+    "haze_color": "#192e60",
+    "exposure": 0.76,
+    "contrast": 0.105,
+    "saturation": 1.12,
+    "lamps": {"color": "#ffd18a", "strength": 3.1, "reach": 0.7, "sheen": 2.1},
+    "sky": "sky-night.jpg"
+  }
+}

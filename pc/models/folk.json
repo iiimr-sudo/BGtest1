@@ -1,0 +1,54 @@
+{
+ "rosa": {
+  "sk": "woman",
+  "street": 1
+ },
+ "marleny": {
+  "sk": "woman",
+  "street": 1
+ },
+ "gladys": {
+  "sk": "woman",
+  "street": 1
+ },
+ "hernando": {
+  "sk": "man",
+  "street": 1
+ },
+ "fan": {
+  "sk": "man",
+  "street": 1
+ },
+ "student-a": {
+  "sk": "man",
+  "street": 1
+ },
+ "student-b": {
+  "sk": "woman",
+  "street": 1
+ },
+ "punk": {
+  "sk": "woman",
+  "street": 1
+ },
+ "suit-man": {
+  "sk": "man",
+  "street": 1
+ },
+ "ruana-man": {
+  "sk": "man",
+  "street": 1
+ },
+ "big-man": {
+  "sk": "man",
+  "street": 1
+ },
+ "office-woman": {
+  "sk": "woman",
+  "street": 1
+ },
+ "grandmother": {
+  "sk": "woman",
+  "street": 1
+ }
+}
