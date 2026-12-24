@@ -63,8 +63,8 @@ class Meter {
   update(dt, V, head, cam) {
     const a = V.ear; this.s.visible = !!(a && V.on); if (!this.s.visible) return; if (this.a !== a) { this.a = a; a.minDecibels = -78; a.maxDecibels = -20; a.smoothingTimeConstant = 0.5; this.d = new Uint8Array(a.frequencyBinCount); } a.getByteFrequencyData(this.d); const w = a.context.sampleRate / a.fftSize;
     BANDS.forEach(([lo, hi], i) => { let m = 0; for (let n = Math.max(1, Math.round(lo / w)); n <= hi / w; n++) m = Math.max(m, this.d[n]); m = clamp((m / 255 - 0.08) * 1.15); this.v[i] += (m - this.v[i]) * Math.min(1, dt * (m > this.v[i] ? 30 : 11)); });
-    const key = this.v.map(q => Math.round(q * 24)).join(); if (key !== this.key) { this.key = key; const g = this.c.getContext('2d'); g.clearRect(0, 0, 256, 112); g.lineCap = 'round'; for (const [lw, col] of [[19, '#15120f'], [10, '#ffd20a']]) { g.lineWidth = lw; g.strokeStyle = col; g.beginPath(); for (let i = -5; i <= 5; i++) { const x = 128 + i * 21, h = 0.5 + this.v[Math.abs(i)] * 41; g.moveTo(x, 56 - h); g.lineTo(x, 56 + h); } g.stroke(); } this.tx.needsUpdate = true; }
-    const h = clamp(cam.position.distanceTo(head) * 0.05, 0.17, 2); this.s.scale.set(h * 256 / 112, h, 1); this.s.position.set(head.x, head.y + 0.3 + h * 0.5, head.z);
+    const key = this.v.map(q => Math.round(q * 24)).join(); if (key !== this.key) { this.key = key; const g = this.c.getContext('2d'); g.clearRect(0, 0, 256, 112); g.lineCap = 'round'; for (const [lw, col] of [[20, '#15120f'], [13, '#ffd20a']]) { g.lineWidth = lw; g.strokeStyle = col; g.beginPath(); for (let i = -5; i <= 5; i++) { const x = 128 + i * 22.5, h = 0.5 + this.v[Math.abs(i)] * 41; g.moveTo(x, 56 - h); g.lineTo(x, 56 + h); } g.stroke(); } this.tx.needsUpdate = true; }
+    const h = clamp(cam.position.distanceTo(head) * 0.075, 0.24, 3); this.s.scale.set(h * 256 / 112, h, 1); this.s.position.set(head.x, head.y + 0.24 + h * 0.42, head.z);
   }
 }
 
