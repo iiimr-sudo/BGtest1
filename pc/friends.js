@@ -117,7 +117,7 @@ export class Friends {
     if ((this.tick = (this.tick || 0) + dt) > 0.7) { this.tick = 0; if (!this.playing()) this.crowd(); }
   }
   async seek(code, most) { const D = this.door; if (await D.join(code, most)) { this.store.set(PAL, code); const p = this.net.peers.get(D.theirs); if (p) { this.near = p; this.nearT = this.time(); } this.page(); } }
-  arrive() { const f = this.figs.get(this.near); if (!f || this.time() - this.nearT > 600000) { this.near = null; return; } if (!f.seen || !this.playing() || !this.beside || this.busy && this.busy()) return; this.near = null; if (f.at.distanceTo(this.you) > 12 && !this.beside(f.at.x, -f.at.z, f.at.y)) this.flash('No room next to ' + f.peer.name, false, 'They are on the map'); }
+  arrive() { const f = this.figs.get(this.near); if (!f || this.time() - this.nearT > 600000) { this.near = null; return; } if (!f.seen || !this.playing() || !this.beside || this.busy && this.busy()) return; this.near = null; const d = f.at.distanceTo(this.you); if ((d > 12 || d < 1.5) && !this.beside(f.at.x, -f.at.z, f.at.y)) this.flash('No room next to ' + f.peer.name, false, 'They are on the map'); }
   pins() { return this.list.filter(f => f.seen).map(f => ({ x: f.at.x, y: -f.at.z, c: f.color })); }
   async mic() {
     const V = this.voices; if (V.track) { V.mute(V.on); this.page(); return; } if (this.asking) return; this.asking = true; this.no = false; let why = '';
