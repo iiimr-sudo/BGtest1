@@ -797,6 +797,7 @@ const DBG = { cam: null };            // debug only: a fixed camera { p: [x, y, 
 const canvas = $('view');
 const LOW = PHONE || Math.min(innerWidth, innerHeight) < 560;
 const SOFT = LOW && LIGHT < 2 && (() => { try { return localStorage.getItem('bg-nosoft') !== '1'; } catch { return true; } })();      // a phone draws into a picture of its own first, so that the distance can go soft (see `phoneLens`)
+for (const n of ['color_pars_vertex', 'color_pars_fragment']) THREE.ShaderChunk[n] = THREE.ShaderChunk[n].replace(/varying vec/g, 'centroid varying vec');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: LOW && LIGHT < 2 && !SOFT, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, SHARP || (LOW ? 1.5 : 1.25)));
 renderer.shadowMap.enabled = LIGHT < 3; renderer.shadowMap.type = THREE.PCFSoftShadowMap;

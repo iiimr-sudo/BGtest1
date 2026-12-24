@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Body, STYLE } from './body.js';
 import { gait, solvePose } from './rider.js';
+import { PLAY } from './clips.js';
 import { passerby } from './cast.js';
 import { who, build, FOLK, TALL } from './folk.js';
 import { wearBoth, bare, detail } from './model.js';
@@ -78,7 +79,7 @@ export class Life {
       const watch = p.cheer > 0 || (p.npc && d < 9) || (d < 13 && (moving > 3 || p.scare > 0)); if (p.cheer > 0) { p.cheer -= dt; th = Math.atan2(-dy, -dx); } else if (p.scare > 0.4) th = Math.atan2(-dy, -dx);
       p.th += wrap(th - p.th) * Math.min(1, dt * 7); p.v += (v - p.v) * Math.min(1, dt * 6);
       const g = this.ground(p.x, p.y), hz = this.H(p.x, p.y), gz = g.roof >= 0 || g.z - hz > 1.2 ? hz : g.z; p.z += (gz - p.z) * Math.min(1, dt * 12);
-      if (!vis) continue; p.skip = ((p.skip || 0) + 1) % (d > 45 ? 4 : d > 25 ? 2 : 1); p.ph += p.v * dt * 0.74; if (p.jump > 0) p.jump -= dt;
+      if (!vis) continue; p.skip = ((p.skip || 0) + 1) % (d > 45 ? 4 : d > 25 ? 2 : 1); p.since = (p.since || 0) + dt; p.far = d > 45; p.ph += (PLAY.now ? PLAY.now.paceOf(p, p.v) : p.v * 0.74) * dt; if (p.jump > 0) p.jump -= dt;
       p.b.root.position.set(p.x, p.z + (p.jump > 0 ? 0.16 * Math.sin(Math.PI * p.jump / 0.45) : 0), -p.y); p.b.root.rotation.y = p.th + Math.PI / 2; p.b.mesh.castShadow = d < 40; if (p.b.model) detail(p.b, d); else if (p.b.fuzz) p.b.fuzz.visible = d < 9;
       if (p.skip === 0) { this.pose(p, dt, watch ? wrap(Math.atan2(-dy, -dx) - p.th) : null, t); calls++; }
     }
@@ -93,7 +94,8 @@ export class Life {
     else if (p.kind === 'chat') { const g = Math.max(0, Math.sin(q * 0.55 + p.seed)); this.hand(p, 1, 0.05, -0.46 + 0.24 * g, 0.06 + 0.22 * g + 0.05 * Math.sin(q * 4) * g); this.hand(p, -1, 0.04, -0.46, 0.05); }
     else { this.hand(p, 1, 0.045, -0.47, 0.05 - sw * 0.2 * a); this.hand(p, -1, 0.045, -0.47, 0.05 + sw * 0.2 * a); }
     if (p.umb && this.wet > 0.05 && p.scare <= 0.35 && p.cheer <= 0) this.hand(p, 1, -0.05, -0.10, 0.16);      // holding an umbrella
-    if (p.b.alive) this.face(p, dt, look, t); solvePose(p.b, E);
+    const C = PLAY.now, h = Math.min(0.1, p.since || dt); p.since = 0; if (p.b.alive) this.face(p, dt, look, t); if (!C) return solvePose(p.b, E);
+    solvePose(p.b, E, 0, null, true); if (!C.street(p, p.v, h, !p.far && p.cheer <= 0 && p.scare <= 0.35 && !(p.umb && this.wet > 0.05))) p.b.write();
   }
   drive(p, dt, S, t) {                    // knees up, rope in both hands, leaning into the bend
     const q = p.seat, d = q ? Math.hypot(q.x - S.x, q.y - S.y) : 1e9; p.b.root.visible = p.on && !!q && d < 110; if (!p.b.root.visible) return; const E = p.E, w = Math.min(1, q.v / 9), b = 0.012 * Math.sin(t * 31 + p.seed) * w; p.x = q.x; p.y = q.y; p.z = q.z; p.th = q.th; E.hip.set(0, 0.27 + b, -0.24); E.hipTw = 0; E.tw = -q.turn * 0.4; E.lean.set(q.turn * 0.16, 0.5, 0.02 + 0.13 * w); E.fF.set(0.17, 0.19, 0.50); E.fB.set(-0.17, 0.19, 0.50); E.pF = E.pB = -0.5; E.yF = 0.1; E.yB = -0.1; E.look += (clamp(wrap(Math.atan2(S.y - q.y, S.x - q.x) - q.th), -0.9, 0.9) * (d < 7 ? 1 : 0) - E.look) * 0.08; E.nod = 0.02; this.hand(p, 1, -0.10, -0.30 - q.turn * 0.12, 0.36 + q.turn * 0.1); this.hand(p, -1, -0.10, -0.30 + q.turn * 0.12, 0.36 - q.turn * 0.1);

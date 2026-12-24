@@ -14,7 +14,7 @@ export function gait(p, A, lift, stance = 0.42) {
   const q = (p - stance) / (1 - stance); return [-A + 2 * A * ss(0, 1, q), 0.03 * (1 - q) + lift * Math.pow(Math.sin(Math.PI * Math.min(1, q * 1.02)), 1) * (1.25 - 0.5 * q), lerp(0.55, -0.22, ss(0.1, 0.85, q)) + 0.5 * Math.sin(Math.PI * q) * lift * 2];
 }
 
-export function solvePose(body, E, sp = 0, tiltQ = null) {
+export function solvePose(body, E, sp = 0, tiltQ = null, hold = false) {      // hold: somebody else works on the pose before it goes onto the bones
     const J = body.J, sx = body.shoulder, hip = J.hip.copy(E.hip); hip.y += clamp(sp, -0.42, 0.06);
     J.chest.copy(hip).add(tA.copy(E.lean).setLength(0.5)); J.chest.z += clamp(-sp * 0.35, 0, 0.12);
     const up = tB.subVectors(J.chest, hip).normalize(), side = J.sideways.set(Math.cos(E.tw), 0, -Math.sin(E.tw)); side.addScaledVector(up, -side.dot(up)).normalize();
@@ -30,7 +30,7 @@ export function solvePose(body, E, sp = 0, tiltQ = null) {
       tD.set(Math.sin(y) + s * 0.22, 0.05, Math.cos(y)).normalize(); ik(hj, f, LEG[0], LEG[1], tD, J['k' + n]); J['leg' + n].copy(tD);
       J['ft' + n].setFromAxisAngle(UP, y).multiply(qA.setFromAxisAngle(FX, p)); if (tiltQ) J['ft' + n].premultiply(tiltQ);
     }
-    body.write();
+    if (!hold) body.write();
   }
 
 const HAND_Y = 1.9, FP = V3(), FE = new THREE.Euler(), FQ = Q4(), HP = Math.PI / 2;

@@ -50,5 +50,25 @@
  "grandmother": {
   "sk": "woman",
   "street": 1
+ },
+ "anselmo": {
+  "sk": "man",
+  "street": 1
+ },
+ "chispa": {
+  "sk": "woman",
+  "street": 1
+ },
+ "guitar-player": {
+  "sk": "man",
+  "street": 1
+ },
+ "drummer": {
+  "sk": "woman",
+  "street": 1
+ },
+ "trumpet-player": {
+  "sk": "man",
+  "street": 1
  }
 }

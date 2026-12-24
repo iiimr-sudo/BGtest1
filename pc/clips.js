@@ -55,7 +55,25 @@ export class Clips {
     const sp = clamp(r.sp, -0.42, 0.06); for (const n of TOP) o[n].y += sp; for (const n of ['chest', 'head', 'sF', 'eF', 'aF', 'sB', 'eB', 'aB']) o[n].z += clamp(-sp * 0.35, 0, 0.12);
     const wide = b.shoulder - SX; if (Math.abs(wide) > 1e-4) for (const [s, i] of [['F', 1], ['B', -1]]) for (const n of ['s', 'e', 'a']) o[n + s].addScaledVector(o.sideways, i * wide);
     if (foot && st) { qA.setFromAxisAngle(UP, st * 0.4 * ss(0.5, 3, v)); o.headQ.premultiply(qA); }
-    for (const s of 'FB') { const h = this.arm[s]; if (h > 0.995) continue; tA.subVectors(J['a' + s], J['s' + s]).add(o['s' + s]); tB.subVectors(J['e' + s], J['s' + s]).add(o['s' + s]); o['a' + s].lerp(tA, 1 - h); o['e' + s].lerp(tB, 1 - h); o['wr' + s].slerp(ONE, 1 - h); }
+    this.settle(b, o, w, this.arm, foot);
+  }
+  street(p, v, dt, free) {
+    const b = p.b, J = b.J, M = this.m, size = b.root.scale.y, q = p.mv || (p.mv = { t: p.seed, w: 0, arm: { F: 1, B: 1 } }), walk = ss(0.06, 0.7, v), chat = p.kind === 'chat'; q.t += dt; const want = free && (walk > 0 ? this.steps : M.stand) ? 1 : 0;
+    q.w += (want - q.w) * (1 - Math.exp(-(want ? 5 : 14) * dt)); q.arm.F = chat ? 0 : 1; if (q.w < 0.01) { if (J.wrF) J.wrF = J.wrB = null; return false; }
+    let o = M.stand && walk < 1 ? this.sample('stand', q.t / M.stand.T * 0.8, this.A) : null;
+    if (this.steps && walk > 0) {
+      const u = v * SCALE / size, g = this.gear(u), B = this.B; if (M.walk && g.run < 1) this.sample('walk', p.ph + M.walk.at, B); if (M.run && g.run > 0) { if (g.run < 1 && M.walk) this.blend(B, this.sample('run', p.ph + M.run.at, this.C), g.run); else this.sample('run', p.ph + M.run.at, B); }
+      for (const s of 'FB') B['f' + s].z = B['h' + s].z + (B['f' + s].z - B['h' + s].z) * g.k; o = o ? this.blend(o, B, walk) : B;
+    }
+    if (!o) return false;
+    const old = p.spec.age ? 0.13 : 0; if (old) { tC.copy(o.hip); qA.setFromAxisAngle(FX, old); for (const n of TOP) if (n !== 'hip' && n !== 'hF' && n !== 'hB') o[n].sub(tC).applyQuaternion(qA).add(tC); o.sideways.applyQuaternion(qA); }      // the old ones stoop
+    qA.setFromAxisAngle(UP, p.E.look); o.headQ.premultiply(qA); const wide = b.shoulder - SX; if (Math.abs(wide) > 1e-4) for (const [s, i] of [['F', 1], ['B', -1]]) for (const n of ['s', 'e', 'a']) o[n + s].addScaledVector(o.sideways, i * wide);
+    this.settle(b, o, q.w, q.arm, true); return true;
+  }
+  paceOf(p, v) { return this.steps ? this.pace(v * SCALE / p.b.root.scale.y) : v * 0.74; }
+  settle(b, o, w, arm, foot) {
+    const J = b.J;
+    for (const s of 'FB') { const h = arm[s]; if (h > 0.995) continue; tA.subVectors(J['a' + s], J['s' + s]).add(o['s' + s]); tB.subVectors(J['e' + s], J['s' + s]).add(o['s' + s]); o['a' + s].lerp(tA, 1 - h); o['e' + s].lerp(tB, 1 - h); o['wr' + s].slerp(ONE, 1 - h); }
     const hintE = {}, hintK = {}; for (const s of 'FB') { hintE[s] = this.dir(J['s' + s], J['e' + s], J['a' + s]); hintK[s] = this.dir(J['h' + s], J['k' + s], J['f' + s]); }
     for (const n of P) J[n].lerp(o[n], w); for (const n of ['hipQ', 'headQ', 'ftF', 'ftB']) J[n].slerp(o[n], w); J.sideways.normalize();
     let over = 0; for (const s of 'FB') { const h = J['h' + s], f = J['f' + s], L = (LEG[0] + LEG[1]) * 0.997, dx = h.x - f.x, dz = h.z - f.z, y = Math.sqrt(Math.max(0, L * L - dx * dx - dz * dz)); if (f.y < 0.12 || !foot) over = Math.max(over, h.y - f.y - y); } if (over > 0 && over < 0.25) for (const n of TOP) J[n].y -= over;
@@ -68,4 +86,5 @@ export class Clips {
   }
   dir(a, m, b) { const d = V3().subVectors(b, a), e = V3().subVectors(m, a), l = d.lengthSq(); if (l > 1e-8) e.addScaledVector(d, -e.dot(d) / l); return e.lengthSq() > 1e-8 ? e.normalize() : e.set(0, 0, 1); }
 }
-export async function loadClips(url) { const q = await fetch(url); if (!q.ok) throw new Error('movements ' + q.status); return new Clips(await q.json()); }
+export const PLAY = { now: null };      // the ones the street uses (life.js)
+export async function loadClips(url) { const q = await fetch(url); if (!q.ok) throw new Error('movements ' + q.status); return PLAY.now = new Clips(await q.json()); }
