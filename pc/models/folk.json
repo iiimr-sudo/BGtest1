@@ -70,5 +70,17 @@
  "trumpet-player": {
   "sk": "man",
   "street": 1
+ },
+ "ezequiel": {
+  "sk": "man",
+  "street": 1
+ },
+ "ines": {
+  "sk": "woman",
+  "street": 1
+ },
+ "nubia": {
+  "sk": "woman",
+  "street": 1
  }
 }
