@@ -6,7 +6,7 @@ import { Juggler, SMALL } from './scenes.js';
 import { Net, MOST, clean } from './net.js';
 import { Door, fresh, good, show as spell, tidy } from './door.js';
 
-export const NAME = 'bogota-skate-name', CODE = 'bogota-skate-code', PAL = 'bogota-skate-friend', NEAR = 2.5, FAR = 30;
+export const NAME = 'bogota-skate-name', CODE = 'bogota-skate-code', PAL = 'bogota-skate-friend', NEAR = 8, FAR = 100;
 const LATE = 110, EVERY = 48, HEAD = 40, ONE = 14, $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const COLORS = ['#2fb8ff', '#ff6fb0', '#7ddc4a', '#ff9d2e', '#b78cff'];
 export const loud = d => d <= NEAR ? 1 : d >= FAR ? 0 : Math.pow(1 - (d - NEAR) / (FAR - NEAR), 2);
@@ -95,7 +95,7 @@ class Voices {
     }
   }
   how(dt, v, at, cam, you) {
-    const d = v.d = at.distanceTo(you); if ((v.next -= dt) <= 0) { v.next = 0.15; v.wall = d < FAR + 5 ? this.between(you, at) : 1; } v.gain = loud(d) * (1 - 0.55 * v.wall); v.hz = v.wall > 0.3 ? 750 : 14000 - 260 * Math.min(d, FAR);
+    const d = v.d = at.distanceTo(you); if ((v.next -= dt) <= 0) { v.next = 0.15; v.wall = d < FAR + 5 ? this.between(you, at) : 1; } v.gain = loud(d) * (1 - 0.4 * v.wall); v.hz = (14000 - 80 * Math.min(d, FAR)) * (1 - v.wall) + 1800 * v.wall;      // from far there is nearly always a house in between: duller, but you still understand it
     const p = v.p || (v.p = V()); p.copy(at); p.y += 1.4; cam.worldToLocal(p); p.multiplyScalar(2 / (p.length() || 1));
   }
   between(a, b) { let n = 0; const N = Math.max(3, Math.ceil(a.distanceTo(b) / 0.8)); for (let i = 1; i < N; i++) { const k = i / N, x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k + 1.4, z = a.z + (b.z - a.z) * k; if (this.F.house(x, -z) > y) n++; } return Math.min(1, n / 2); }
@@ -149,7 +149,7 @@ export class Friends {
     text('fr-out-t', s === 'answered' ? `2. Send this back to ${this.who}` : '1. Send this to your friend'); text('fr-in-t', s === 'join' ? '1. Paste the code your friend sent you' : '2. Paste what comes back'); text('fr-go', s === 'join' ? 'Make my answer' : 'Connect'); text('fr-wait', s === 'making' ? 'Making a code…' : s === 'answered' ? `The moment ${this.who} pastes it, you see each other. Keep the game open.` : `Looking for ${this.who || 'your friend'}…`);
     const m = $('fr-mic'); if (m) { m.setAttribute('aria-pressed', !!(this.voices && this.voices.on)); m.textContent = this.voices && this.voices.on ? 'Microphone on' : 'Microphone off'; } show('fr-leave', n > 0 || up !== 'shut'); const V = this.voices; show('fr-next', !!(V && V.track)); if (V && V.track) text('fr-next', (V.label || 'Microphone') + (V.all && V.all.length > 1 ? ' · use another' : '')); text('frnow', n ? `${n} here` : look ? 'Looking…' : this.ask && up === 'shut' ? `Join ${spell(this.ask)}` : up === 'open' ? 'Door open' : 'Alone'); this.crowd();
   }
-  crowd() { const u = $('fr-list'); if (!u) return; const you = this.skater.position, L = this.list; u.hidden = !L.length; const t = L.map(f => { const d = f.at.distanceTo(you); return `${f.peer.name}|${f.seen ? Math.round(d) : ''}|${f.color}`; }); if (this.shown === t.join()) return; this.shown = t.join(); u.replaceChildren(...L.map((f, i) => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'), d = t[i].split('|')[1]; b.textContent = f.peer.name; b.style.color = f.color; s.textContent = d === '' ? 'coming' : +d < 30 ? `${d} m away, you can hear each other` : `${d} m away`; li.append(b, s); if (this.beside) { const g = document.createElement('button'); g.type = 'button'; g.className = 'quiet'; g.textContent = 'Go there'; g.addEventListener('click', () => { this.near = f.peer; this.nearT = this.time(); this.play(); }); li.append(g); } return li; })); }
+  crowd() { const u = $('fr-list'); if (!u) return; const you = this.skater.position, L = this.list; u.hidden = !L.length; const t = L.map(f => { const d = f.at.distanceTo(you); return `${f.peer.name}|${f.seen ? Math.round(d) : ''}|${f.color}`; }); if (this.shown === t.join()) return; this.shown = t.join(); u.replaceChildren(...L.map((f, i) => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'), d = t[i].split('|')[1]; b.textContent = f.peer.name; b.style.color = f.color; s.textContent = d === '' ? 'coming' : +d < FAR ? `${d} m away, you can hear each other` : `${d} m away`; li.append(b, s); if (this.beside) { const g = document.createElement('button'); g.type = 'button'; g.className = 'quiet'; g.textContent = 'Go there'; g.addEventListener('click', () => { this.near = f.peer; this.nearT = this.time(); this.play(); }); li.append(g); } return li; })); }
 }
 const HOME = 'https://iiimr-sudo.github.io/BGtest1/pc/';      // where the game for friends lives
 export { MOST };
