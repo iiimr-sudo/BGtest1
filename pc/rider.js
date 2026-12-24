@@ -54,6 +54,7 @@ export class Rider {
   }
   dress(spec, art) { this.body.dress(spec); this.deck.userData.paint(spec, art); }
   kick(v) { this.spV -= v; }             // a jolt through the knees (landings, curbs, steps)
+  get piv() { return PIV; }              // how high the board's middle lies when it rolls
   onDeck(x, z, up, out) { return out.set(x, DECK - PIV + up, z).applyQuaternion(this.board.quaternion).add(this.board.position); }
 
   poseBoard(dt, S, C) {
