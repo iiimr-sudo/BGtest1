@@ -106,5 +106,13 @@
  "dancer": {
   "sk": "woman",
   "street": 1
+ },
+ "watchman": {
+  "sk": "man",
+  "street": 1
+ },
+ "mother": {
+  "sk": "woman",
+  "street": 1
  }
 }

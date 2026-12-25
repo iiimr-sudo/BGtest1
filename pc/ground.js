@@ -12,7 +12,7 @@ function flat(root, want = () => true) {
 }
 export async function loadGround(urls) {
   const S = (await Promise.all([].concat(urls).map(u => once().loadAsync(u)))).map(g => crisp(g.scene)), group = new THREE.Group();
-  for (const p of S) { p.position.set(O[0], O[2], -O[1]); group.add(p); } group.updateMatrixWorld(true); group.traverse(o => { if (o.isMesh) o.receiveShadow = o.castShadow = true; });
+  S.forEach((p, i) => { p.position.set(O[0], O[2], -O[1]); group.add(p); if (i) p.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { m.polygonOffset = true; m.polygonOffsetFactor = -0.3 * i; m.polygonOffsetUnits = -i; } }); }); group.updateMatrixWorld(true);      // where two streets overlap, the newer one always wins: they took turns at the join of Calle 12B and Carrera 1 group.traverse(o => { if (o.isMesh) o.receiveShadow = o.castShadow = true; });
   const tris = flat(group, o => { let n = o; while (n && !/^street/.test(n.name)) n = n.parent; return !!n; }), F = field(tris, Q), { x0, y0, x1, y1, W, h, Z, cell, at, plane } = F;
   const edge = []; for (let j = 0; j < h; j += 3) for (let i = 0; i < W; i += 3) { const z = Z[j * W + i]; if (z !== z) continue; const f = (a, b) => a < 0 || b < 0 || a >= W || b >= h || Z[b * W + a] !== Z[b * W + a]; if (f(i - 3, j) || f(i + 3, j) || f(i, j - 3) || f(i, j + 3)) edge.push([x0 + i * Q, y0 + j * Q, z]); }
   const shape = (x, y, z, far, inside) => {      // the old ground, every metre

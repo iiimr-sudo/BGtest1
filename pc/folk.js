@@ -11,6 +11,7 @@ export const PART = { luna: 'rosa', arepas: 'rosa', chiva: 'fabio', juglar: 'chi
 const PLAYS = { guitar: 'guitar-player', drum: 'drummer', horn: 'trumpet-player' };
 const POOL = { any: ['office-woman', 'big-man', 'suit-man', 'punk', 'student-b', 'fan', 'coffee-woman', 'baker', 'mother', 'runner', 'watchman', 'grandpa'], student: ['student-a', 'student-b', 'punk', 'fan'], elder: ['grandmother', 'suit-man', 'ruana-man'], ruana: ['ruana-man'], riot: ['guard-a', 'guard-b'], cop: [], thief: [], worker: ['worker-a', 'worker-b'], band: ['guitar-player', 'drummer', 'trumpet-player'], concert: ['fan', 'punk', 'old-rocker', 'barber', 'student-a', 'student-b', 'night-nurse', 'dancer', 'big-man', 'office-woman'] };
 const GENERAL = ['coffee-woman', 'old-rocker', 'baker', 'night-nurse', 'dancer', 'barber', 'watchman', 'grandpa', 'mother', 'runner', 'student-a', 'student-b', 'punk', 'fan', 'office-woman', 'big-man', 'suit-man', 'ruana-man', 'grandmother'], OWN = { riot: 1, worker: 1, band: 1, cop: 1, thief: 1 };
+const NEVER = { mother: ['sit', 'drink', 'concert'] };
 export async function loadFolk(felt, { light = false } = {}) {
   if (!FOLK.list) { const q = new URLSearchParams(location.search).get('folk'); if (q && /^\/[^/]/.test(q)) FOLK.dir = q; try { const r = await fetch(q ? q + 'folk.json' : 'models/folk.json'); FOLK.list = r.ok ? await r.json() : {}; } catch { FOLK.list = {}; } }
   const hold = loadHands(light), now = {}, jobs = Object.entries(FOLK.list).filter(([, o]) => o[felt ? 'felt' : 'street']).map(([n, o]) => async () => { const f = FOLK.dir + (light ? 'light/' : '') + n + (felt ? '-felt' : ''); try { const [near, far] = await Promise.all([loadModel(f + '.glb'), loadModel(f + '-far.glb').catch(() => null)]); now[n] = { near, far: far || near, sk: o.sk }; } catch (e) { console.error('person', n, e); } });
@@ -20,7 +21,7 @@ let old = {}, seen = [];
 export function tidyFolk() { for (const o of Object.values(old)) { drop(o.near); if (o.far !== o.near) drop(o.far); } old = {}; }
 export function who(type, n = 0, part = null, at = null) {
   const own = PART[part] || (type === 'band' && PLAYS[part]); if (own) return FOLK.now[own] ? own : null;
-  const ready = a => a.filter(q => FOLK.now[q]), turn = (a, k) => a.map((_, i) => a[(k + i) % a.length]), m = Math.abs(Math.floor(n)), P0 = POOL[type || 'any'] || POOL.any, P1 = ready(P0), P2 = OWN[type] ? [] : ready(GENERAL).filter(q => !P0.includes(q)), P = [...turn(P1, m % (P1.length || 1)), ...turn(P2, m % (P2.length || 1))]; if (!P.length) return null; if (!at) return P[0];
+  const ready = a => a.filter(q => FOLK.now[q] && !(NEVER[q] && (NEVER[q].includes(part) || NEVER[q].includes(type)))), turn = (a, k) => a.map((_, i) => a[(k + i) % a.length]), m = Math.abs(Math.floor(n)), P0 = POOL[type || 'any'] || POOL.any, P1 = ready(P0), P2 = OWN[type] ? [] : ready(GENERAL).filter(q => !P0.includes(q)), P = [...turn(P1, m % (P1.length || 1)), ...turn(P2, m % (P2.length || 1))]; if (!P.length) return null; if (!at) return P[0];
   for (const id of P) { if (seen.some(q => { const d = Math.hypot(q[1] - at[0], q[2] - at[1]); return q[0] === id && d < 14 && d > 0.01; })) continue; seen.push([id, ...at]); return id; }
   return null;
 }
