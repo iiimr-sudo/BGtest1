@@ -27,7 +27,7 @@ export class Menu {
     this.list();
   }
   get panel() { return document.querySelector('.panel'); }
-  get sheet() { return this.phone ? this.panel : document.querySelector('.inner'); }      // what scrolls
+  get sheet() { const i = document.querySelector('.inner'); return getComputedStyle(i).overflowY === 'auto' ? i : this.panel; }      // what scrolls (look.css; a phone too old for it scrolls the whole panel)
   open(p, from = null) { this.at = p; this.from = from; document.documentElement.classList.toggle('sub', !!p); for (const s of document.querySelectorAll('.page')) s.hidden = s.id !== 'pg-' + (p || 'home'); this.sheet.scrollTop = 0; const b = p && document.querySelector('#pg-' + p + ' .back'); if (b) b.focus({ preventScroll: true }); }
   home(back = false) { const f = this.from; this.open(''); if (back && f) f.focus({ preventScroll: true }); }
   key(e) {
@@ -57,5 +57,5 @@ export class Menu {
     const want = this.teach && !busy ? MOVES.find(m => !this.known.has(m.id)) || null : null; if (!want) { if (this.now) { this.now = null; L.className = 'hud'; } return; }
     if ((this.wait -= dt) > 0 || this.now === want) return; this.now = want; L.innerHTML = `<b>${want.t}</b><span>${this.say(want)}</span>`; L.className = 'hud on';
   }
-  stamp({ title, who, say, points, n, all }) { const q = $('stamp'); q.innerHTML = `${who === 'Rosa' && !this.phone ? '<span class="rosa"></span>' : ''}<b>${title}</b><i>¡Listo!</i><em>+${points.toLocaleString(spanish() ? 'es-CO' : 'en-US')}${this.phone ? `<small>${n} of ${all} favours</small>` : ''}</em>${this.phone ? '' : `<small>${n} of ${all} favours</small>`}<p><strong>${who}</strong>${say}</p>`; q.className = 'hud'; void q.offsetWidth; q.className = 'hud on'; this.stampT = 3.8; }
+  stamp({ title, who, say, points, n, all }) { const q = $('stamp'); q.innerHTML = `${who === 'Rosa' ? '<span class="rosa"></span>' : ''}<b>${title}</b><i>¡Listo!</i><em>+${points.toLocaleString(spanish() ? 'es-CO' : 'en-US')}</em><small>${n} of ${all} favours</small><p><strong>${who}</strong>${say}</p>`; q.className = 'hud'; void q.offsetWidth; q.className = 'hud on'; this.stampT = 3.8; }
 }

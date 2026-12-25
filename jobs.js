@@ -93,7 +93,7 @@ export class Jobs {
   }
   box() { $('talk').hidden = false; this.said = performance.now(); this.sfx.talk(7); }
   meet(j) {
-    const n = CARDS[j.who], key = 'bogota-skate-met'; if (!n || PHONE) return false; let met = []; try { met = JSON.parse(this.store.get(key) || '[]'); } catch {} if (met.includes(n)) return false; this.store.set(key, JSON.stringify([...met, n]));
+    const n = CARDS[j.who], key = 'bogota-skate-met'; if (!n) return false; let met = []; try { met = JSON.parse(this.store.get(key) || '[]'); } catch {} if (met.includes(n)) return false; this.store.set(key, JSON.stringify([...met, n]));
     const e = document.createElement('div'); e.id = 'card'; const im = new Image(); im.alt = j.who; e.append(im); let t = 0; this.skip = () => { clearTimeout(t); this.skip = null; e.classList.add('off'); setTimeout(() => e.remove(), 220); if (this.talk === j) this.box(); };
     im.onload = () => { if (!this.skip) return; clearTimeout(t); document.body.append(e); this.said = performance.now(); this.sfx.stamp ? this.sfx.stamp() : this.sfx.talk(3); t = setTimeout(() => this.skip && this.skip(), 2600); }; im.onerror = () => this.skip && this.skip(); t = setTimeout(() => this.skip && this.skip(), 1500); im.src = 'models/look/card-' + n + '.jpg'; return true;
   }

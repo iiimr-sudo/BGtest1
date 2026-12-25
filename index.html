@@ -122,7 +122,7 @@ body.menu .hud{visibility:hidden}body.menu #prompt,body.menu #talk{display:none}
 .back{display:inline-flex;align-items:center;gap:9px;min-height:40px;margin:-6px 0 8px;padding:0 14px 0 0;border:0;background:none;color:var(--ink);font:600 16px Barlow,sans-serif;cursor:pointer}.back:hover{text-decoration:underline;text-underline-offset:3px}.page h2{font-size:34px;margin:0 0 12px}.page>.lead{margin:0 0 14px}
 .sub .top{padding:12px 26px 12px}.sub .kicker{display:none}.sub h1{display:flex;gap:12px;align-items:baseline}.sub h1 span,.sub h1 span+span{font-size:30px;margin:0}
 .wide{width:100%;min-height:46px;border:3px solid var(--ink);background:none;color:var(--ink);font:600 16px Barlow,sans-serif;cursor:pointer}.wide[aria-pressed=true]{background:var(--ink);color:var(--yel)}
-#learn{margin:14px 0 0;padding:0;list-style:none;border-top:3px solid var(--ink)}#learn li{position:relative;padding:7px 64px 8px 0;border-bottom:1px solid #b9ae95}#learn b{display:block;font:800 19px/1.2 var(--cond)}#learn span{display:block;font:600 14px/1.5 Barlow,sans-serif;color:var(--dim)}#learn .done::after{content:"got it";position:absolute;right:0;top:9px;font:400 15px/1.4 var(--mark);color:#a8124f}
+#learn{margin:14px 0 0;padding:0;list-style:none;border-top:3px solid var(--ink)}#learn li{position:relative;padding:7px 64px 8px 0;border-bottom:1px solid #b9ae95}#learn b{display:block;font:800 19px/1.2 var(--cond)}#learn span{display:block;font:600 14px/1.5 Barlow,sans-serif;color:var(--dim)}#learn .done::after{content:"got it";position:absolute;right:0;top:9px;font:400 15px/1.4 var(--mark);color:#a8124f}html[lang^=es] #learn .done::after{content:"listo"}
 #joblist button{display:block;width:100%;padding:8px 8px 9px 2px;border:0;background:none;color:inherit;text-align:left;cursor:pointer}#joblist button:hover,#joblist button:focus-visible{background:var(--yel);outline:0}#joblist .pick button{background:var(--ink)}#joblist .pick b,#joblist .pick i{color:var(--yel)}#joblist .pick span{color:#fff}
 /* one move at a time, and the stamp of a finished favour */
 #lesson{top:178px;left:14px;max-width:300px;padding:9px 16px 11px 13px;background:var(--paper);color:var(--ink);transform:translateX(-340px) rotate(-1deg);transition:transform .28s cubic-bezier(.2,1.2,.4,1)}#lesson.on{transform:rotate(-1deg)}#lesson b{display:block;font:400 21px/1.15 var(--mark)}#lesson span{font:600 15px/1.65 Barlow,sans-serif}#lesson.got{background:var(--yel)}#lesson.got span{display:none}#lesson.got b::after{content:" ✓"}.phone #lesson{display:none}
@@ -170,7 +170,7 @@ body.menu .hud{visibility:hidden}body.menu #prompt,body.menu #talk{display:none}
 @media (max-width:600px){html:not(.phone) #map{width:120px;height:82px}html:not(.phone) #street{font-size:19px}html:not(.phone) #wall{top:78px;min-width:0;max-width:62vw;padding:6px 10px 7px 8px}html:not(.phone) #wname{font-size:14px}html:not(.phone) #speed{font-size:40px}html:not(.phone) #flowbox{bottom:66px;width:140px}html:not(.phone) #credit{display:none}html:not(.phone) .stats{grid-template-columns:repeat(2,1fr)}html:not(.phone) #tmain{font-size:38px}html:not(.phone) #tsub{font-size:17px}html:not(.phone) #talksay{font-size:17px}}
 @media (prefers-reduced-motion:reduce){#trick.pop #tmain,#can.full svg,#combo.on #cpts,#combo.on #ctricks{animation:none}#snap.on{animation:none}}
 #painting{position:fixed;inset:0;background:#111 center/cover;transition:opacity .9s}#painting.off{opacity:0;pointer-events:none}
-#edges,.tape,#bal image{display:none}html:not(.phone) #edges,html:not(.phone) .tape,html:not(.phone) #bal image{display:block}
+
 </style>
 <link href="look.css" rel="stylesheet">
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
@@ -182,7 +182,7 @@ body.menu .hud{visibility:hidden}body.menu #prompt,body.menu #talk{display:none}
 <div class="hud" id="plate"><div id="street">Bogotá</div><div id="elev">– m above sea level</div></div>
 <div class="hud" id="edges"></div>
 <canvas class="hud" id="map" width="440" height="300"></canvas><i class="hud tape" id="tape-a"></i><i class="hud tape" id="tape-b"></i>
-<div id="beta"><b>BETA</b> <span>(not finished)</span> <i>40</i></div>
+<div id="beta"><b>BETA</b> <span>(not finished)</span> <i>41</i></div>
 <div class="hud" id="timer">2:00</div>
 <div class="hud" id="flowbox">Flow<div class="bar"><i id="flowfill"></i></div></div>
 <div class="hud" id="speed">0<small>km/h</small></div>
@@ -1954,7 +1954,7 @@ const BV = new THREE.Vector3(), BR = 46 * Math.PI / 180, BQ = { r: 0, x: 0, y: 0
 function balHud(dt) {
   const top = S.grind || S.post || (S.skitch && S.skitch.mule), side = S.manual, run = S.foot && S.runT > 0, el = $('bal'), ck = $('clock'), on = playing && S.bailT <= 0 && !!(top || side || run);
   el.style.display = on && !run ? 'block' : 'none'; ck.style.display = on && run ? 'block' : 'none'; if (!on) { BQ.on = false; return; }
-  const z = S.z + S.snap.z, at = h => { BV.set(S.x + S.snap.x, z + h, -(S.y + S.snap.y)).project(camera); return [(BV.x + 1) / 2 * innerWidth, (1 - BV.y) / 2 * innerHeight]; }, hip = at(0.85), head = at(1.75), R = Math.max(74, Math.min(innerHeight * 0.3, Math.hypot(head[0] - hip[0], head[1] - hip[1]) * 0.92)), k = BQ.on ? 1 - Math.exp(-14 * dt) : 1;
+  const z = S.z + S.snap.z, at = h => { BV.set(S.x + S.snap.x, z + h, -(S.y + S.snap.y)).project(camera); return [(BV.x + 1) / 2 * VW(), (1 - BV.y) / 2 * VH()]; }, hip = at(0.85), head = at(1.75), R = Math.max(74, Math.min(VH() * 0.3, Math.hypot(head[0] - hip[0], head[1] - hip[1]) * 0.92)), k = BQ.on ? 1 - Math.exp(-14 * dt) : 1;
   BQ.on = true; BQ.x += (hip[0] - BQ.x) * k; BQ.y += (hip[1] - BQ.y) * k; BQ.r += (R - BQ.r) * k; const r = BQ.r;
   if (run) { ck.style.transform = `translate(${(BQ.x + r).toFixed(1)}px,${(BQ.y - r * 0.12).toFixed(1)}px)`; ck.style.setProperty('--p', (S.runT / S.run0 * 100).toFixed(1) + '%'); ck.style.setProperty('--c', S.runT < 1 ? 'var(--red)' : 'var(--yel)'); return; }
   const g = el.firstElementChild, [rim, arc, end, mid, hand, scale, tip] = g.children, b = Math.max(-1, Math.min(1, S.bal));
@@ -2129,7 +2129,7 @@ function crewMenu() {
   $('crew').innerHTML = OUTFITS.slice(0, crewN()).map((o, i) => `<button type="button" data-i="${i}">${o.name}</button>`).join('') + (crewN() < OUTFITS.length ? '<button type="button" disabled>? Somebody up on the arches</button>' : '');
   for (const b of document.querySelectorAll('#crew button[data-i]')) b.addEventListener('click', () => choose(+b.dataset.i)); refreshMenu();
 }
-if (!PHONE) { const c = $('can').querySelector('svg'); c.setAttribute('viewBox', '4 24 36 64'); c.setAttribute('preserveAspectRatio', 'none'); for (const e of [...c.children]) if (!e.querySelector('#canfill') && e.tagName !== 'defs') e.remove(); }
+{ const c = $('can').querySelector('svg'); c.setAttribute('viewBox', '4 24 36 64'); c.setAttribute('preserveAspectRatio', 'none'); for (const e of [...c.children]) if (!e.querySelector('#canfill') && e.tagName !== 'defs') e.remove(); }
 const menu = new Menu({ store, phone: PHONE, S, sfx }), saves = new Saves({ store, say: t => { $('newnow').textContent = t; } });
 const pad = new Pad({ S, EV, acid: () => acidDrop(), pivot: () => pivot(), rage: () => rage(), say: t => flash(t, false, 'Special'), touch, press, ollieDown, ollieUp, toggleFoot, calma: () => calma(), store, jobs: () => jobs, menu: () => menu, playing: () => playing, cine: () => cine, skip: () => { skipFilm = true; }, pause: () => setPlaying(false), go: () => go(), home: () => respawn(S.spawn),
   drop: () => { const j = jobs.on; jobs.stop(null); flash('Dropped it', false, j.who + ' is still around if you change your mind'); } }); menu.pad = pad;
