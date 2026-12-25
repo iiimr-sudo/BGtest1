@@ -107,6 +107,7 @@ export class Rider {
     }
     return { aF, aB, gF, gB, rate };
   }
+  get headUp() { return DECK + 0.05 + HAND_Y; }      // how high the body stands when it is upside down
   turnOver(r) { const h = this.hs, SH = 1.43; r.quaternion.setFromAxisAngle(V3(0, 0, 1), -Math.PI * ss(0, 1, h)); r.position.set(0, -SH, 0).applyQuaternion(r.quaternion); r.position.y += lerp(SH, DECK + 0.05 + HAND_Y - SH, ss(0, 0.6, h)); }
   swing(T) {
     const r = this.body.root, q = FQ.copy(r.quaternion).invert(), w = ss(0.22, 0.75, this.hs);
@@ -185,7 +186,7 @@ export class Rider {
     if (this.toss && !S.flip && !S.grab) { const w = Math.sin(t * 26); aF = [0.24, 0.16 + 0.22 * w, 0.24 - 0.12 * w]; hr = 26; }      // throwing paint
     this.hand(T, 1, ...aF); this.hand(T, -1, ...aB); if (S.hook) { T.hF.set(0.1, HOLD, 0); T.hB.set(-0.1, HOLD, 0); } if (gF) T.hF.copy(gF); if (gB) T.hB.copy(gB);
     if (this.hs > 0) this.swing(T);
-    this.blend(dt, rate, hr, this.hs > 0 ? 45 : this.fw > 0.05 ? 22 : feet.att && !push && this.still <= 0.35 ? 60 : 24);
+    this.blend(dt, rate, hr, this.hs > 0 ? (S.manual && S.manual.flat ? lerp(12, 45, ss(0.1, 0.6, this.hs)) : lerp(80, 45, ss(0.1, 0.5, this.hs))) : this.fw > 0.05 ? 22 : feet.att && !push && this.still <= 0.35 ? 60 : 24);
   }
 
   face(dt, S, C) {
@@ -261,7 +262,7 @@ export class Rider {
       const d = S.foot ? -Math.PI / 2 : Math.PI / 2; this.E.tw += d; this.E.hipTw += d; this.E.look += d; this.wasFoot = S.foot;
     }
     this.body.root.quaternion.setFromAxisAngle(UP, S.foot ? Math.PI / 2 : 0); this.body.root.position.set(0, 0, 0); this.poseBoard(dt, S, C);
-    const up = S.manual && S.manual.flat && S.manual.flat.id === 'hand'; this.hs = clamp(this.hs + (up ? dt / 0.36 : -dt / 0.24)); if (this.hs > 0 && !S.foot && !this.rag) this.turnOver(this.body.root);
+    const up = S.manual && S.manual.flat && S.manual.flat.id === 'hand'; this.hs = clamp(this.hs + (up ? dt / 0.4 : -dt / 0.32)); if (this.hs > 0 && !S.foot && !this.rag) this.turnOver(this.body.root);
     this.face(dt, S, C);
     if (S.bailT > 0 && !S.foot) { this.body.J.wrF = this.body.J.wrB = null; if (this.clips) this.clips.w = 0; if (!this.rag) { this.fall(S, C); this.hs = 0; this.body.root.position.set(0, 0, 0); this.body.root.quaternion.identity(); } this.tumble(dt, S, C); return; }
     if (this.rag) { this.getUp = { t: 0, J: snap(this.body.J), b: { p: this.board.position.clone(), q: this.board.quaternion.clone() } }; this.rag = null; this.sp = -0.25; this.spV = 0; this.poseBoard(dt, S, C); }

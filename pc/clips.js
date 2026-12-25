@@ -5,11 +5,15 @@ const P = ['hip', 'chest', 'head', 'sideways', 'sF', 'eF', 'aF', 'hF', 'kF', 'fF
 const near = (a, b) => b + Math.round((a - b) / (2 * Math.PI)) * 2 * Math.PI;      // the same angle as b, on a's side of the circle
 const TOP = ['hip', 'chest', 'head', 'sF', 'eF', 'aF', 'sB', 'eB', 'aB', 'hF', 'hB'], DECK = { F: V3(0.2, 0.145, 0), B: V3(-0.215, 0.145, 0) }, SX = 0.182, SCALE = 0.86, LOW = 0.76, UP = V3(0, 1, 0), FX = V3(1, 0, 0), ONE = Q4();
 const blank = () => { const o = {}; for (const n of P) o[n] = V3(); for (const n of Q) o[n] = Q4(); for (const n of TW) o[n] = 0; return o; };
-const WHOLE = { F: 1, B: 1 }, tA = V3(), tB = V3(), tC = V3(), tG = V3(), qA = Q4();
+const WHOLE = { F: 1, B: 1 }, tA = V3(), tB = V3(), tC = V3(), tG = V3(), qA = Q4(), qB = Q4(), qC = Q4();
 
-const GRAB = { Indy: ['grab-indy', 'B'], Melon: ['grab-melon', 'F'], Method: ['grab-method', 'F'], Nosegrab: ['grab-nose', 'F'], Tailgrab: ['grab-tail', 'B'] }, HEEL = new Set(['hf', 'vhf', 'inw', 'dhf', 'thf']), FZ = V3(0, 0, 1);
-const MELT = { flip: 0.08, grab: 0.17, manual: 0.16, 'nose-manual': 0.16, slide: 0.14, 'slide-back': 0.14, wall: 0.15, 'stand-board': 0.45 };
-const THAW = { 'foot-jump': 0.07, 'foot-air': 0.16, 'step-up': 0.05, hang: 0.16, 'hang-right': 0.14, 'hang-left': 0.14, 'pull-up': 0.08, cable: 0.14, spray: 0.24, go: 0.16 }, LOW4 = ['kF', 'fF', 'kB', 'fB', 'legF', 'legB'], THROW0 = 2 / 30;      // how long one movement takes to become the next (seconds)
+const GRAB = { Indy: ['grab-indy', 'B'], Melon: ['grab-melon', 'F'], Method: ['grab-method', 'F'], Nosegrab: ['grab-nose', 'F'], Tailgrab: ['grab-tail', 'B'],
+  Stalefish: ['grab-stale', 'B'], 'Crail Grab': ['grab-crail', 'B'], 'Rocket Air': ['grab-rocket', 'FB'], Airwalk: ['grab-airwalk', 'F'], Benihana: ['grab-beni', 'B'], Japan: ['grab-japan', 'F'], Madonna: ['grab-madonna', 'F'] },      // the movement, the hands that hold the board
+  LOOSE = { 'grab-rocket': 'FB', 'grab-airwalk': 'FB', 'grab-beni': 'B', 'grab-madonna': 'F', boneless: 'F', 'no-comply': 'F' },      // feet that leave the board
+  SPOT = { pogo: 'pogo', spogo: 'pogo', truck: 'truckstand', casper: 'casper', anti: 'anti-casper', rail: 'to-rail', onefoot: 'one-foot', space: 'spacewalk' }, HOPS = 4 * Math.PI / 6.8, GRIP = { pogo: 'B', truckstand: 'B' },      // HOPS: four hops of the board (flatBoard in rider.js), then the round begins again
+  HEEL = new Set(['hf', 'vhf', 'inw', 'dhf', 'thf']), FZ = V3(0, 0, 1);
+const MELT = { boneless: 0.06, 'no-comply': 0.06, pogo: 0.12, truckstand: 0.14, casper: 0.14, 'anti-casper': 0.14, 'to-rail': 0.14, 'one-foot': 0.2, spacewalk: 0.2, 'grab-madonna': 0.24, 'grab-beni': 0.24, 'grab-airwalk': 0.22, 'grab-rocket': 0.22, 'grab-crail': 0.22, 'grab-japan': 0.22, flip: 0.08, grab: 0.17, manual: 0.16, 'nose-manual': 0.16, slide: 0.14, 'slide-back': 0.14, wall: 0.15, 'stand-board': 0.45 };
+const THAW = { 'foot-jump': 0.07, 'foot-air': 0.16, 'step-up': 0.05, hang: 0.16, 'hang-right': 0.14, 'hang-left': 0.14, 'pull-up': 0.08, cable: 0.14, spray: 0.24, go: 0.16 }, LOW4 = ['kF', 'fF', 'kB', 'fB', 'legF', 'legB'], THROW0 = 2 / 30, SWING = 18;      // how long one movement takes to become the next (seconds)
 
 export class Clips {
   constructor(d) {
@@ -19,7 +23,7 @@ export class Clips {
       if (m.speed) { let b = -9; f.forEach((k, i) => { if (k.fF.z > b) { b = k.fF.z; m.at = i / f.length; } }); }      // where the front foot is furthest ahead: there walk, run and our own steps meet
     }
     { const f = Object.values(this.m)[0].f[0], l = s => [f['h' + s].distanceTo(f['k' + s]), f['k' + s].distanceTo(f['f' + s])]; this.legs = { F: l('F'), B: l('B') }; }
-    this.A = blank(); this.B = blank(); this.C = blank(); this.t = 0; this.w = 0; this.hd = V3(); this.hn = null; this.arm = { F: 1, B: 1 }; this.cr = 0; this.low = 0; this.st = 0; this.on = '';
+    this.A = blank(); this.B = blank(); this.C = blank(); this.t = 0; this.w = 0; this.hd = { F: V3(), B: V3() }; this.hn = {}; this.loose = { F: 0, B: 0 }; this.free = 0; this.arm = { F: 1, B: 1 }; this.cr = 0; this.low = 0; this.st = 0; this.on = '';
     this.from = blank(); this.last = blank(); this.state = ''; this.ft = this.fT = 1; this.turn = this.rb = this.pk = this.ck = this.lw = this.lk = this.vz = this.aT = this.ap = this.dl = this.hs = this.sp = 0; this.th = -1; this.fl = 9; this.ld = 9;
   }
   sample(n, p, o) {
@@ -28,6 +32,11 @@ export class Clips {
   }
   blend(o, b, w) { if (w <= 0) return o; for (const j of P) o[j].lerp(b[j], w); for (const j of Q) o[j].slerp(b[j], w); for (const j of TW) o[j] = lerp(o[j], near(o[j], b[j]), w); return o; }
   copy(o, b) { for (const j of P) o[j].copy(b[j]); for (const j of Q) o[j].copy(b[j]); for (const j of TW) o[j] = b[j]; }
+  mirror(o) {
+    for (const n of ['s', 'e', 'a', 'h', 'k', 'f', 'arm', 'leg']) { const a = o[n + 'F'], b = o[n + 'B']; tC.copy(a); a.copy(b); b.copy(tC); a.x *= -1; b.x *= -1; } for (const n of ['hip', 'chest', 'head']) o[n].x *= -1; o.sideways.y *= -1; o.sideways.z *= -1;
+    const m = q => q.set(q.x, -q.y, -q.z, q.w); for (const n of ['ft', 'wr']) { const a = o[n + 'F'], b = o[n + 'B']; qA.copy(a); a.copy(b); b.copy(qA); m(a); m(b); } m(o.hipQ); m(o.headQ); m(o.chR); for (const n of ['tw', 'tk']) { const a = o[n + 'F']; o[n + 'F'] = -o[n + 'B']; o[n + 'B'] = -a; } return o;
+  }
+  onHead(o, y) { qA.setFromAxisAngle(FZ, Math.PI); for (const n of P) { const v = o[n]; if (n === 'sideways' || n.startsWith('arm') || n.startsWith('leg')) v.applyQuaternion(qA); else { v.y -= y; v.applyQuaternion(qA); } } for (const n of ['hipQ', 'headQ', 'ftF', 'ftB']) o[n].premultiply(qA); return o; }
   bow(o, ax, a) { tC.copy(o.hip); qA.setFromAxisAngle(ax, a); for (const n of TOP) if (n !== 'hip' && n !== 'hF' && n !== 'hB') o[n].sub(tC).applyQuaternion(qA).add(tC); o.sideways.applyQuaternion(qA); }
   gear(v) {
     const { walk: w, run: r } = this.m, run = !r ? 0 : !w ? 1 : ss(lerp(w.speed, r.speed, 0.3) * SCALE, lerp(w.speed, r.speed, 0.7) * SCALE, v), own = lerp(w ? w.speed : r.speed, r ? r.speed : w.speed, run) * SCALE, T = lerp(w ? w.T : r.T, r ? r.T : w.T, run), q = v / own;
@@ -72,18 +81,25 @@ export class Clips {
     } else {
       if (this.on !== 'board') { this.on = 'board'; this.w = 0; this.state = ''; this.ck = this.turn = this.lw = 0; }
       const FL = S.flip || (S.air && S.fin), gr = S.grab && !FL ? GRAB[S.grab.name] : null, ry = S.grind ? S.grind.pose.ry || 0 : 0, tn = M['turn-left'] && M['turn-right'], duck = S.charge > 0 && !S.air && !S.grind, k = a => 1 - Math.exp(-a * dt);
-      const ours = S.hook || r.hs > 0 || (S.manual && S.manual.flat) || (S.plant && S.air && S.airT < 0.3 && !S.flip && !S.grab), has = n => M[n] ? n : null;
-      const kind = ours ? null : FL ? has('flip') : S.grab ? gr && has(gr[0]) : S.wall ? has('wall') : S.air ? has('air') : S.grind ? (Math.abs(ry) < 0.6 ? has('grind') : Math.abs(ry) > 1 ? has(ry > 0 ? 'slide' : 'slide-back') : null) : S.manual ? has(S.manual.nose ? 'nose-manual' : 'manual') : S.drift && Math.abs(S.drift.a) > 0.25 ? has(S.drift.a > 0 ? 'slide' : 'slide-back') : r.still > 0.35 && !(S.pushT > 0 && S.pushT < 0.55 && v > 0.1) ? has('stand-board') : 'roll';
+      const has = n => M[n] ? n : null, flat = S.manual && S.manual.flat, spot = r.hs > 0 || (flat && flat.id === 'hand') ? has('handstand') : flat ? has(SPOT[flat.id]) : null, jumpOff = S.plant && S.air && !S.flip && !S.grab ? has(S.plant === 2 ? 'boneless' : 'no-comply') : null, plant = jumpOff && S.airT < M[jumpOff].T ? jumpOff : null;
+      const ours = S.hook || (!spot && (r.hs > 0 || flat)) || (S.plant && !jumpOff && S.air && S.airT < 0.3 && !S.flip && !S.grab);
+      const kind = ours ? null : spot ? spot : plant ? plant : FL ? has('flip') : S.grab ? gr && has(gr[0]) : S.wall ? has('wall') : S.air ? has('air') : S.grind ? (Math.abs(ry) < 0.6 ? has('grind') : Math.abs(ry) > 1 ? has(ry > 0 ? 'slide' : 'slide-back') : null) : S.manual ? has(S.manual.nose ? 'nose-manual' : 'manual') : S.drift && Math.abs(S.drift.a) > 0.25 ? has(S.drift.a > 0 ? 'slide' : 'slide-back') : r.still > 0.35 && !(S.pushT > 0 && S.pushT < 0.55 && v > 0.1) ? has('stand-board') : 'roll';
       const now = kind || (S.air ? 'air' : S.grind && M.grind ? 'grind' : 'roll'), rail = now === 'grind' || now === 'slide' || now === 'slide-back', still = now === 'stand-board', own = now !== 'roll' && now !== 'air' && now !== 'grind';
       const push = M.push && !S.air && !S.grind && S.pushT > 0 && S.pushT < 0.55 && v > 0.1 && S.v > 0, roll = now === 'roll' && !S.vert && !S.wall && (!duck || M.crouch) && (own || !(r.still > 0.35)) && S.v >= 0;
-      want = !M.cruise || !kind ? 0 : now !== 'roll' ? 1 : !roll || (S.pushT > 0 && S.pushT < 0.55 && v > 0.1 && !push) ? 0 : tn ? 1 : 1 - 0.65 * ss(0.15, 1, Math.abs(st)); fast = want ? (now === 'flip' ? 30 : still ? 6 : now !== 'roll' ? 14 : 8) : 24;
+      want = !M.cruise || !kind ? 0 : now !== 'roll' ? 1 : !roll || (S.pushT > 0 && S.pushT < 0.55 && v > 0.1 && !push) ? 0 : tn ? 1 : 1 - 0.65 * ss(0.15, 1, Math.abs(st)); fast = want ? (now === 'flip' || plant ? 30 : still ? 6 : now !== 'roll' ? 14 : 8) : 24; const upside = now === 'handstand'; if (upside) { if (this.state !== now) { this.w0 = r.hs < 0.3 ? this.w : 0; this.copy(this.from, this.last); } if (!flat) this.w0 = 0; const in0 = this.w0 * (1 - ss(0, 0.3, r.hs)); want = in0 || ss(0.55, 1, r.hs); fast = in0 ? 90 : 40; this.bend = in0 > 0; }
       this.turn += (st - this.turn) * k(7); this.ck += ((duck && M.crouch ? clamp(0.35 + S.charge / 0.3) : 0) - this.ck) * k(duck ? 16 : 9);
       if (now !== this.state || (now === 'air' && S.airT < this.aT)) {
         if (this.sky && now === 'roll' && M.land) { this.ld = 0; this.lk = ss(1, 6, -this.vz); this.cr = -M.land.T; } else this.ld = 9;
-        if (this.state && this.w > 0) { this.copy(this.from, this.last); this.ft = 0; this.fT = MELT[now] || MELT[now.slice(0, 4)] || now === 'air' && (this.state === 'flip' ? 0.1 : this.state.startsWith('grab') ? 0.2 : S.ollie ? 0.12 : 0.32) || (this.state === 'stand-board' ? 0.3 : 0) || this.ld < 1 ? lerp(0.24, 0.13, this.lk) : 0.14; } else this.ft = this.fT = 1; this.state = now; this.ap = 0;
+        if (this.state && this.w > 0 && !upside && this.state !== 'handstand') { this.copy(this.from, this.last); this.ft = 0; this.fT = MELT[now] || MELT[now.slice(0, 4)] || now === 'air' && (this.state === 'flip' ? 0.1 : this.state.startsWith('grab') ? (MELT[this.state] ? 0.3 : 0.2) : S.ollie ? 0.12 : 0.32) || (this.state === 'stand-board' ? 0.3 : 0) || this.ld < 1 ? lerp(0.24, 0.13, this.lk) : 0.14; } else this.ft = this.fT = 1; this.state = now; this.ap = 0;
       } this.sky = S.air; this.aT = S.airT; if (S.air) this.vz = S.vz; this.lw = 0; let slide = 0.03;
       if (now === 'flip') { const q = S.flip || S.fin; o = this.sample(HEEL.has(q.kind) && M['flip-heel'] ? 'flip-heel' : 'flip', q.p, this.A); }
-      else if (own) { this.ap += dt; o = this.sample(now, this.ap / M[now].T, this.A); }
+      else if (own) {
+        this.ap += dt; o = this.sample(now, plant ? S.airT / M[now].T : flat && now === 'pogo' ? flat.T % HOPS / M.pogo.T : flat && now === 'spacewalk' ? flat.T / M[now].T : this.ap / M[now].T, this.A); if (upside && this.bend) { this.copy(o, this.from); for (const n of ['fF', 'fB', 'ftF', 'ftB']) o[n].copy(J[n]); } else if (upside) this.onHead(o, r.headUp);      // bending down to the board he comes out of the pose he had, his feet still where they stood
+        if (now === 'pogo' && flat.T >= HOPS) { const t = flat.T % HOPS, w = 1 - ss(0, 0.15, t); if (w > 0) this.blend(o, this.sample('pogo', (t + HOPS) / M.pogo.T, this.B), w); }
+        if (spot && !upside) {      // a trick on the spot: he fights for his balance; a hand that holds the board stays on it
+          if (flat.id === 'spogo') this.mirror(o); const q = S.bal || 0, g = GRIP[now] && (flat.id === 'spogo' ? 'F' : 'B'); if (g) tG.copy(o['a' + g]); this.bow(o, FZ, q * 0.18); o.aF.y += q * 0.12; o.aB.y -= q * 0.12; if (g) o['a' + g].copy(tG);
+        }
+      }
       else if (S.air && M.air) { if (S.ollie && M.jump && S.airT < M.jump.T) { o = this.sample('jump', S.airT / M.jump.T, this.A); slide = 0.09; } else { this.ap += dt; o = this.sample('air', this.ap / M.air.T, this.A); } }
       else if (now === 'grind') { this.ap += dt; o = this.sample('grind', this.ap / M.grind.T, this.A); }
       else if (M.cruise) {
@@ -98,26 +114,33 @@ export class Clips {
       if (o) {
         if (this.ft < this.fT) { this.ft += dt; this.blend(o, this.from, 1 - ss(0, 1, this.ft / this.fT)); } this.copy(this.last, o);
         const up = r.board.position.y - r.piv, fin = now === 'flip' || !!S.fin, on = this.ft < this.fT ? ss(0, 1, this.ft / this.fT) : 1;      // how high the board is over its place, whether it is still turning, how far this movement has come in
-        const hg = kind && gr ? 'a' + gr[1] : null; if (hg) { tG.copy(o[hg]); tG.y -= r.piv; tG.applyQuaternion(r.board.quaternion).add(r.board.position); }      // the grabbing hand: where the board is, however it is tilted
+        const hg = kind && gr && kind === gr[0] ? gr[1] : ''; for (const n of hg) { const h = this.hd[n].copy(o['a' + n]); h.y -= r.piv; h.applyQuaternion(r.board.quaternion).add(r.board.position); }      // the grabbing hand: where the board is, however it is tilted
         if (S.air) { const h = r.tuck * 0.6 + (now === 'flip' || gr ? (up - r.tuck) * 0.5 * on : 0); for (const n of TOP) o[n].y += h; if (Math.abs(this.turn) > 0.01) { this.bow(o, UP, this.turn * 0.35); qA.setFromAxisAngle(UP, this.turn * 0.35); o.headQ.premultiply(qA); } }      // knees up with the board, the shoulders and eyes go first into a spin
         if (rail) { const q = S.bal || 0; this.bow(o, FX, q * 0.28); o.aF.y -= q * 0.2; o.aB.y += q * 0.2; for (const n of TOP) o[n].z -= q * 0.05; }      // losing the balance: he fights it
         if (S.manual && !S.manual.flat) { const q = S.bal || 0; this.bow(o, FZ, q * 0.25); o.aF.y += q * 0.2; o.aB.y -= q * 0.2; }
         this.dl += ((S.drift && !S.air ? Math.sin(S.drift.a) : 0) - this.dl) * k(9);
         if (Math.abs(this.dl) > 0.02) { const q = this.dl; qA.setFromAxisAngle(FX, -0.34 * q); for (const n of TOP) { o[n].y -= 0.145; o[n].applyQuaternion(qA); o[n].y += 0.145 - 0.05 * Math.abs(q); } o.sideways.applyQuaternion(qA); this.bow(o, UP, 0.3 * q); qA.setFromAxisAngle(UP, 0.6 * q); o.headQ.premultiply(qA); }
         if (still && r.menu) o.headQ.slerp(J.headQ, 0.8);      // in the menu he looks at you
-        if (hg) { this.hd.subVectors(tG, o[hg]).multiplyScalar(on); this.hn = hg; o[hg].add(this.hd); } else if (this.hn) { if (on < 1) o[this.hn].addScaledVector(this.hd, 1 - on); else this.hn = null; }      // and it comes off the board slowly
+        for (const n of 'FB') { const v = o['a' + n], d = this.hd[n]; if (hg.includes(n)) { d.sub(v).multiplyScalar(on); this.hn[n] = true; v.add(d); } else if (this.hn[n]) { if (on < 1) v.addScaledVector(d, 1 - on); else this.hn[n] = false; } }      // and it comes off the board slowly
         if (!M.land || this.ld > M.land.T) { const land = clamp(-r.sp * 3, 0, 0.6); aF = aB = 1 - ss(0.05, 0.3, land); } if (r.cheer > 0) aF = aB = 0; if (r.toss) aF = 0;
-        if (fin) for (const s of 'FB') o['f' + s].y += up;
-        else for (const s of 'FB') { r.onDeck(DECK[s].x, DECK[s].z, 0.05, tA); const f = o['f' + s]; f.sub(DECK[s]); if (s === 'B') { if (push || still) this.rb = f.length(); else f.clampLength(0, Math.max(slide, this.rb *= Math.exp(-11 * dt))); } else f.clampLength(0, slide); f.add(tA);      // a foot that was on the ground comes home, it does not jump
+        const lo = LOOSE[now] || ''; for (const n of 'FB') this.loose[n] = lo.includes(n) ? 1 : this.loose[n] * Math.exp(-9 * dt);
+        this.free = spot && !upside ? 1 : Math.max(0, this.free - dt / 0.24); const fw = ss(0, 1, this.free); if (fw > 0) { tB.copy(o.fF); tC.copy(o.fB); qB.copy(o.ftF); qC.copy(o.ftB); }      // after a trick on the spot they come home from where they were
+        if (spot);
+        else if (fin) for (const s of 'FB') o['f' + s].y += up;
+        else for (const s of 'FB') { r.onDeck(DECK[s].x, DECK[s].z, 0.05, tA); const f = o['f' + s]; f.sub(DECK[s]); if (this.loose[s] > 0.02) { if (lo.includes(s) && !plant) f.applyQuaternion(r.board.quaternion); f.clampLength(0, slide + 1.4 * this.loose[s]); } else if (s === 'B') { if (push || still) this.rb = f.length(); else f.clampLength(0, Math.max(slide, this.rb *= Math.exp(-11 * dt))); } else f.clampLength(0, slide); f.add(tA);      // a foot that was on the ground comes home, it does not jump
           o['ft' + s].premultiply(r.board.quaternion); }
+        if (!spot && fw > 0) { o.fF.lerp(tB, fw); o.fB.lerp(tC, fw); o.ftF.slerp(qB, fw); o.ftB.slerp(qC, fw); }
       }
     }
     if (!o) want = 0; this.w += (want - this.w) * (1 - Math.exp(-fast * dt)); if (want === 0 && this.w < 0.01) this.w = 0; const k1 = 1 - Math.exp(-12 * dt); this.arm.F += (aF - this.arm.F) * k1; this.arm.B += (aB - this.arm.B) * k1;
-    const w = this.w; if (!w || !o) { J.wrF = J.wrB = null; return; }
+    const w = this.w; if (!w || !o) {
+      J.wrF = J.wrB = null; if (foot || !(r.hs > 0)) { this.mem = {}; return; }
+      const mem = this.mem || (this.mem = {}), q = SWING * dt; for (const s of 'FB') for (const [a, m, z, L] of [['s', 'e', 'a', ARM], ['h', 'k', 'f', LEG]]) { const h = this.dir(J[a + s], J[m + s], J[z + s]); this.swing(mem, m + s, J[a + s], J[z + s], h, q); ik(J[a + s], J[z + s], L[0], L[1], h, J[m + s]); } b.write(); return;      // up into the handstand and down again: our own pose, knees and elbows swing over as well
+    }
     const sp = clamp(r.sp, -0.42, 0.06) * (1 - 0.8 * this.lw); for (const n of TOP) o[n].y += sp; for (const n of ['chest', 'head', 'sF', 'eF', 'aF', 'sB', 'eB', 'aB']) o[n].z += clamp(-sp * 0.35, 0, 0.12);
-    const wide = b.shoulder - SX; if (Math.abs(wide) > 1e-4) for (const [s, i] of [['F', 1], ['B', -1]]) for (const n of ['s', 'e', 'a']) if (n !== 'a' || !S.grab || !GRAB[S.grab.name] || GRAB[S.grab.name][1] !== s) o[n + s].addScaledVector(o.sideways, i * wide);
+    const wide = b.shoulder - SX; if (Math.abs(wide) > 1e-4) for (const [s, i] of [['F', 1], ['B', -1]]) for (const n of ['s', 'e', 'a']) if (n !== 'a' || !S.grab || !GRAB[S.grab.name] || !GRAB[S.grab.name][1].includes(s)) o[n + s].addScaledVector(o.sideways, i * wide);
     if (foot && st) { qA.setFromAxisAngle(UP, st * 0.4 * ss(0.5, 3, v)); o.headQ.premultiply(qA); }
-    this.settle(b, o, w, this.arm, foot);
+    this.settle(b, o, w, this.arm, foot, this.mem || (this.mem = {}), SWING * dt);
   }
   street(p, v, dt, free, say = '') {
     const b = p.b, J = b.J, M = this.m, size = b.root.scale.y, q = p.mv || (p.mv = { t: p.seed, w: 0, arm: { F: p.kind === 'chat' ? 0 : 1, B: 1 } }), walk = ss(0.06, 0.7, v), act = M[say] ? say : 'stand', own = act === 'stand' && p.kind === 'chat', d = this.D || (this.D = blank()); q.t += dt; if (act !== q.act) { q.old = q.act; q.act = act; q.x = q.old ? 0 : 1; } q.x = Math.min(1, q.x + dt / 0.55); const want = (free || (act === 'cheer' && p.scare <= 0.35)) && (walk > 0 ? this.steps : M.stand) ? 1 : 0;
@@ -139,7 +162,7 @@ export class Clips {
     this.settle(b, o, 1, WHOLE, true);
   }
   paceOf(p, v) { return this.steps ? this.pace(v * SCALE / p.b.root.scale.y) : v * 0.74; }
-  settle(b, o, w, arm, foot) {
+  settle(b, o, w, arm, foot, mem = null, max = 0) {
     const J = b.J, legs = this.legs;
     for (const s of 'FB') { const h = arm[s]; if (h > 0.995) continue; tA.subVectors(J['a' + s], J['s' + s]).add(o['s' + s]); tB.subVectors(J['e' + s], J['s' + s]).add(o['s' + s]); o['a' + s].lerp(tA, 1 - h); o['e' + s].lerp(tB, 1 - h); o['arm' + s].lerp(J['arm' + s], 1 - h); o['wr' + s].slerp(ONE, 1 - h); o['tw' + s] = near(0, o['tw' + s]) * h; }
     const hintE = {}, hintK = {}; for (const s of 'FB') { hintE[s] = this.dir(J['s' + s], J['e' + s], J['a' + s]); hintK[s] = this.dir(J['h' + s], J['k' + s], J['f' + s]); }
@@ -147,11 +170,15 @@ export class Clips {
     const leg = {}; for (const s of 'FB') leg[s] = [lerp(LEG[0], legs[s][0], w), lerp(LEG[1], legs[s][1], w)];
     let over = 0; for (const s of 'FB') { const h = J['h' + s], f = J['f' + s], L = (leg[s][0] + leg[s][1]) * 0.997, dx = h.x - f.x, dz = h.z - f.z, y = Math.sqrt(Math.max(0, L * L - dx * dx - dz * dz)); if (f.y < 0.12 || !foot) over = Math.max(over, h.y - f.y - y); } if (over > 0 && over < 0.25) for (const n of TOP) J[n].y -= over;
     for (const s of 'FB') {
-      tC.copy(this.dir(o['s' + s], o['e' + s], o['a' + s])); hintE[s].lerp(tC, w); ik(J['s' + s], J['a' + s], ARM[0], ARM[1], hintE[s], J['e' + s]);
-      tC.copy(this.dir(o['h' + s], o['k' + s], o['f' + s])); hintK[s].lerp(tC, w); ik(J['h' + s], J['f' + s], leg[s][0], leg[s][1], hintK[s], J['k' + s]); J['arm' + s].normalize(); J['leg' + s].normalize();
+      tC.copy(this.dir(o['s' + s], o['e' + s], o['a' + s])); hintE[s].lerp(tC, w); if (mem) this.swing(mem, 'e' + s, J['s' + s], J['a' + s], hintE[s], max); ik(J['s' + s], J['a' + s], ARM[0], ARM[1], hintE[s], J['e' + s]);
+      tC.copy(this.dir(o['h' + s], o['k' + s], o['f' + s])); hintK[s].lerp(tC, w); if (mem) this.swing(mem, 'k' + s, J['h' + s], J['f' + s], hintK[s], max); ik(J['h' + s], J['f' + s], leg[s][0], leg[s][1], hintK[s], J['k' + s]); J['arm' + s].normalize(); J['leg' + s].normalize();
       (J['wr' + s] || (J['wr' + s] = Q4())).slerpQuaternions(ONE, o['wr' + s], w); for (const k of ['tw', 'tk']) J[k + s] = w >= 1 ? o[k + s] : near(0, o[k + s]) * w;
     }
     (J.chR || (J.chR = Q4())).slerpQuaternions(ONE, o.chR, w); b.write();
+  }
+  swing(mem, n, a, b, h, max) {
+    const ax = tA.subVectors(b, a); if (ax.lengthSq() < 1e-6) return; ax.normalize(); h.addScaledVector(ax, -h.dot(ax)); if (h.lengthSq() < 1e-8) h.copy(mem[n] || FZ); h.normalize(); const was = mem[n]; if (!was) { mem[n] = h.clone(); return; }
+    tB.copy(was).addScaledVector(ax, -was.dot(ax)); if (tB.lengthSq() > 1e-4) { tB.normalize(); const q = Math.atan2(tG.crossVectors(tB, h).dot(ax), tB.dot(h)); if (Math.abs(q) > max) h.copy(tB).applyAxisAngle(ax, Math.sign(q) * max); } was.copy(h);
   }
   dir(a, m, b) { const d = V3().subVectors(b, a), e = V3().subVectors(m, a), l = d.lengthSq(); if (l > 1e-8) e.addScaledVector(d, -e.dot(d) / l); return e.lengthSq() > 1e-8 ? e.normalize() : e.set(0, 0, 1); }
 }
