@@ -10,7 +10,7 @@ export const FOUNTAIN = [704.5, -93.1], CHAPEL = { front: [[690.7, -109.8], [695
 
 export function applyRealMap(D, L, M, PL) {
   L.box = BOX.slice(); L.real = true; L.fountain = FOUNTAIN;
-  L.spawns = [{ name: 'Chorro de Quevedo', x: 700.2, y: -101.6, z: 0, heading: 1.12 }];
+  L.spawns = [{ name: 'Chorro de Quevedo', x: 700.2, y: -101.6, z: 0, heading: 1.43 }];
   const put = (i, r) => { D.buildings[i] = ccw(r); }, addB = (r, h, k, c, paint) => { const i = D.buildings.push(ccw(r)) - 1; L.floors[i] = Math.max(1, Math.round(h / 3)); L.rise[i] = h; L.roof[i] = { k, c }; if (paint) L.paint[i] = paint; return i; };
   L.rise = {}; L.roof = {}; L.paint = {}; L.holes = L.holes || {};
   for (const [k, b] of Object.entries(M.b)) {

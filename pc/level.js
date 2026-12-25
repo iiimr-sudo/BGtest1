@@ -699,9 +699,9 @@ export async function buildLevel(ctx) {
             let c;
             if (pw || short) c = style === 'brick' ? CELLS.sideBrick : (f === 0 && !pw && r() < 0.3 && !short ? CELLS.sideGraffiti[(r() * 2) | 0] : CELLS.sidePlaster);
             else if (f === 0) {
-              const q = big ? 1 : r();
-              if (q < 0.14 && outerRing && len / nb > 2.2 && r() < 0.65 && !blank && !low) awnings.push({ px, py, qx, qy, nx, ny, z: gnd + 2.32, ci: (r() * 6) | 0 });   // shop awning (invented)
-              c = q < 0.14 ? CELLS.shops[(r() * 8) | 0] : q < 0.3 ? CELLS.graffitiGround[(r() * CELLS.graffitiGround.length) | 0]
+              const q = big ? 1 : r(), quiet = L.quiet && L.quiet(mx, my);      // the backs of houses in a yard: no shops, no awnings
+              if (q < 0.14 && outerRing && len / nb > 2.2 && r() < 0.65 && !blank && !low && !quiet) awnings.push({ px, py, qx, qy, nx, ny, z: gnd + 2.32, ci: (r() * 6) | 0 });   // shop awning (invented)
+              c = q < 0.14 && !quiet ? CELLS.shops[(r() * 8) | 0] : q < 0.3 && !quiet ? CELLS.graffitiGround[(r() * CELLS.graffitiGround.length) | 0]
                 : style === 'brick' ? CELLS.brickGround[(r() * 5) | 0] : style === 'conc' ? CELLS.concGround[(r() * 4) | 0] : CELLS.colonialGround[(r() * 11) | 0];
             } else if (style === 'col' && r() < 0.17 && len / nb > 2.2 && !blank) {
               c = CELLS.balconyDoor;

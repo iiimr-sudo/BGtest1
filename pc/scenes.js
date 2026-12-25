@@ -5,7 +5,7 @@ import { Splats } from './fx.js';
 
 const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = k => k * k * (3 - 2 * k), V = (x, y, z) => new THREE.Vector3(x, y, z), UPV = V(0, 1, 0);
 const INK = ['#ff4fa0', '#f4ef2a', '#39d98a', '#ff7a1a', '#4fc3f7', '#9d5cf0'];
-export const CAR = [747.2, -3.4, -0.51], PLANK = [813.2, -236, -1.67], SEEN = 'bogota-skate-seen';
+export const CAR = [759.9, 4.6, -0.485], PLANK = [813.2, -236, -1.67], SEEN = 'bogota-skate-seen';
 const tint = (g, c) => { const k = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; };
 const tag = (kit, n, t) => { for (let i = n; i < kit.rails.length; i++) kit.rails[i].tag = t; };
 

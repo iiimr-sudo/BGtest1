@@ -1,4 +1,4 @@
-const P = 'bogota-skate-', DONE = ['plaza-jobs', 'plaza-murals', 'cosas', 'moves', 'tags', 'open', 'met', 'seen', 'river', 'juggler', 'luna', 'outfit', 'last'].map(k => P + k), BEFORE = P + 'before', $ = id => document.getElementById(id);
+const P = 'bogota-skate-', DONE = ['plaza-jobs', 'plaza-murals', 'cosas', 'moves', 'tags', 'open', 'met', 'seen', 'river', 'juggler', 'luna', 'bunuelo', 'outfit', 'last'].map(k => P + k), BEFORE = P + 'before', $ = id => document.getElementById(id);
 const all = () => Object.fromEntries(DONE.map(k => [k, localStorage.getItem(k)]).filter(([, v]) => v !== null));
 const sum = o => { const n = k => { try { const v = JSON.parse(o[P + k] || '[]'); return Array.isArray(v) ? v.length : (v.p || []).filter(x => x === 1).length; } catch { return 0; } }, s = (c, w) => `${c} ${w}${c === 1 ? '' : 's'}`; return [s(n('plaza-jobs'), 'favour'), s(n('plaza-murals'), 'wall'), s(n('cosas'), 'find')].join(', '); };
 export class Saves {

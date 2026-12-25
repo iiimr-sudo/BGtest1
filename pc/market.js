@@ -94,5 +94,5 @@ export function buildMarket(kit, { H, insideB, crowd, plaza, real }) {
   [[735.2, -78.0], [738.4, -71.8], [743.6, -63.4]].forEach(([x, y], i) => { const a = [1.09, 1.1, 1.02][i]; let d = 0; const nx = Math.sin(a), ny = -Math.cos(a); while (d < 4 && !insideB(x + nx * (d + 0.75), y + ny * (d + 0.75))) d += 0.1; const X = x + nx * (d - 0.35), Y = y + ny * (d - 0.35); if (d > 0.2 && d < 3.9) { table(X, Y, a, ['craft', 'pots', 'books'][i], 1.9); crowd.add(X - nx * 1.0 + Math.cos(a) * 0.4, Y - ny * 1.0 + Math.sin(a) * 0.4, Math.atan2(ny, nx), 'idle', {}); } });
   if (!real) strung([[702.2, -76.5], [702.5, -69.7], [708.6, -40.7], [712.4, -22.9], [720, 10]], 4.4, 3.5, (x, y, nx, ny, p, q, z) => { const N = 12, P = k => { const t = k / N, s = -q + (p + q) * t; return [x + nx * s, y + ny * s, z + 0.55 - 1.5 * t * (1 - t) * 0.5]; }; for (let k = 0; k < N; k++) { const a = P(k), b = P(k + 1), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 - 0.34]; kit.rod(...a, ...b, 0.006, '#cfc8b6', 'rag', 3); kit.quad(a, b, m, m, GAY[(k + Math.round(x)) % GAY.length], 'cloth'); } });
   for (let i = rails0; i < kit.rails.length; i++) kit.rails[i].tag = 'mesa';
-  return { smokes, spots };
+  return { smokes, spots, make: { table, cafe, umbrella, chair } };
 }

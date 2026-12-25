@@ -132,7 +132,7 @@ export function skirts(roots, ground, solid) {
     if (best) jobs.push([E, best]); }
   for (const [E, B] of jobs) { const P = [], U = [], C = [], W = [];
     for (const [a, b] of E.values()) { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < 0.05) continue; const ux = dx / l, uy = dy / l, ox = uy, oy = -ux, K = Math.ceil(l / 0.5);
-      for (let k = 0; k < K; k++) { const at = f => [a[0] + dx * f, a[1] + dy * f, a[2] + (b[2] - a[2]) * f], p = at(k / K), q = at((k + 1) / K), m = at((k + 0.5) / K); if (solid(m[0] + ox * 0.35, m[1] + oy * 0.35)) continue; const g = Math.min(ground(m[0] + ox * 0.2, m[1] + oy * 0.2).z, ground(m[0] + ox * 0.45, m[1] + oy * 0.45).z), h = m[2] - g; if (h < 0.2 || h > 6) continue;
+      for (let k = 0; k < K; k++) { const at = f => [a[0] + dx * f, a[1] + dy * f, a[2] + (b[2] - a[2]) * f], p = at(k / K), q = at((k + 1) / K), m = at((k + 0.5) / K); if (solid(m[0] + ox * 0.35, m[1] + oy * 0.35)) continue; const g = Math.min(ground(m[0] + ox * 0.2, m[1] + oy * 0.2).z, ground(m[0] + ox * 0.45, m[1] + oy * 0.45).z), h = m[2] - g; if (!(h >= 0.2 && h <= 6)) continue;
         let shut = false; for (let i = -1; i <= 1 && !shut; i++) for (let j = -1; j <= 1 && !shut; j++) shut = sides.has(key(m[0] + i * 0.2, m[1] + j * 0.2, m[2] - h * 0.5)); if (shut) continue;
         const z0 = g - 0.35, quad = [[p[0], p[1], z0], [q[0], q[1], z0], [q[0], q[1], q[2]], [p[0], p[1], p[2]]], s = [p[0] * ux + p[1] * uy, q[0] * ux + q[1] * uy, q[0] * ux + q[1] * uy, p[0] * ux + p[1] * uy];
         for (const i of [0, 1, 2, 0, 2, 3]) { P.push(quad[i][0], quad[i][2], -quad[i][1]); U.push(s[i] * B.den, quad[i][2] * B.den); C.push(...(B.col || [1, 1, 1])); W.push(-4); } n++; } }
