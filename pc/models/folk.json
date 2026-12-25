@@ -94,5 +94,17 @@
  "fabio": {
   "sk": "man",
   "street": 1
+ },
+ "coffee-woman": {
+  "sk": "woman",
+  "street": 1
+ },
+ "baker": {
+  "sk": "man",
+  "street": 1
+ },
+ "dancer": {
+  "sk": "woman",
+  "street": 1
  }
 }
