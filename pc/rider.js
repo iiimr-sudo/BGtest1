@@ -240,10 +240,10 @@ export class Rider {
     const m = new THREE.Matrix4().makeBasis(bx, by, bz), q = Q4().setFromRotationMatrix(m), root = this.body.root.quaternion, pos = V3(h.x - 0.012, h.y + 0.085, h.z + 0.04).applyQuaternion(root);
     this.board.quaternion.copy(root).multiply(q); this.board.position.copy(pos);
   }
-  onBack() {      // both hands are needed: the board goes on the back
+  onBack(hip = this.E.hip, lean = this.E.lean) {      // both hands are needed: the board goes on the back
     const root = this.body.root.quaternion;
-      const w = ss(0, 1, this.back), E = this.E, u = V3().copy(E.lean).normalize(), n = V3(0, 0, -1).addScaledVector(u, u.z).normalize(), s = V3().crossVectors(u, n), bq = Q4().setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, n, V3().crossVectors(u, n)));
-      const p = V3().copy(E.hip).addScaledVector(u, 0.3).addScaledVector(n, 0.1).applyQuaternion(root); this.board.quaternion.slerp(Q4().copy(root).multiply(bq), w); this.board.position.lerp(p, w);
+      const w = ss(0, 1, this.back), u = V3().copy(lean).normalize(), n = V3(0, 0, -1).addScaledVector(u, u.z).normalize(), s = V3().crossVectors(u, n), bq = Q4().setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, n, V3().crossVectors(u, n)));
+      const p = V3().copy(hip).addScaledVector(u, 0.3).addScaledVector(n, 0.1).applyQuaternion(root); this.board.quaternion.slerp(Q4().copy(root).multiply(bq), w); this.board.position.lerp(p, w);
   }
 
   blend(dt, r, hr, fr) {
@@ -267,7 +267,7 @@ export class Rider {
     if (this.rag) { this.getUp = { t: 0, J: snap(this.body.J), b: { p: this.board.position.clone(), q: this.board.quaternion.clone() } }; this.rag = null; this.sp = -0.25; this.spV = 0; this.poseBoard(dt, S, C); }
     this.tilt = !S.foot && !S.flip && (S.grind || S.manual || S.air) && !(S.grab && S.grab.pose === 'airwalk') && !(S.manual && S.manual.flat && S.manual.flat.id !== 'onefoot' && S.manual.flat.id !== 'space');
     if (S.foot) this.run(dt, S, C); else this.ride(dt, S, C);
-    this.solve(); if (this.clips) { this.clips.apply(this, dt, S, C); if (S.foot && this.clips.w > 0 && !(this.back > 0)) this.carry(this.body.J.aB); }
+    this.solve(); if (this.clips) { this.clips.apply(this, dt, S, C); if (S.foot && this.clips.w > 0) { const J = this.body.J; this.carry(J.aB); if (this.back > 0) this.onBack(J.hip, V3().subVectors(J.chest, J.hip)); } }
     if (this.getUp) {
       const g = this.getUp; g.t += dt / 0.4; const w = 1 - ss(0, 1, g.t); if (g.t >= 1) this.getUp = null;
       else { mix(this.body.J, g.J, w); this.body.write(); this.board.position.lerp(g.b.p, w); this.board.quaternion.slerp(g.b.q, w); }

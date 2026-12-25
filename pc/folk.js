@@ -21,7 +21,7 @@ let old = {}, seen = [];
 export function tidyFolk() { for (const o of Object.values(old)) { drop(o.near); if (o.far !== o.near) drop(o.far); } old = {}; }
 export function who(type, n = 0, part = null, at = null) {
   const own = PART[part] || (type === 'band' && PLAYS[part]); if (own) return FOLK.now[own] ? own : null;
-  const ready = a => a.filter(q => FOLK.now[q] && !(NEVER[q] && (NEVER[q].includes(part) || NEVER[q].includes(type)))), turn = (a, k) => a.map((_, i) => a[(k + i) % a.length]), m = Math.abs(Math.floor(n)), P0 = POOL[type || 'any'] || POOL.any, P1 = ready(P0), P2 = OWN[type] ? [] : ready(GENERAL).filter(q => !P0.includes(q)), P = [...turn(P1, m % (P1.length || 1)), ...turn(P2, m % (P2.length || 1))]; if (!P.length) return null; if (!at) return P[0];
+  const ready = a => a.filter(q => FOLK.now[q] && !(NEVER[q] && (NEVER[q].includes(part) || NEVER[q].includes(type)))), turn = (a, k) => a.map((_, i) => a[(k + i) % a.length]), m = Math.abs(Math.floor(n)), P0 = POOL[type || 'any'] || POOL.any, P1 = ready(P0), P2 = OWN[type] ? [] : ready(GENERAL).filter(q => !P0.includes(q)), P = [...ready(PLAYS[part] ? [PLAYS[part]] : []), ...turn(P1, m % (P1.length || 1)), ...turn(P2, m % (P2.length || 1))]; if (!P.length) return null; if (!at) return P[0];
   for (const id of P) { if (seen.some(q => { const d = Math.hypot(q[1] - at[0], q[2] - at[1]); return q[0] === id && d < 14 && d > 0.01; })) continue; seen.push([id, ...at]); return id; }
   return null;
 }

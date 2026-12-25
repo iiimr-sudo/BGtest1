@@ -8,7 +8,8 @@ const blank = () => { const o = {}; for (const n of P) o[n] = V3(); for (const n
 const WHOLE = { F: 1, B: 1 }, tA = V3(), tB = V3(), tC = V3(), tG = V3(), qA = Q4();
 
 const GRAB = { Indy: ['grab-indy', 'B'], Melon: ['grab-melon', 'F'], Method: ['grab-method', 'F'], Nosegrab: ['grab-nose', 'F'], Tailgrab: ['grab-tail', 'B'] }, HEEL = new Set(['hf', 'vhf', 'inw', 'dhf', 'thf']), FZ = V3(0, 0, 1);
-const MELT = { flip: 0.08, grab: 0.17, manual: 0.16, 'nose-manual': 0.16, slide: 0.14, 'slide-back': 0.14, wall: 0.15, 'stand-board': 0.45 };      // how long one movement takes to become the next (seconds)
+const MELT = { flip: 0.08, grab: 0.17, manual: 0.16, 'nose-manual': 0.16, slide: 0.14, 'slide-back': 0.14, wall: 0.15, 'stand-board': 0.45 };
+const THAW = { 'foot-jump': 0.07, 'foot-air': 0.16, 'step-up': 0.05, hang: 0.16, 'hang-right': 0.14, 'hang-left': 0.14, 'pull-up': 0.08, cable: 0.14, spray: 0.24, go: 0.16 }, LOW4 = ['kF', 'fF', 'kB', 'fB', 'legF', 'legB'], THROW0 = 2 / 30;      // how long one movement takes to become the next (seconds)
 
 export class Clips {
   constructor(d) {
@@ -19,7 +20,7 @@ export class Clips {
     }
     { const f = Object.values(this.m)[0].f[0], l = s => [f['h' + s].distanceTo(f['k' + s]), f['k' + s].distanceTo(f['f' + s])]; this.legs = { F: l('F'), B: l('B') }; }
     this.A = blank(); this.B = blank(); this.C = blank(); this.t = 0; this.w = 0; this.hd = V3(); this.hn = null; this.arm = { F: 1, B: 1 }; this.cr = 0; this.low = 0; this.st = 0; this.on = '';
-    this.from = blank(); this.last = blank(); this.state = ''; this.ft = this.fT = 1; this.turn = this.rb = this.pk = this.ck = this.lw = this.lk = this.vz = this.aT = this.ap = this.dl = 0; this.ld = 9;
+    this.from = blank(); this.last = blank(); this.state = ''; this.ft = this.fT = 1; this.turn = this.rb = this.pk = this.ck = this.lw = this.lk = this.vz = this.aT = this.ap = this.dl = this.hs = this.sp = 0; this.th = -1; this.fl = 9; this.ld = 9;
   }
   sample(n, p, o) {
     const m = this.m[n], N = m.f.length, x = m.loop ? (p - Math.floor(p)) * N : clamp(p) * (N - 1), i = Math.floor(x), a = m.f[i % N], b = m.f[m.loop ? (i + 1) % N : Math.min(N - 1, i + 1)], k = x - i;
@@ -38,14 +39,36 @@ export class Clips {
   apply(r, dt, S, C) {
     const b = r.body, J = b.J, M = this.m, v = Math.abs(S.v), st = C.steer || 0, foot = S.foot; this.t += dt; let want = 0, fast = 9, aF = 1, aB = 1, o = null;
     if (foot) {
-      if (this.on !== 'foot') { this.on = 'foot'; this.w = 0; this.st = this.t; }
-      const walk = ss(0.06, 0.7, v), g = this.steps && this.gear(v); want = S.fair || S.climb > 0 || S.hook || S.hang || S.tag ? 0 : 1; if (walk > 0 ? !g : !M.stand) want = 0; fast = want ? 9 : 22;
-      if (M.stand) o = this.sample('stand', (this.t - this.st) / M.stand.T, this.A);
-      if (g && walk > 0) {
-        const q = this.B; if (M.walk && g.run < 1) this.sample('walk', r.ph + M.walk.at, q); if (M.run && g.run > 0) { if (g.run < 1 && M.walk) this.blend(q, this.sample('run', r.ph + M.run.at, this.C), g.run); else this.sample('run', r.ph + M.run.at, q); }
-        for (const s of 'FB') q['f' + s].z = q['h' + s].z + (q['f' + s].z - q['h' + s].z) * g.k; o = o ? this.blend(o, q, walk) : q;
+      if (this.on !== 'foot') { this.on = 'foot'; this.w = 0; this.st = this.t; this.state = ''; this.sky = false; this.fl = 9; this.lw = 0; }
+      const walk = ss(0.06, 0.7, v), g = this.steps && this.gear(v), h = S.hang, has = n => M[n] ? n : null, own = S.hang || S.hook || S.tag || S.climb > 0 || S.fair;
+      if (S.fair && !this.sky) this.jp = S.vz > 2.5 && !h; this.jt = S.fair ? (this.sky ? this.jt + dt : 0) : 0;
+      const now = h ? (h.u > 0 ? has('pull-up') : !S.tag && Math.abs(h.sh) > 0.25 ? has(h.sh > 0 ? 'hang-right' : 'hang-left') : has('hang')) : S.tag ? has('spray') : S.hook ? has('cable') : S.climb > 0 ? has('step-up') : S.fair ? (this.jp && M['foot-jump'] && this.jt < M['foot-jump'].T ? 'foot-jump' : has('foot-air')) : (walk > 0 ? g : M.stand) ? 'go' : null;
+      want = now ? 1 : 0; fast = now ? (own ? 30 : 9) : 22;
+      if (now !== this.state) {
+        if (this.sky && now === 'go' && M['foot-land']) { this.fl = 0; this.lk = ss(1, 7, -this.vz); }
+        if (this.state && this.w > 0) { this.copy(this.from, this.last); this.ft = 0; this.fT = this.fl === 0 ? 0.07 : THAW[now] || 0.15; } else this.ft = this.fT = 1; if (!/^hang/.test(now || '') || !/^hang/.test(this.state)) this.hs = 0; this.state = now || ''; this.ap = 0;
       }
-      if (r.cheer > 0 || r.toss) aF = 0;
+      this.sky = !!S.fair && !h && !S.hook; if (S.fair) this.vz = S.vz; else this.fl += dt; this.ap += dt; this.lw = 0;
+      if (now === 'go') {
+        if (M.stand) o = this.sample('stand', (this.t - this.st) / M.stand.T, this.A);
+        if (g && walk > 0) {
+          const q = this.B; if (M.walk && g.run < 1) this.sample('walk', r.ph + M.walk.at, q); if (M.run && g.run > 0) { if (g.run < 1 && M.walk) this.blend(q, this.sample('run', r.ph + M.run.at, this.C), g.run); else this.sample('run', r.ph + M.run.at, q); }
+          for (const s of 'FB') q['f' + s].z = q['h' + s].z + (q['f' + s].z - q['h' + s].z) * g.k; o = o ? this.blend(o, q, walk) : q;
+        }
+        const L = M['foot-land']; if (L && this.fl < L.T) { this.lw = lerp(0.25, 1, this.lk) * (1 - ss(0.55, 1, this.fl / L.T)) * (1 - 0.75 * ss(0.8, 3.5, v)); this.blend(o, this.sample('foot-land', this.fl / L.T, this.C), this.lw); }      // running on, he only gives a little
+      } else if (now) {
+        const along = now === 'hang-right' || now === 'hang-left', m = M[now]; if (along) this.hs += Math.abs(h.sh) * 1.25 * dt / 0.9;
+        if (now === 'spray') {      // the picture of the movement whose hand is nearest to the can; it never runs faster than two rounds a second
+          let best = 0, bd = 1e9; const N = m.f.length; for (let i = 0; i < N; i += 2) { const a = m.f[i].aF, e = Math.abs(((i / N - this.sp) % 1 + 1.5) % 1 - 0.5), d = Math.abs(a.y - J.aF.y) + 0.35 * Math.abs(a.x - J.aF.x) + 0.25 * e; if (d < bd) { bd = d; best = i / N; } }
+          const e = ((best - this.sp) % 1 + 1.5) % 1 - 0.5; this.sp += clamp(e * (1 - Math.exp(-9 * dt)), -2 * dt, 2 * dt); o = this.sample(now, this.sp, this.A);
+        } else o = this.sample(now, now === 'pull-up' ? h.u : along ? this.hs : now === 'step-up' ? 1 - S.climb / 0.35 : now === 'foot-jump' ? this.jt / m.T : this.ap / m.T, this.A);
+        if (h && !(h.u > 0) && h.out > 0.25 && M.cable) { const q = this.sample('cable', this.t / M.cable.T, this.B); for (const n of LOW4) if (n.startsWith('leg')) o[n].copy(q[n]); else o[n].copy(q[n]).sub(q.hip).add(o.hip); o.ftF.copy(q.ftF); o.ftB.copy(q.ftB); }
+      }
+      if (r.toss && M.throw && now === 'go' && !(this.th >= 0 && this.th < M.throw.T)) { this.th = THROW0; this.tk = 0; } else if (this.th >= 0) this.th += dt; if (this.th >= (M.throw ? M.throw.T : 0)) this.th = -1;
+      if (this.th >= 0 && now === 'go' && o) { const q = this.sample('throw', this.th / M.throw.T, this.C), k = ss(0, 0.13, this.tk += dt) * (1 - ss(0.75, 1, this.th / M.throw.T)); if (walk > 0.4) { tG.subVectors(o.hip, q.hip); for (const n of TOP) if (n !== 'hF' && n !== 'hB') q[n].add(tG); for (const n of ['hip', 'hF', 'hB', 'hipQ', 'ftF', 'ftB', ...LOW4]) q[n].copy(o[n]); q.tkF = o.tkF; q.tkB = o.tkB; } this.blend(o, q, k); }
+      if (o && this.ft < this.fT) { this.ft += dt; this.blend(o, this.from, 1 - ss(0, 1, this.ft / this.fT)); }
+      if (o) this.copy(this.last, o); if (o && S.tag) { this.pin = Math.min(1, (this.pin || 0) + dt / 0.12); o.aF.lerp(J.aF, ss(0, 1, this.pin)); } else this.pin = 0;      // the can is where the paint comes out
+      if (r.cheer > 0 || (r.toss && !M.throw)) aF = 0;
     } else {
       if (this.on !== 'board') { this.on = 'board'; this.w = 0; this.state = ''; this.ck = this.turn = this.lw = 0; }
       const FL = S.flip || (S.air && S.fin), gr = S.grab && !FL ? GRAB[S.grab.name] : null, ry = S.grind ? S.grind.pose.ry || 0 : 0, tn = M['turn-left'] && M['turn-right'], duck = S.charge > 0 && !S.air && !S.grind, k = a => 1 - Math.exp(-a * dt);
@@ -91,7 +114,7 @@ export class Clips {
     }
     if (!o) want = 0; this.w += (want - this.w) * (1 - Math.exp(-fast * dt)); if (want === 0 && this.w < 0.01) this.w = 0; const k1 = 1 - Math.exp(-12 * dt); this.arm.F += (aF - this.arm.F) * k1; this.arm.B += (aB - this.arm.B) * k1;
     const w = this.w; if (!w || !o) { J.wrF = J.wrB = null; return; }
-    const sp = clamp(r.sp, -0.42, 0.06) * (foot ? 1 : 1 - 0.8 * this.lw); for (const n of TOP) o[n].y += sp; for (const n of ['chest', 'head', 'sF', 'eF', 'aF', 'sB', 'eB', 'aB']) o[n].z += clamp(-sp * 0.35, 0, 0.12);
+    const sp = clamp(r.sp, -0.42, 0.06) * (1 - 0.8 * this.lw); for (const n of TOP) o[n].y += sp; for (const n of ['chest', 'head', 'sF', 'eF', 'aF', 'sB', 'eB', 'aB']) o[n].z += clamp(-sp * 0.35, 0, 0.12);
     const wide = b.shoulder - SX; if (Math.abs(wide) > 1e-4) for (const [s, i] of [['F', 1], ['B', -1]]) for (const n of ['s', 'e', 'a']) if (n !== 'a' || !S.grab || !GRAB[S.grab.name] || GRAB[S.grab.name][1] !== s) o[n + s].addScaledVector(o.sideways, i * wide);
     if (foot && st) { qA.setFromAxisAngle(UP, st * 0.4 * ss(0.5, 3, v)); o.headQ.premultiply(qA); }
     this.settle(b, o, w, this.arm, foot);

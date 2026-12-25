@@ -44,7 +44,7 @@ export function apart(root, step = 0.004) {
 
 const load = u => once().loadAsync('models/' + u).then(g => crisp(g.scene));
 export async function loadHouses(M, AG) {
-  const group = new THREE.Group(), own = new Set(), P = M.places || {}, taken = new Set(Object.values(P).flatMap(p => p.lots));
+  const group = new THREE.Group(), own = new Set(M.gone || []), P = M.places || {}, taken = new Set(Object.values(P).flatMap(p => p.lots));
   for (const u of M.houses) { const g = await load(u), out = []; g.traverse(o => { const m = /^h(\d+)/.exec(o.name || ''); if (m) { own.add(+m[1]); if (taken.has(+m[1])) out.push(o); } else if (o.name && o.parent && o.parent.parent === null && !(M.lot && o.name in M.lot)) out.push(o); });
     for (const n in M.move || {}) { const o = g.getObjectByName(n), d = M.move[n]; if (o) o.position.set(o.position.x + d[0], o.position.y + d[2], o.position.z - d[1]); }
     out.forEach(o => o.removeFromParent()); for (const n in M.lot || {}) { own.add(M.lot[n]); for (const i of M.free[n][2] || []) own.add(i); } await skin(g, AG); g.position.set(O[0], O[2], -O[1]); group.add(g); }
@@ -152,7 +152,8 @@ async function skin(root, AG) {
   const street = (x, y) => { for (const r of [0, 0.4, 0.8, 1.3, 2]) for (let a = 0; a < (r ? 8 : 1); a++) { const z = AG ? AG.cell(x + Math.cos(a * Math.PI / 4) * r, y + Math.sin(a * Math.PI / 4) * r) : NaN; if (z === z) return z; } return NaN; };
   const T = {}, L = new THREE.TextureLoader(); await Promise.all(['plaster', 'roof'].map(async n => { const t = await L.loadAsync(`models/skin/${n}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; T[n] = t; }));
   const done = new Map(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  root.traverse(o => { if (!o.isMesh) return; if (o.material.map) { if (!o.material.userData.near) { o.material.userData.near = true; o.material.onBeforeCompile = s => nearFade(s, 0.35, 1.0); } return; } const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, p = g.attributes.position, W = new Float32Array(p.count), v = new THREE.Vector3(), bb = new THREE.Box3().setFromBufferAttribute(p), mid = (bb.min.y + bb.max.y) / 2; o.updateMatrixWorld(true);
+  const glass = m => { if (m.transmission) { m.transmission = 0; m.needsUpdate = true; } return !m.map && (m.userData.glass = m.userData.glass || m.roughness < 0.3 && /vidrio|glass/i.test(m.name)); };
+  root.traverse(o => { if (!o.isMesh) return; if (glass(o.material) || o.material.map) { if (!o.material.userData.near) { o.material.userData.near = true; o.material.onBeforeCompile = s => nearFade(s, 0.35, 1.0); } return; } const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, p = g.attributes.position, W = new Float32Array(p.count), v = new THREE.Vector3(), bb = new THREE.Box3().setFromBufferAttribute(p), mid = (bb.min.y + bb.max.y) / 2; o.updateMatrixWorld(true);
     for (let i = 0; i < p.count; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a); const w = Math.min(4, b.cross(c).length() / 2 / 1.1); v.copy(a).applyMatrix4(o.matrixWorld); const z = street(v.x + O[0], O[1] - v.z), low = z === z ? v.y + O[2] < z + 2 : a.y < mid; W[i] = W[i + 1] = W[i + 2] = low ? -w - 0.001 : w; } g.setAttribute('aWall', new THREE.BufferAttribute(W, 1)); o.geometry = g;
     if (!done.has(o.material)) { const m = o.material.clone(); m.roughness = 0.92; m.onBeforeCompile = s => { Object.assign(s.uniforms, { uPl: { value: T.plaster }, uRo: { value: T.roof } }); nearFade(s, 0.35, 1.0);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aWall; varying float vW; varying vec3 vSP, vSN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = aWall; vSP = (modelMatrix * vec4(transformed, 1.0)).xyz; vSN = mat3(modelMatrix) * normal;');
@@ -182,4 +183,16 @@ float lh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float ln(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(lh(i), lh(i + vec2(1.0, 0.0)), f.x), mix(lh(i + vec2(0.0, 1.0)), lh(i + vec2(1.0, 1.0)), f.x), f.y); }`).replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
 { vec3 u = normalize(cross(uDir, vec3(0.31, 0.0, 0.95))), v = cross(uDir, u); vec2 q = vec2(dot(vLeaf, u), dot(vLeaf, v)); if (ln(q * 0.75) * 0.40 + ln(q * 2.1 + 5.0) * 0.40 + ln(q * 5.3 + 9.0) * 0.20 > 0.53) discard; }`); };
     m.customProgramCacheKey = () => 'dapple'; m.userData.still = true; o.customDepthMaterial = m; }); return n;
+}
+export function litWindows(root, glow) {
+  const mats = new Map(), c = new THREE.Vector3(); let n = 0, on = 0; root.updateMatrixWorld(true);
+  root.traverse(o => { if (!o.isMesh || !o.material.userData.glass) return; const g = o.geometry, p = g.attributes.position, ix = g.index, up = [], key = new Map(), find = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+    for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v * 200)).join(); if (!key.has(k)) key.set(k, i); up[i] = key.get(k); }
+    const m = ix ? ix.count : p.count, at = i => ix ? ix.getX(i) : i; for (let i = 0; i < m; i += 3) { const a = find(at(i)); up[find(at(i + 1))] = a; up[find(at(i + 2))] = a; }
+    const W = new Map(); for (let i = 0; i < p.count; i++) { const r = find(i); if (!W.has(r)) W.set(r, [0, 0, 0, 0, 0, 1e9, -1e9]); const q = W.get(r); c.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); q[5] = Math.min(q[5], p.getY(i)); q[6] = Math.max(q[6], p.getY(i)); q[0] += c.x; q[1] += c.y; q[2] += c.z; q[3]++; }
+    for (const q of W.values()) { const h = Math.abs(Math.sin(Math.round(q[0] / q[3] * 2) * 12.9898 + Math.round(q[1] / q[3] * 2) * 37.719 + Math.round(q[2] / q[3] * 2) * 78.233) * 43758.5453) % 1; q[4] = h < 0.4 ? 0.55 + h : 0; n++; on += q[4] > 0; }
+    const A = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { const q = W.get(find(i)); A[i] = q[4] * (0.4 + 0.75 * (p.getY(i) - q[5]) / Math.max(0.1, q[6] - q[5])); } g.setAttribute('aLit', new THREE.BufferAttribute(A, 1));      // the lamp hangs from the ceiling: brighter at the top
+    if (!mats.has(o.material)) { const q = o.material.clone(); q.emissive.set(0xff9030); q.emissiveIntensity = 0; q.userData.key = 'lit windows'; q.onBeforeCompile = s => { nearFade(s, 0.35, 1.0); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLit; varying float vLit;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = aLit;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLit;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vLit;'); }; mats.set(o.material, q); glow.push([q, 0, 1.15]); }
+    o.material = mats.get(o.material); });
+  return [n, on];
 }

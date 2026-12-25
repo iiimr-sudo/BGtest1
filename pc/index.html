@@ -379,7 +379,7 @@ import { Skyline, HANG } from './skyline.js';
 import { Mercado, HALL } from './mercado.js';
 import { Places } from './places.js';
 import { roofEdges } from './touch.js';
-import { loadGround, loadHouses, paintWalls, touchHouses, arcadeShape, joinStreets, skirts, bury, placeThings, apart, seam, dapple } from './ground.js';
+import { loadGround, loadHouses, paintWalls, touchHouses, arcadeShape, joinStreets, skirts, bury, placeThings, apart, seam, dapple, litWindows } from './ground.js';
 import { WIND, FAR, farRoom, farOff } from './nature.js';
 import { Particles, Sfx } from './fx.js';
 import { planFurniture } from './props.js';
@@ -2172,6 +2172,7 @@ async function boot() {
     if (AH) AH.group.traverse(o => { if (o.isMesh && o.material.name === 'glow') { o.castShadow = false; o.material.emissive.set(0xffb050); level.glow.push([o.material, 0.45, 3.4]);
       const P = o.geometry.attributes.position, C = new Map(), v = new THREE.Vector3(); o.updateWorldMatrix(true, false); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); const k = Math.floor(v.x / 3) + '|' + Math.floor(v.z / 3), c = C.get(k) || [0, 0, 0]; c[0] += v.x; c[1] -= v.z; c[2]++; C.set(k, c); }
       for (const c of C.values()) bulbs.push({ x: c[0] / c[2], y: c[1] / c[2], r: 9, k: 0.2, c: [1, 0.74, 0.4] }); } });
+    if (AH && !LIGHT) { litWindows(AH.group, level.glow); for (const [x, y, z, a] of AH.map.lanterns || []) { const nx = Math.cos(a), ny = Math.sin(a); level.fittings.push({ k: 'wall-lantern', x, y, z, nx, ny }); level.lights.push({ x: x + nx * 0.7, y: y + ny * 0.7, z: z + 0.3, r: 9, k: 0.62, c: [1, 0.72, 0.4] }); } }
     if (level.fittings.length) { houses = new Houses(level.fittings, level.glow); houses.dress(await loadSet(SETS.houses.street), await loadSet('houses-mid.glb'), await loadSet('houses-far.glb')); level.group.add(houses.group); }
     if (mercado) for (const [r, top] of mercado.solids) { const n = segOwn.length; for (let i = 0; i < 4; i++) segTop.set(n + i, top); addEdges(r); addProp(r); }
     await dressThings(level, trapo, THINGS); scene.add(level.group); if (!LIGHT) { const w = level.group.getObjectByName('walls'); if (w) apart(w); } { const g = kit.build(); for (const o of g.children.slice()) if (kit.gone && kit.gone.has(o.userData.layer)) o.removeFromParent(); for (const o of g.children) { if (o.userData.layer === 'street') globes.push(o); if (o.userData.layer === 'market') tents.push(o); if (o.userData.layer === 'square') stones.push(o); if (o.userData.layer === 'mtent') mercado.stand.push(o); } extra.add(g); } if (mercado) try { mercado.dress((await loadSet('market.glb')).tent); } catch (e) { console.error('tent', e); } extra.add(crowd.build()); level.glow.push([kit.mats.glow, 0.12, 2.6]); level.lights.push(...kit.lights);

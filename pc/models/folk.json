@@ -114,5 +114,25 @@
  "mother": {
   "sk": "woman",
   "street": 1
+ },
+ "old-rocker": {
+  "sk": "man",
+  "street": 1
+ },
+ "night-nurse": {
+  "sk": "woman",
+  "street": 1
+ },
+ "barber": {
+  "sk": "man",
+  "street": 1
+ },
+ "grandpa": {
+  "sk": "man",
+  "street": 1
+ },
+ "runner": {
+  "sk": "woman",
+  "street": 1
  }
 }
