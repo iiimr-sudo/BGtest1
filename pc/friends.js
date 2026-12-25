@@ -4,12 +4,13 @@ import { Body, makeBoard } from './body.js';
 import { SCALE } from './rider.js';
 import { Juggler, SMALL } from './scenes.js';
 import { Net, MOST, clean } from './net.js';
+import { PHONE } from './phone.js';
 import { Door, fresh, good, show as spell, tidy } from './door.js';
 
 export const NAME = 'bogota-skate-name', CODE = 'bogota-skate-code', PAL = 'bogota-skate-friend', NEAR = 8, FAR = 100;
 const LATE = 110, EVERY = 48, HEAD = 40, ONE = 14, $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const COLORS = ['#2fb8ff', '#ff6fb0', '#7ddc4a', '#ff9d2e', '#b78cff'];
-export const loud = d => d <= NEAR ? 1 : d >= FAR ? 0 : Math.pow(1 - (d - NEAR) / (FAR - NEAR), 2);
+export const loud = d => d <= NEAR ? 1 : d >= FAR ? 0 : Math.pow(1 - (d - NEAR) / (FAR - NEAR), 1.5);
 
 class Figure {
   constructor(F, peer, color) { this.F = F; this.peer = peer; this.color = color; this.g = new THREE.Group(); this.g.visible = false; this.L = []; this.kind = -1; this.what = -1; this.off = null; this.at = V(); this.say = 0; this.seen = false; F.group.add(this.g); this.tag(); }
@@ -69,6 +70,12 @@ class Meter {
   }
 }
 
+export function way(c, to) {
+  const low = c.createBiquadFilter(), even = c.createDynamicsCompressor(), pan = c.createPanner(), out = c.createGain(); low.type = 'lowpass'; low.frequency.value = 12000; even.threshold.value = -36; even.knee.value = 10; even.ratio.value = 5; even.attack.value = 0.004; even.release.value = 0.22;
+  pan.panningModel = 'HRTF'; pan.distanceModel = 'linear'; pan.rolloffFactor = 0; out.gain.value = 0; low.connect(even); even.connect(pan); pan.connect(out); out.connect(to); return { low, even, pan, out };
+}
+export function roof(c, to) { const r = c.createDynamicsCompressor(); r.threshold.value = -5; r.knee.value = 2; r.ratio.value = 20; r.attack.value = 0.002; r.release.value = 0.12; r.connect(to); return r; }
+export const LOUD = 1.6;
 class Voices {
   constructor(F) { this.F = F; this.on = false; this.track = null; this.map = new Map(); this.level = 0; }
   get ctx() { this.F.sfx.start(); return this.F.sfx.ctx; }
@@ -83,17 +90,18 @@ class Voices {
   shut() { if (this.track) { this.track.onended = null; this.track.stop(); } if (this.mine) this.mine.disconnect(); this.track = this.stream = this.mine = this.ear = null; this.on = false; this.level = 0; this.F.net.speak(null); }
   hear(peer, stream) {
     this.gone(peer); const c = this.ctx; if (!c) return; const el = new Audio(); el.muted = true; el.srcObject = stream; el.play().catch(() => {});      // Chrome only lets a voice from outside into the mixer when something also plays it
-    const src = c.createMediaStreamSource(stream), ear = c.createAnalyser(), low = c.createBiquadFilter(), pan = c.createPanner(), out = c.createGain(); ear.fftSize = 512; low.type = 'lowpass'; low.frequency.value = 12000; pan.panningModel = 'HRTF'; pan.distanceModel = 'linear'; pan.rolloffFactor = 0; out.gain.value = 0; src.connect(ear); src.connect(low); low.connect(pan); pan.connect(out); out.connect(this.F.voiceOut || c.destination); this.map.set(peer, { el, src, ear, low, pan, out, gain: 0, wall: 0, next: 0 });
+    const src = c.createMediaStreamSource(stream), ear = c.createAnalyser(), got = c.createAnalyser(); ear.fftSize = got.fftSize = 512; if (!this.bus) this.bus = roof(c, this.F.voiceOut || c.destination); const w = way(c, this.bus); src.connect(ear); src.connect(w.low); w.out.connect(got); this.map.set(peer, { el, src, ear, got, ...w, gain: 0, wall: 0, next: 0, at: 0, last: -9 });
   }
   gone(peer) { const v = this.map.get(peer); if (!v) return; v.src.disconnect(); v.out.disconnect(); v.el.srcObject = null; this.map.delete(peer); }
   rms(a) { const B = this.B || (this.B = new Float32Array(512)); a.getFloatTimeDomainData(B); let s = 0; for (const x of B) s += x * x; return Math.sqrt(s / B.length); }
   update(dt, cam, you, figs) {
     if (this.ear && this.on) { const l = clamp((this.rms(this.ear) - 0.012) * 9); this.level += (l - this.level) * Math.min(1, dt * (l > this.level ? 25 : 9)); } else this.level = 0;
     const c = this.F.sfx.ctx; if (!c) return; for (const [peer, v] of this.map) {
-      const f = figs.get(peer), t = c.currentTime; if (!f || !f.seen) { v.out.gain.setTargetAtTime(0, t, 0.1); continue; } this.how(dt, v, f.at, cam, you); v.out.gain.setTargetAtTime(v.gain * 1.6, t, 0.08); v.low.frequency.setTargetAtTime(v.hz, t, 0.12); for (const k of ['X', 'Y', 'Z']) v.pan['position' + k].setTargetAtTime(v.p[k.toLowerCase()], t, 0.05);
-      const s = clamp((this.rms(v.ear) - 0.01) * 10); f.say += (s - f.say) * Math.min(1, dt * (s > f.say ? 25 : 7)); if (f.say < 0.04) f.say = 0;
+      const f = figs.get(peer), t = c.currentTime; if (!f || !f.seen) { v.out.gain.setTargetAtTime(0, t, 0.1); continue; } this.how(dt, v, f.at, cam, you); v.out.gain.setTargetAtTime(v.gain * LOUD, t, 0.08); v.low.frequency.setTargetAtTime(v.hz, t, 0.12); for (const k of ['X', 'Y', 'Z']) v.pan['position' + k].setTargetAtTime(v.p[k.toLowerCase()], t, 0.05);
+      const s = clamp((this.rms(v.ear) - 0.01) * 10); f.say += (s - f.say) * Math.min(1, dt * (s > f.say ? 25 : 7)); if (f.say < 0.04) f.say = 0; if (f.say > 0.12) { v.last = t; v.at += (this.rms(v.got) - v.at) * Math.min(1, dt * 5); }
     }
   }
+  get now() { const c = this.F.sfx.ctx; let q = 0; if (c) for (const v of this.map.values()) if (c.currentTime - v.last < 0.7 && v.gain > 0.004) { const a = Math.max(0.002, v.at || v.gain * 0.15); q = q ? Math.min(q, a) : a; } return q; }
   how(dt, v, at, cam, you) {
     const d = v.d = at.distanceTo(you); if ((v.next -= dt) <= 0) { v.next = 0.15; v.wall = d < FAR + 5 ? this.between(you, at) : 1; } v.gain = loud(d) * (1 - 0.4 * v.wall); v.hz = (14000 - 80 * Math.min(d, FAR)) * (1 - v.wall) + 1800 * v.wall;      // from far there is nearly always a house in between: duller, but you still understand it
     const p = v.p || (v.p = V()); p.copy(at); p.y += 1.4; cam.worldToLocal(p); p.multiplyScalar(2 / (p.length() || 1));
@@ -104,8 +112,8 @@ class Voices {
 export class Friends {
   constructor(o) {
     Object.assign(this, o); this.group = new THREE.Group(); this.scene.add(this.group); this.figs = new Map(); this.T = 0; this.see = new THREE.Frustum(); this.voices = null; const name = this.store.get(NAME); this.net = new Net({ name: name || 'Skater', ice: this.ice || [], on: {
-      join: p => { const used = [...this.figs.values()].map(f => f.color); this.figs.set(p, new Figure(this, p, COLORS.find(c => !used.includes(c)) || COLORS[0])); this.flash(p.name + ' is here', false, this.voices.on ? 'Get close and talk' : 'Press Y on the keyboard to talk'); this.sfx.fanfare(false); this.step = ''; this.page(); }, leave: (p, said) => { const f = this.figs.get(p); if (f) f.drop(); if (!said && this.door && p.id === this.door.theirs && this.door.friend && !this.door.turn) { const c = this.door.friend; setTimeout(() => this.seek(c, 120000).catch(() => {}), 500); } this.figs.delete(p); this.voices.gone(p); if (!this.figs.size && this.voices.track) this.voices.shut(); if (p.name) this.flash(p.name + ' left', false); this.page(); },
-      pose: (p, b) => { const f = this.figs.get(p); if (f) f.take(b); }, voice: (p, s) => this.voices.hear(p, s), say: () => {}, state: () => this.page() } });
+      join: p => { const used = [...this.figs.values()].map(f => f.color); this.figs.set(p, new Figure(this, p, COLORS.find(c => !used.includes(c)) || COLORS[0])); this.flash(p.name + ' is here', false, this.voices.on ? 'Get close and talk' : PHONE ? 'Tap the microphone sign to talk' : 'Press Y on the keyboard to talk'); this.sfx.fanfare(false); this.step = ''; this.page(); }, leave: (p, said) => { const f = this.figs.get(p); if (f) f.drop(); if (!said && this.door && p.id === this.door.theirs && this.door.friend && !this.door.turn) { const c = this.door.friend; setTimeout(() => this.seek(c, 120000).catch(() => {}), 500); } this.figs.delete(p); this.voices.gone(p); if (!this.figs.size && this.voices.track) this.voices.shut(); if (p.name) this.flash(p.name + ' left', false); this.page(); },
+      pose: (p, b) => { const f = this.figs.get(p); if (f) f.take(b); }, voice: (p, s) => this.voices.hear(p, s), say: (p, m) => { if (this.heard) this.heard(p, m); }, state: () => this.page() } });
     this.voices = new Voices(this); this.meter = new Meter(this.group); this.step = ''; let code = this.store.get(CODE); if (!good(code)) { code = fresh(); this.store.set(CODE, code); } this.door = new Door({ net: this.net, code, on: { state: () => this.page() } }); this.wire();
     addEventListener('pagehide', () => this.net.leave());
   }
@@ -113,8 +121,8 @@ export class Friends {
   get list() { return [...this.figs.values()]; }
   frame() { const S = this.S, J = this.scenes.jug, him = this.swap && this.swap.him && this.scenes.mode === 'you', R = this.rider, flags = (S.grind ? 1 : 0) | (S.air ? 2 : 0) | (S.foot ? 4 : 0) | (S.bailT > 0 ? 8 : 0); return him ? write(1, this.now(), flags, this.time(), J.root, [J.lean, ...PARTS.map(n => J.b[n] || null)]) : write(0, this.now(), flags, this.time(), R.group, [R.turn, R.body.root, R.board, ...R.body.bones]); }
   update(dt) {
-    if (!this.figs.size && !this.voices.ear) { this.meter.s.visible = false; if (this.rider.voice) this.rider.voice = 0; const m = $('mic'); if (m && !m.hidden) { m.hidden = true; m.dataset.k = ''; if (this.hush) this.hush(0); } return; } const now = this.time(); if (now - this.T >= EVERY) { this.T = now; if (this.net.peers.size) this.net.send(this.frame()); }
-    this.see.setFromProjectionMatrix(M0.multiplyMatrices(this.camera.projectionMatrix, M1.copy(this.camera.matrixWorld).invert())); for (const f of this.figs.values()) f.update(now, this.camera); const you = this.you || (this.you = V()); you.copy(this.skater.position); this.voices.update(dt, this.camera, you, this.figs); const J = this.scenes.jug, him = this.swap && this.swap.him && this.scenes.mode === 'you', hd = him ? J.b.head : this.rider.body.bones[HD]; if (hd) this.meter.update(dt, this.voices, P0.setFromMatrixPosition(hd.matrixWorld), this.camera); if (this.near) this.arrive(); this.rider.voice = this.voices.level; let near = 0; for (const [p, v] of this.voices.map) near = Math.max(near, this.figs.get(p) && this.figs.get(p).say > 0.12 ? Math.min(1, v.gain * 2.5) : 0); this.q = Math.max(near, (this.q || 0) - dt * 0.8); if (this.hush) this.hush(this.q); const m = $('mic'); if (m) { const k = this.figs.size && this.playing() ? (this.voices.on ? 'on' : this.asking ? 'ask' : this.no ? 'no' : 'off') : ''; if (m.dataset.k !== k) { m.dataset.k = k; m.hidden = !k; m.innerHTML = `<i></i>${{ on: 'Mic on', ask: 'Click Allow at the top left', no: 'Mic blocked' }[k] || 'Mic off'} <kbd>Y</kbd>`; } m.style.setProperty('--l', this.voices.level.toFixed(2)); }
+    if (!this.figs.size && !this.voices.ear) { this.meter.s.visible = false; if (this.rider.voice) this.rider.voice = 0; const m = $('mic'); if (m && !m.hidden) { m.hidden = true; m.dataset.k = ''; } if (this.here && this.hush) this.hush(0, 0); this.here = false; return; } this.here = true; const now = this.time(); if (now - this.T >= EVERY) { this.T = now; if (this.net.peers.size) this.net.send(this.frame()); }
+    this.see.setFromProjectionMatrix(M0.multiplyMatrices(this.camera.projectionMatrix, M1.copy(this.camera.matrixWorld).invert())); for (const f of this.figs.values()) f.update(now, this.camera); const you = this.you || (this.you = V()); you.copy(this.skater.position); this.voices.update(dt, this.camera, you, this.figs); const J = this.scenes.jug, him = this.swap && this.swap.him && this.scenes.mode === 'you', hd = him ? J.b.head : this.rider.body.bones[HD]; if (hd) this.meter.update(dt, this.voices, P0.setFromMatrixPosition(hd.matrixWorld), this.camera); if (this.near) this.arrive(); this.rider.voice = this.voices.level; if (this.hush) this.hush(this.voices.now, this.figs.size); const m = $('mic'); if (m) { const k = this.figs.size && this.playing() ? (this.voices.on ? 'on' : this.asking ? 'ask' : this.no ? 'no' : 'off') : ''; if (m.dataset.k !== k) { m.dataset.k = k; m.hidden = !k; m.innerHTML = `<i></i>${{ on: 'Mic on', ask: 'Click Allow at the top left', no: 'Mic blocked' }[k] || 'Mic off'} <kbd>Y</kbd>`; } m.style.setProperty('--l', this.voices.level.toFixed(2)); }
     if ((this.tick = (this.tick || 0) + dt) > 0.7) { this.tick = 0; if (!this.playing()) this.crowd(); }
   }
   async seek(code, most) { const D = this.door; if (await D.join(code, most)) { this.store.set(PAL, code); const p = this.net.peers.get(D.theirs); if (p) { this.near = p; this.nearT = this.time(); } this.page(); } }
@@ -125,7 +133,7 @@ export class Friends {
     try {
       if (!navigator.mediaDevices) throw new Error('page'); let st = ''; try { st = (await navigator.permissions.query({ name: 'microphone' })).state; } catch { /* not every browser tells */ } if (st === 'prompt') { this.bad('Click "Allow" at the top left, next to the address.'); this.flash('Click Allow', false, 'at the top left, next to the address'); this.report('asking'); }
       await V.open(); this.bad(''); this.flash('Microphone on', false, V.label); this.report('on: ' + V.label);
-    } catch (e) { this.no = true; why = e.message === 'page' ? 'Only on this PC or on https.' : e.name === 'NotAllowedError' ? 'It is blocked for this page. Click the sign left of the address, switch Microphone on, then press Y.' : e.name === 'NotReadableError' ? 'Another program is holding on to it. Close that and press Y.' : 'None is plugged in.'; this.bad('No microphone. ' + why); this.flash('No microphone', false, why); this.report(e.name + ' ' + e.message); }
+    } catch (e) { this.no = true; why = e.message === 'page' ? 'Only on this PC or on https.' : e.name === 'NotAllowedError' ? PHONE ? 'Your phone blocks it for this page. Allow the microphone in the phone’s settings, then tap the sign again.' : 'It is blocked for this page. Click the sign left of the address, switch Microphone on, then press Y.' : e.name === 'NotReadableError' ? 'Another program is holding on to it. Close that and press Y.' : 'None is plugged in.'; this.bad('No microphone. ' + why); this.flash('No microphone', false, why); this.report(e.name + ' ' + e.message); }
     this.asking = false; this.page();
   }
   report(s) { if (this.local1) this.net.tell({ t: 'mic', s }); }
@@ -136,7 +144,7 @@ export class Friends {
     on('fr-invite', async () => { this.step = 'making'; this.page(); try { this.code = await this.net.invite(); this.step = 'invited'; } catch (e) { this.step = ''; throw e; } }); on('fr-join', async () => { this.step = 'join'; });
     on('fr-back', async () => { this.step = ''; if (this.net.wait) { this.net.wait.close(); this.net.wait = null; } }); const copy = async b => { const t = said(b); try { await navigator.clipboard.writeText(this.code); } catch { const a = $('fr-code'); a.focus(); a.select(); document.execCommand('copy'); } b.textContent = 'Copied'; setTimeout(() => { b.textContent = t; }, 1200); }; on('fr-copy', copy);
     on('fr-go', async () => { const v = $('fr-in').value; if (!v.trim()) throw new Error('Paste the code first.'); if (this.step === 'invited') { const who = await this.net.finish(v); this.step = 'ring'; this.who = who; } else { const q = await this.net.accept(v); this.code = q.code; this.who = q.name; this.step = 'answered'; } $('fr-in').value = ''; });
-    on('fr-mic', () => { this.mic(); }); on('fr-open', () => { this.door.open(); }); on('fr-new', async () => { const c = fresh(); this.store.set(CODE, c); await this.door.renew(c); }); on('fr-stop', () => this.door.stop());
+    on('fr-mic', () => { this.mic(); }); if (PHONE) on('mic', () => { this.mic(); }); on('fr-open', () => { this.door.open(); }); on('fr-new', async () => { const c = fresh(); this.store.set(CODE, c); await this.door.renew(c); }); on('fr-stop', () => this.door.stop());
     on('fr-seek', async () => { const c = tidy($('fr-their').value); if (!c) throw new Error('Type the code of your friend first.'); this.seek(c).catch(e => { this.bad(e.message); this.page(); }); }); const their = $('fr-their'), link = /[#&]code=/.test(location.hash) ? tidy(location.hash) : '', pal = this.store.get(PAL); this.ask = good(link) ? link : ''; their.value = this.ask ? spell(link) : good(pal) ? spell(pal) : ''; their.addEventListener('keydown', e => { if (e.key === 'Enter') $('fr-seek').click(); }); their.addEventListener('focus', () => their.select());
     on('fr-tell', async b => { const home = HOME, en = `Skate with me: ${home}#code=${this.door.code}\nMy code: ${spell(this.door.code)} (press Friends, then Join)`, t = tr(en); try { await navigator.clipboard.writeText(t); this.told = 'Copied. Paste it into a message to your friend.'; } catch { this.told = t; } });
     new MutationObserver(() => { if (!$('pg-friends').hidden && !this.shut) this.door.open().catch(e => this.bad(e.message)); }).observe($('pg-friends'), { attributes: true, attributeFilter: ['hidden'] });      // nobody is contacted before you open this page

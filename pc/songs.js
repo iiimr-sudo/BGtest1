@@ -65,8 +65,10 @@ export class Songs {
   async next() { if (!this.count) return; await this.ready(); if (this.on) this.play(); }
   slow(k) { const a = this.a; a.preservesPitch = a.webkitPreservesPitch = false; a.playbackRate = 0.62 + 0.38 * k; }      // slow motion: the tape drags
   mute(m) { this.a.muted = m; }
-  duck(low) { this.low = low; this.talk(0); }
-  talk(q) { const v = Math.min(this.low ? 0.22 : 0.5, 0.5 - 0.36 * q); if (Math.abs(this.a.volume - v) > 0.004) this.a.volume = v; }      // q: somebody near is speaking, 0 to 1
+  duck(low) { this.low = low; this.tick(9); }
+  talk(q, here) { this.q = q; this.here = here; }
+  tick(dt) { if (!(dt > 0)) return; const top = this.low ? 0.22 : this.here ? 0.3 : 0.5, to = this.q ? Math.min(top, Math.max(0.008, this.q)) : top, was = this.v ?? 0.5, v = to < was ? Math.max(to, was - dt * 5) : Math.min(to, was + dt * 0.3); if (v === was && this.v !== undefined) return; this.v = v; this.a.volume = v; if (this.g) this.g.gain.value = v; }
+  route(c) { if (this.g || !c || c.state !== 'running') return; const a = this.a, v = this.v ?? 0.5; a.volume = v; if (Math.abs(a.volume - v) < 0.01) { this.route = () => {}; return; } this.g = c.createGain(); this.g.gain.value = v; c.createMediaElementSource(a).connect(this.g); this.g.connect(c.destination); }
   async add(files, say = () => {}) {
     const all = []; for (const f of files) if (/\.zip$/i.test(f.name)) all.push(...await unzip(f)); else all.push({ name: f.name, type: f.type, read: () => f.arrayBuffer() });
     const list = all.filter(f => KIND.test(f.name) || /^audio\//.test(f.type)); let n = 0; for (const f of list) { say(n + 1, list.length); const data = await f.read(); await ask((await shelf('readwrite')).put({ data, type: f.type }, f.name)); n++; }

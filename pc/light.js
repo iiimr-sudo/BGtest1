@@ -15,6 +15,7 @@ if (PHONE) {
   const make = Document.prototype.createElement; Document.prototype.createElement = function (n, ...a) { const e = make.call(this, n, ...a); if (building && String(n).toLowerCase() === 'canvas') born.add(e); return e; };
   const d = Object.getOwnPropertyDescriptor(THREE.Texture.prototype, 'needsUpdate'); Object.defineProperty(THREE.Texture.prototype, 'needsUpdate', { configurable: true, get: d.get, set(v) { if (v === true && building) made.add(this); d.set.call(this, v); } });
 }
+const surface = t => t.isDepthTexture || t.isRenderTargetTexture;
 const isCanvas = o => typeof HTMLCanvasElement !== 'undefined' && o instanceof HTMLCanvasElement, empty = c => { c.width = c.height = 0; };
 export const mark = () => new Set(born);      // to clear only what was drawn after this moment
 export function tidy(keep = [], before = null) { if (!LIGHT) return; const used = new Set([...made].map(t => t.source.data)); for (const c of born) if (c.width * c.height >= BIG && !used.has(c) && !keep.includes(c) && !(before && before.has(c)) && !c.isConnected) { empty(c); born.delete(c); } }
@@ -22,13 +23,13 @@ export function tidy(keep = [], before = null) { if (!LIGHT) return; const used 
 function half(d, w, h, n = 1) { const W = w >> 1, H = h >> 1, o = new Uint8Array(W * H * 4 * n); for (let l = 0; l < n; l++) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let c = 0; c < 4; c++) { const i = ((l * h + y * 2) * w + x * 2) * 4 + c; o[((l * H + y) * W + x) * 4 + c] = (d[i] + d[i + 4] + d[i + w * 4] + d[i + w * 4 + 4]) >> 2; } return o; }
 export function shrink() {
   if (!LIGHT) return; const done = new Set();
-  for (const t of made) { const s = t.source, d = s.data; if (!d || done.has(s) || t.userData.live || t.isCompressedTexture) continue; done.add(s); const w = d.width, h = d.height, map = d.data && w !== h, m = Math.max(w, h), CAP = Math.min(w === h && !d.data ? Math.min(MOST, 512) : MOST, t.userData.most || Infinity);
+  for (const t of made) { const s = t.source, d = s.data; if (!d || done.has(s) || t.userData.live || t.isCompressedTexture || surface(t)) continue; done.add(s); const w = d.width, h = d.height, map = d.data && w !== h, m = Math.max(w, h), CAP = Math.min(w === h && !d.data ? Math.min(MOST, 512) : MOST, t.userData.most || Infinity);
     if (d.data) { let q = d; while ((LIGHT > 1 || !map || t.userData.half) && Math.max(q.width, q.height) > CAP * (map && !t.userData.half ? 2 : 1) && q.data instanceof Uint8Array && q.data.length === q.width * q.height * 4 * (q.depth || 1)) q = { data: half(q.data, q.width, q.height, q.depth || 1), width: q.width >> 1, height: q.height >> 1, depth: q.depth }; if (q !== d) s.data = q; continue; }
     if (m <= CAP) continue; const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = Math.round(w * CAP / m); c.height = Math.round(h * CAP / m); g.imageSmoothingQuality = 'high'; g.drawImage(d, 0, 0, c.width, c.height); s.data = c; if (isCanvas(d)) { if (!d.isConnected) empty(d); born.delete(d); } else if (d.close) d.close(); }
 }
 function release(renderer, end) {
   const by = new Map(); for (const t of made) { if (!by.has(t.source)) by.set(t.source, []); by.get(t.source).push(t); }
-  for (const [s, ts] of by) { const d = s.data; if (!d || ts.some(t => t.userData.live || t.isCompressedTexture)) continue; const w = d.width || 0, h = d.height || 0; if (w * h * (d.depth || 1) < BIG) continue;
+  for (const [s, ts] of by) { const d = s.data; if (!d || ts.some(t => t.userData.live || t.isCompressedTexture || surface(t))) continue; const w = d.width || 0, h = d.height || 0; if (w * h * (d.depth || 1) < BIG) continue;
     const up = t => { const p = renderer.properties.get(t); return p.__webglTexture && p.__version === t.version; }; if (!(end ? ts.some(up) : ts.every(up))) continue;
     s.data = null; if (isCanvas(d)) { if (!d.isConnected) empty(d); born.delete(d); } else if (d.close) d.close(); }
 }
