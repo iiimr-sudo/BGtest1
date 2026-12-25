@@ -47,7 +47,7 @@ export class Life {
   paved(R, s, side) {      // how far from the middle of the road the free part of the sidewalk lies; 0: no kerb here
     const Z = []; for (let d = 0.4; d < 7; d += 0.1) { const [x, y] = this.at(R, s, side * d); if (this.insideBuilding(x, y)) break; const z = this.H(x, y); Z.push([d, z, this.ground(x, y).z - z > 0.25]); }
     let k = 2; while (k < Z.length && !(Z[k][1] - Z[k - 2][1] > 0.07 && Z[k][1] - Z[k - 2][1] < 0.3)) k++; if (k >= Z.length) return 0; k++;
-    let a = 0, b = 0, from = -1; for (let i = k; i <= Z.length; i++) { const free = i < Z.length && !Z[i][2] && Math.abs(Z[i][1] - Z[i - 2][1]) < 0.1; if (free && from < 0) from = i; if (!free && from >= 0) { if (Z[i - 1][0] - Z[from][0] > b - a) { a = Z[from][0]; b = Z[i - 1][0]; } from = -1; } }
+    let a = 0, b = 0, from = -1; for (let i = k; i <= Z.length; i++) { const free = i < Z.length && !Z[i][2] && Math.abs(Z[i][1] - Z[i - 2][1]) < 0.1; if (free && from < 0) from = i; if (!free && from >= 0) { if (b - a < 0.9 && Z[i - 1][0] - Z[from][0] > b - a) { a = Z[from][0]; b = Z[i - 1][0]; } from = -1; } }
     return b - a < 0.15 ? 0 : Math.min((a + b) / 2, a + 1.1);
   }
   at(R, s, lat) { s = clamp(s, 0, R.len); let i = 0; while (i < R.d.length - 2 && R.d[i + 1] < s) i++; const [ax, ay] = R.pts[i], [bx, by] = R.pts[i + 1], l = R.d[i + 1] - R.d[i] || 1, t = (s - R.d[i]) / l, ux = (bx - ax) / l, uy = (by - ay) / l; return [ax + (bx - ax) * t - uy * lat, ay + (by - ay) * t + ux * lat, Math.atan2(uy, ux)]; }
