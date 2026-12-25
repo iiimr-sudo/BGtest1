@@ -378,7 +378,7 @@ import { Jobs } from './jobs.js';
 import { Skyline, HANG } from './skyline.js';
 import { Mercado, HALL } from './mercado.js';
 import { Places } from './places.js';
-import { roofEdges } from './touch.js';
+import { roofEdges, edges as rimsOf } from './touch.js';
 import { loadGround, loadHouses, paintWalls, touchHouses, arcadeShape, joinStreets, skirts, bury, placeThings, apart, seam, dapple, litWindows } from './ground.js';
 import { WIND, FAR, farRoom, farOff } from './nature.js';
 import { Particles, Sfx } from './fx.js';
@@ -694,6 +694,10 @@ function madeTouch(M) {
     for (const w of b.walls) { const e = segs.length / 4; addTo(edgeGrid, 16, Math.min(w.ax, w.bx), Math.min(w.ay, w.by), Math.max(w.ax, w.bx), Math.max(w.ay, w.by), e); segTop.set(e, w.top - 0.25); segs.push(w.ax, w.ay, w.bx, w.by); segOwn.push(i); }
     for (const w of b.ride) XWALLS.push(w); if (!doors.has(i)) AG.lay(b.steps); }      // the bar at the foot of a gate is no step
   edges = new Float32Array(segs); for (const l of AG.rims) for (let i = 0; i + 1 < l.pts.length; i++) { const n = RAILS.length; addRail(...l.pts[i], ...l.pts[i + 1], l.drop < 0.3 ? 3 : 0); if (RAILS.length > n) RAILS[n].made = true; }
+  for (const [i, b] of B) { if (doors.has(i) || !b.steps.length) continue; const keep = []; for (const l of rimsOf([b.steps], AG)) { if (l.drop < 0.28 || l.drop > 0.9 || l.len < 1.6) continue; const p = l.pts[0], q = l.pts[l.pts.length - 1], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = [(q[0] - p[0]) / L, (q[1] - p[1]) / L];
+      const low = s => { const x = m[0] + u[1] * s, y = m[1] - u[0] * s; return !b.solid(x, y) && AG.cell(x, y) < m[2] - 0.2; }; if (b.solid(m[0], m[1]) || !(low(0.3) || low(-0.3))) continue;      // the back edge lies in the wall
+      const k = keep.findIndex(o => Math.hypot(o.m[0] - m[0], o.m[1] - m[1]) < 0.6 && Math.abs(o.u[0] * u[0] + o.u[1] * u[1]) > 0.95); if (k < 0) keep.push({ l, m, u }); else if (m[2] > keep[k].m[2] + 0.01 || l.len > keep[k].l.len + 0.3) keep[k] = { l, m, u }; }
+    for (const { l } of keep) for (let k = 0; k + 1 < l.pts.length; k++) { const n = RAILS.length; addRail(...l.pts[k], ...l.pts[k + 1], 0); if (RAILS.length > n) { RAILS[n].made = true; RAILS[n].bench = i; } } }
 }
 function roofRails() {
   const n0 = RAILS.length, all = [], [bx0, by0, bx1, by1] = D.bounds, tall = (i, x, y) => { let m = NaN; for (const ri of ringGrid.get(key(Math.floor(x / 16), Math.floor(y / 16))) || []) { const R = ROOFS[ri]; if (!R || ri === i || x < R.x0 - 0.5 || x > R.x1 + 0.5 || y < R.y0 - 0.5 || y > R.y1 + 0.5) continue; const z = R.own ? R.own.F.cell(x, y) : pipFlat(R.outer, x, y) && !R.holes.some(h => pipFlat(h, x, y)) ? (R.par ? R.top : roofZ(R, x, y)) : NaN; if (z === z && !(m > z)) m = z; } return m; };
