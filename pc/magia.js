@@ -6,7 +6,7 @@ import { FX } from './fx.js';
 const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const paint = (g, c) => { const k = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; };
 const ball = (rx, ry, rz, x, y, z, c, tilt = 0) => paint(new THREE.SphereGeometry(1, 14, 10).scale(rx, ry, rz).rotateZ(tilt).translate(x, y, z), c);
-const LIDS = [[46, 8.3], [214, 8.3], [284, 8.3], [352, 8.3], [384, 8.3], [451, 4.4], [502, 7.4], [431, 3.2], [521, 3.2], [538, 3.2]], SING = [2, 3, 4, 5, 6];      // metres down the river, and how high it throws you; the five that sing for Vicenta
+const LIDS = [[46, 8.3], [214, 8.3], [284, 8.3], [352, 8.3], [384, 8.3], [451, 4.4], [502, 7.4], [433.05, 3.2, -1.25], [521, 3.2], [538, 3.2]], SING = [2, 3, 4, 5, 6];      // metres down the river, how high it throws you, and how far beside the middle (one lies on the manhole at the corner of the square); the five that sing for Vicenta
 const LID = { up: 0.014 };      // how high the middle of a lid lies over the street
 const START = 44, JET = 5, UP = 4.2;      // it comes out at the first lid; the lid that stays up on the water, and how high
 const FAST = 13.2, END = 6;                                                    // how fast the water runs; where it goes under again, before the end of the line
@@ -64,7 +64,7 @@ void main(){ float s = vR.x, u = vR.y, a = abs(u), L = u * vR.z, wake = s - uFro
 #include <colorspace_fragment>
 #include <fog_fragment>
 }` })); this.water.visible = false; this.water.renderOrder = 2; this.group.add(this.water);
-    this.lids = LIDS.map(([s, up], i) => { const [x, y, th] = B.at(R, s); return { i, s, up, x, y, z: this.top(x, y), th, T: 0, idle: 2 + i * 1.3, sings: SING.includes(i) }; }); const iron = [paint(new THREE.CylinderGeometry(0.44, 0.44, 0.02, 32), '#33363a'), paint(new THREE.TorusGeometry(0.43, 0.022, 6, 36).rotateX(Math.PI / 2).translate(0, 0.008, 0), '#54585e')]; for (let r = 0; r < 3; r++) iron.push(paint(new THREE.TorusGeometry(0.11 + r * 0.1, 0.012, 5, 28).rotateX(Math.PI / 2).translate(0, 0.012, 0), '#4a4e54'));
+    this.lids = LIDS.map(([s, up, l = 0], i) => { const [x, y, th] = B.at(R, s, l); return { i, s, up, x, y, z: this.top(x, y) + this.bump(x, y) + (l ? 0.012 : 0), th, T: 0, idle: 2 + i * 1.3, sings: SING.includes(i) }; }); const iron = [paint(new THREE.CylinderGeometry(0.44, 0.44, 0.02, 32), '#33363a'), paint(new THREE.TorusGeometry(0.43, 0.022, 6, 36).rotateX(Math.PI / 2).translate(0, 0.008, 0), '#54585e')]; for (let r = 0; r < 3; r++) iron.push(paint(new THREE.TorusGeometry(0.11 + r * 0.1, 0.012, 5, 28).rotateX(Math.PI / 2).translate(0, 0.012, 0), '#4a4e54'));
     const lm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.5 }), G = mergeGeometries(iron); for (const l of this.lids) { const m = new THREE.Mesh(G, lm), e = 0.5; m.position.set(l.x, l.z + LID.up, -l.y); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(this.top(l.x - e, l.y) - this.top(l.x + e, l.y), 2 * e, -(this.top(l.x, l.y - e) - this.top(l.x, l.y + e))).normalize()); m.receiveShadow = true; l.m = m; l.q = m.quaternion.clone(); this.group.add(m); }
     this.spouts(); this.wait = 0; this.sung = new Set();
     const fg = mergeGeometries([ball(0.17, 0.055, 0.035, 0, 0, 0, '#ffd27a'), paint(new THREE.ConeGeometry(0.075, 0.14, 4).scale(1, 1, 0.25).rotateZ(-Math.PI / 2).translate(-0.2, 0, 0), '#ff9a3c'), paint(new THREE.ConeGeometry(0.04, 0.1, 4).scale(1, 1, 0.3).rotateZ(0.5).translate(-0.01, 0.07, 0), '#ffb457')]);
@@ -89,6 +89,7 @@ void main(){ float s = vR.x, u = vR.y, a = abs(u), L = u * vR.z, wake = s - uFro
     if (c > 0.2) r.m += Math.max(0, S.v) * dt; S.groundT = Math.min(S.groundT, 0.2); r.best = Math.max(r.best || 0, r.m);      // the combo lives as long as you ride
   }
   leave() { const r = this.riv; this.riv = null; if (r && r.m > 12) { this.comboAdd('El Vicachá', 60 + 4 * r.m); this.EV.push({ t: 'river', m: r.m }); } }
+  bump(x, y) { const e = 0.5, z = this.top(x, y), gx = (this.top(x + e, y) - this.top(x - e, y)) / (2 * e), gy = (this.top(x, y + e) - this.top(x, y - e)) / (2 * e); let m = 0; for (const r of [0.2, 0.4]) for (let k = 0; k < 12; k++) { const a = k * TAU / 12, c = Math.cos(a) * r, s = Math.sin(a) * r; m = Math.max(m, this.top(x + c, y + s) - z - gx * c - gy * s); } return Math.min(m, 0.03); }
   spouts() {
     const hole = new THREE.CircleGeometry(0.4, 28).rotateX(-Math.PI / 2), dark = new THREE.MeshBasicMaterial({ color: '#01070a', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), g = new THREE.CylinderGeometry(1, 1, 1, 18, 14, true).translate(0, 0.5, 0);
     for (const l of this.lids) {

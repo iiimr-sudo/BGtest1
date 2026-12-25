@@ -10,8 +10,23 @@ function flat(root, want = () => true) {
   const T = [], v = new THREE.Vector3(); root.updateMatrixWorld(true);
   root.traverse(o => { if (!o.isMesh || !want(o)) return; const p = o.geometry.attributes.position, I = o.geometry.index, n = I ? I.count : p.count, P = new Float32Array(n * 3); for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, I ? I.getX(i) : i).applyMatrix4(o.matrixWorld); P[i * 3] = v.x; P[i * 3 + 1] = -v.z; P[i * 3 + 2] = v.y; } T.push(P); }); return T;
 }
-export async function loadGround(urls) {
+function leave(root, C) {
+  root.updateMatrixWorld(true); const mid = [0, 1].map(k => C.reduce((n, q) => n + q[k], 0) / C.length), E = C.map((q, i) => { const r = C[(i + 1) % C.length], a = r[1] - q[1], b = q[0] - r[0], c = -a * q[0] - b * q[1], s = a * mid[0] + b * mid[1] + c < 0 ? -1 : 1; return [a * s, b * s, c * s]; }), v = new THREE.Vector3();
+  const X0 = Math.min(...C.map(q => q[0])), X1 = Math.max(...C.map(q => q[0])), Y0 = Math.min(...C.map(q => q[1])), Y1 = Math.max(...C.map(q => q[1]));
+  root.traverse(o => {
+    if (!o.isMesh) return; const g = o.geometry, I = g.index, n = I ? I.count : g.attributes.position.count, names = Object.keys(g.attributes), A = names.map(k => g.attributes[k]), size = A.map(q => q.itemSize), at = names.indexOf('position'), out = names.map(() => []); let hit = 0;
+    const read = i => { const w = A.map((q, k) => { const r = []; for (let j = 0; j < size[k]; j++) r.push(q.getComponent(i, j)); return r; }); v.fromBufferAttribute(A[at], i).applyMatrix4(o.matrixWorld); w.x = v.x; w.y = -v.z; return w; }, mix = (p, q, t) => { const w = p.map((r, k) => r.map((u, j) => u + (q[k][j] - u) * t)); w.x = p.x + (q.x - p.x) * t; w.y = p.y + (q.y - p.y) * t; return w; }, put = P => { for (let i = 1; i + 1 < P.length; i++) for (const w of [P[0], P[i], P[i + 1]]) w.forEach((r, k) => out[k].push(...r)); };
+    for (let i = 0; i < n; i += 3) {
+      let P = [0, 1, 2].map(k => read(I ? I.getX(i + k) : i + k)); if (Math.max(P[0].x, P[1].x, P[2].x) <= X0 || Math.min(P[0].x, P[1].x, P[2].x) >= X1 || Math.max(P[0].y, P[1].y, P[2].y) <= Y0 || Math.min(P[0].y, P[1].y, P[2].y) >= Y1) { put(P); continue; }
+      for (const [a, b, c] of E) { const d = P.map(w => a * w.x + b * w.y + c), i1 = [], o1 = []; for (let k = 0; k < P.length; k++) { const q = (k + 1) % P.length; (d[k] >= 0 ? i1 : o1).push(P[k]); if (d[k] >= 0 !== d[q] >= 0) { const w = mix(P[k], P[q], d[k] / (d[k] - d[q])); i1.push(w); o1.push(w); } } if (o1.length > 2) put(o1); P = i1; if (P.length < 3) break; }
+      if (P.length > 2) hit++;
+    }
+    if (!hit) return; const G = new THREE.BufferGeometry(); names.forEach((k, q) => G.setAttribute(k, new THREE.Float32BufferAttribute(out[q], size[q]))); g.dispose(); o.geometry = G;
+  });
+}
+export async function loadGround(urls, cut = {}) {
   const S = (await Promise.all([].concat(urls).map(u => once().loadAsync(u)))).map(g => crisp(g.scene)), group = new THREE.Group();
+  S.forEach((p, i) => { const c = cut[[].concat(urls)[i].split('/').pop()]; if (c) leave(p, c); });
   S.forEach((p, i) => { p.position.set(O[0], O[2], -O[1]); group.add(p); if (i) p.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { m.polygonOffset = true; m.polygonOffsetFactor = -0.3 * i; m.polygonOffsetUnits = -i; } }); }); group.updateMatrixWorld(true);      // where two streets overlap, the newer one always wins: they took turns at the join of Calle 12B and Carrera 1
   group.traverse(o => { if (o.isMesh) o.receiveShadow = o.castShadow = true; });
   const tris = flat(group, o => { let n = o; while (n && !/^street/.test(n.name)) n = n.parent; return !!n; }), F = field(tris, Q), { x0, y0, x1, y1, W, h, Z, cell, at, plane } = F;
