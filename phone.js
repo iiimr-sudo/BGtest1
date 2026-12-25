@@ -14,6 +14,7 @@ if (PHONE) { root.classList.add('phone'); if (APP) root.classList.add('app'); fi
 for (const t of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(t, e => { if (PHONE) e.preventDefault(); }, { passive: false });
 
 export async function settle() {
+  window.played = true;      // from here on a new version waits for the next start (make_online.py, head)
   if (!PHONE) return;
   try { if (!APP && root.requestFullscreen && !document.fullscreenElement) await root.requestFullscreen({ navigationUI: 'hide' }); } catch { /* not allowed here */ }
   try { await screen.orientation.lock('landscape'); } catch { /* iPhones say no: the page turns itself */ }
@@ -60,4 +61,4 @@ export function controls({ touch, press, ollieDown, ollieUp, toggleFoot, pause }
   return { drop: () => { drop(); for (const b of held.values()) up(b); held.clear(); } };
 }
 
-export function keep() { if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(e => console.warn('not kept for offline', e)); }      // after the game is running: it fetches every file
+export function keep() { if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => r.active.postMessage('rest')).catch(e => console.warn('not kept for offline', e)); }      // after the game is running: "rest" fetches every file that is still missing

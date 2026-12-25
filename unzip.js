@@ -15,7 +15,10 @@ export function gunzip(B) {
   if (o !== size) throw new Error('broken'); return out;
 }
 const own = window.fetch.bind(window);
+let came = 0, told = 0; function count(n) {      // the big files count on the loading screen: over a phone's connection they take a while
+  came += n; const m = Math.floor(came / 1048576), s = document.getElementById('status'); if (m <= told || !s || !/^(Loading|Cargando) /.test(s.textContent)) return; told = m; s.textContent = `Loading the models… ${m} MB`;
+}
 window.fetch = async (u, how) => {
   const s = typeof u === 'string' ? u : u.url || String(u); if (!/models\/light\/[^?#]*\.(glb|etc)$/.test(s)) return own(u, how);
-  const r = await own(s + '.gz', how && { cache: how.cache }); if (!r.ok) return r; if (typeof DecompressionStream === 'function' && r.body) return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))); return new Response(gunzip(new Uint8Array(await r.arrayBuffer())));
+  const r = await own(s + '.gz', how && { cache: how.cache }); if (!r.ok) return r; if (typeof DecompressionStream === 'function' && r.body) return new Response(r.body.pipeThrough(new TransformStream({ transform(b, c) { count(b.length); c.enqueue(b); } })).pipeThrough(new DecompressionStream('gzip'))); const b = new Uint8Array(await r.arrayBuffer()); count(b.length); return new Response(gunzip(b));
 };
