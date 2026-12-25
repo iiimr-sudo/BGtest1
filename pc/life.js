@@ -40,7 +40,16 @@ export class Life {
     this.dog = makeDog(); this.group.add(this.dog.g); let dx = P0.x, dy = P0.y; for (let k = 0; k < 200; k++) { const a = r() * TAU, d = 4 + r() * 8, x = P0.x + Math.cos(a) * d, y = P0.y + Math.sin(a) * d; if (this.clear(x, y, 1)) { dx = x; dy = y; break; } } Object.assign(this.dog, { x: dx, y: dy, hx: dx, hy: dy, z: H(dx, dy), th: 0, v: 0, ph: 0, sit: 1, bark: 3, met: false, tr: [] });
     this.near = 0;
   }
-  walkLat(R, s, side) { const o = R.lane; if (!o) return side * (R.w / 2 + 0.75); const h = o.hw[side > 0 ? 1 : 0]; return side * (h[Math.max(0, Math.min(h.length - 1, Math.round(s / R.len * (h.length - 1))))] + 0.62); }      // the middle of the sidewalk
+  walkLat(R, s, side) {
+    const M = (R.walk || (R.walk = [new Map(), new Map()]))[side > 0 ? 1 : 0], i = Math.round(s), v = []; for (let k = -2; k <= 2; k++) { if (!M.has(i + k)) M.set(i + k, this.paved(R, i + k, side)); const q = M.get(i + k); if (q) v.push(q); }
+    if (v.length > 2) return side * v.sort((a, b) => a - b)[v.length >> 1]; const o = R.lane; if (!o) return side * (R.w / 2 + 0.75); const h = o.hw[side > 0 ? 1 : 0]; return side * (h[Math.max(0, Math.min(h.length - 1, Math.round(s / R.len * (h.length - 1))))] + 0.62);
+  }
+  paved(R, s, side) {      // how far from the middle of the road the free part of the sidewalk lies; 0: no kerb here
+    const Z = []; for (let d = 0.4; d < 7; d += 0.1) { const [x, y] = this.at(R, s, side * d); if (this.insideBuilding(x, y)) break; const z = this.H(x, y); Z.push([d, z, this.ground(x, y).z - z > 0.25]); }
+    let k = 2; while (k < Z.length && !(Z[k][1] - Z[k - 2][1] > 0.07 && Z[k][1] - Z[k - 2][1] < 0.3)) k++; if (k >= Z.length) return 0; k++;
+    let a = 0, b = 0, from = -1; for (let i = k; i <= Z.length; i++) { const free = i < Z.length && !Z[i][2] && Math.abs(Z[i][1] - Z[i - 2][1]) < 0.1; if (free && from < 0) from = i; if (!free && from >= 0) { if (Z[i - 1][0] - Z[from][0] > b - a) { a = Z[from][0]; b = Z[i - 1][0]; } from = -1; } }
+    return b - a < 0.15 ? 0 : Math.min((a + b) / 2, a + 1.1);
+  }
   at(R, s, lat) { s = clamp(s, 0, R.len); let i = 0; while (i < R.d.length - 2 && R.d[i + 1] < s) i++; const [ax, ay] = R.pts[i], [bx, by] = R.pts[i + 1], l = R.d[i + 1] - R.d[i] || 1, t = (s - R.d[i]) / l, ux = (bx - ax) / l, uy = (by - ay) / l; return [ax + (bx - ax) * t - uy * lat, ay + (by - ay) * t + ux * lat, Math.atan2(uy, ux)]; }
   twin(p, x, y, m) { return p.id ? this.people.find(q => q !== p && q.id === p.id && !q.gone && !q.out && Math.hypot(q.x - x, q.y - y) < m) : null; }      // the same face close by
   place(p, S, first) {                    // put a walker on a street near you, not right in front of the camera
