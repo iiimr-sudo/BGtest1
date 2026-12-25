@@ -19,7 +19,7 @@ export class Clips {
     }
     { const f = Object.values(this.m)[0].f[0], l = s => [f['h' + s].distanceTo(f['k' + s]), f['k' + s].distanceTo(f['f' + s])]; this.legs = { F: l('F'), B: l('B') }; }
     this.A = blank(); this.B = blank(); this.C = blank(); this.t = 0; this.w = 0; this.hd = V3(); this.hn = null; this.arm = { F: 1, B: 1 }; this.cr = 0; this.low = 0; this.st = 0; this.on = '';
-    this.from = blank(); this.last = blank(); this.state = ''; this.ft = this.fT = 1; this.turn = this.rb = this.pk = this.ck = this.lw = this.lk = this.vz = this.aT = this.ap = 0; this.ld = 9;
+    this.from = blank(); this.last = blank(); this.state = ''; this.ft = this.fT = 1; this.turn = this.rb = this.pk = this.ck = this.lw = this.lk = this.vz = this.aT = this.ap = this.dl = 0; this.ld = 9;
   }
   sample(n, p, o) {
     const m = this.m[n], N = m.f.length, x = m.loop ? (p - Math.floor(p)) * N : clamp(p) * (N - 1), i = Math.floor(x), a = m.f[i % N], b = m.f[m.loop ? (i + 1) % N : Math.min(N - 1, i + 1)], k = x - i;
@@ -50,7 +50,7 @@ export class Clips {
       if (this.on !== 'board') { this.on = 'board'; this.w = 0; this.state = ''; this.ck = this.turn = this.lw = 0; }
       const FL = S.flip || (S.air && S.fin), gr = S.grab && !FL ? GRAB[S.grab.name] : null, ry = S.grind ? S.grind.pose.ry || 0 : 0, tn = M['turn-left'] && M['turn-right'], duck = S.charge > 0 && !S.air && !S.grind, k = a => 1 - Math.exp(-a * dt);
       const ours = S.hook || r.hs > 0 || (S.manual && S.manual.flat) || (S.plant && S.air && S.airT < 0.3 && !S.flip && !S.grab), has = n => M[n] ? n : null;
-      const kind = ours ? null : FL ? has('flip') : S.grab ? gr && has(gr[0]) : S.wall ? has('wall') : S.air ? has('air') : S.grind ? (Math.abs(ry) < 0.6 ? has('grind') : Math.abs(ry) > 1 ? has(ry > 0 ? 'slide' : 'slide-back') : null) : S.manual ? has(S.manual.nose ? 'nose-manual' : 'manual') : r.still > 0.35 && !(S.pushT > 0 && S.pushT < 0.55 && v > 0.1) ? has('stand-board') : 'roll';
+      const kind = ours ? null : FL ? has('flip') : S.grab ? gr && has(gr[0]) : S.wall ? has('wall') : S.air ? has('air') : S.grind ? (Math.abs(ry) < 0.6 ? has('grind') : Math.abs(ry) > 1 ? has(ry > 0 ? 'slide' : 'slide-back') : null) : S.manual ? has(S.manual.nose ? 'nose-manual' : 'manual') : S.drift && Math.abs(S.drift.a) > 0.25 ? has(S.drift.a > 0 ? 'slide' : 'slide-back') : r.still > 0.35 && !(S.pushT > 0 && S.pushT < 0.55 && v > 0.1) ? has('stand-board') : 'roll';
       const now = kind || (S.air ? 'air' : S.grind && M.grind ? 'grind' : 'roll'), rail = now === 'grind' || now === 'slide' || now === 'slide-back', still = now === 'stand-board', own = now !== 'roll' && now !== 'air' && now !== 'grind';
       const push = M.push && !S.air && !S.grind && S.pushT > 0 && S.pushT < 0.55 && v > 0.1 && S.v > 0, roll = now === 'roll' && !S.vert && !S.wall && (!duck || M.crouch) && (own || !(r.still > 0.35)) && S.v >= 0;
       want = !M.cruise || !kind ? 0 : now !== 'roll' ? 1 : !roll || (S.pushT > 0 && S.pushT < 0.55 && v > 0.1 && !push) ? 0 : tn ? 1 : 1 - 0.65 * ss(0.15, 1, Math.abs(st)); fast = want ? (now === 'flip' ? 30 : still ? 6 : now !== 'roll' ? 14 : 8) : 24;
@@ -79,6 +79,8 @@ export class Clips {
         if (S.air) { const h = r.tuck * 0.6 + (now === 'flip' || gr ? (up - r.tuck) * 0.5 * on : 0); for (const n of TOP) o[n].y += h; if (Math.abs(this.turn) > 0.01) { this.bow(o, UP, this.turn * 0.35); qA.setFromAxisAngle(UP, this.turn * 0.35); o.headQ.premultiply(qA); } }      // knees up with the board, the shoulders and eyes go first into a spin
         if (rail) { const q = S.bal || 0; this.bow(o, FX, q * 0.28); o.aF.y -= q * 0.2; o.aB.y += q * 0.2; for (const n of TOP) o[n].z -= q * 0.05; }      // losing the balance: he fights it
         if (S.manual && !S.manual.flat) { const q = S.bal || 0; this.bow(o, FZ, q * 0.25); o.aF.y += q * 0.2; o.aB.y -= q * 0.2; }
+        this.dl += ((S.drift && !S.air ? Math.sin(S.drift.a) : 0) - this.dl) * k(9);
+        if (Math.abs(this.dl) > 0.02) { const q = this.dl; qA.setFromAxisAngle(FX, -0.34 * q); for (const n of TOP) { o[n].y -= 0.145; o[n].applyQuaternion(qA); o[n].y += 0.145 - 0.05 * Math.abs(q); } o.sideways.applyQuaternion(qA); this.bow(o, UP, 0.3 * q); qA.setFromAxisAngle(UP, 0.6 * q); o.headQ.premultiply(qA); }
         if (still && r.menu) o.headQ.slerp(J.headQ, 0.8);      // in the menu he looks at you
         if (hg) { this.hd.subVectors(tG, o[hg]).multiplyScalar(on); this.hn = hg; o[hg].add(this.hd); } else if (this.hn) { if (on < 1) o[this.hn].addScaledVector(this.hd, 1 - on); else this.hn = null; }      // and it comes off the board slowly
         if (!M.land || this.ld > M.land.T) { const land = clamp(-r.sp * 3, 0, 0.6); aF = aB = 1 - ss(0.05, 0.3, land); } if (r.cheer > 0) aF = aB = 0; if (r.toss) aF = 0;

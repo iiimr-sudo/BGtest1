@@ -265,7 +265,8 @@ body.menu .hud{visibility:hidden}body.menu #prompt,body.menu #talk{display:none}
   </dl>
   <h3>On the board</h3>
   <dl class="only-keys">
-    <dt><kbd>W</kbd> <kbd>S</kbd> <kbd>A</kbd> <kbd>D</kbd></dt><dd>Tap <kbd>W</kbd> once and your skater keeps rolling; hold it to go faster. <kbd>S</kbd> stops. <kbd>A</kbd> <kbd>D</kbd> carve. Hold <kbd>S</kbd> and turn: the board slides round and you leave the corner with nearly all your speed. In the air they spin you; let go and the board lines itself up for the landing. Arrow keys work too.</dd>
+    <dt><kbd>W</kbd> <kbd>S</kbd> <kbd>A</kbd> <kbd>D</kbd></dt><dd>Tap <kbd>W</kbd> once and your skater keeps rolling; hold it to go faster. <kbd>S</kbd> stops. <kbd>A</kbd> <kbd>D</kbd> carve. In the air they spin you; let go and the board lines itself up for the landing. Arrow keys work too.</dd>
+    <dt><kbd>S</kbd> + <kbd>A</kbd> or <kbd>D</kbd></dt><dd>Drift: hold both and the board slides sideways, let go and it shoots you out of the corner. The longer you slide, the harder the shove: three levels, you hear each one. Change sides in the middle: Switchback. A drift keeps your combo alive, for four seconds.</dd>
     <dt><kbd>Space</kbd></dt><dd>Ollie: hold to crouch, let go to pop. The longer you hold (up to half a second), the higher you go. Trick keys also work straight from the ground or a grind: one press pops and does the trick.</dd>
     <dt><kbd>H</kbd></dt><dd>Manual (hold <kbd>S</kbd> for a Nose Manual). Keep balance with <kbd>W</kbd> <kbd>S</kbd>. Press it any time in the air and you land in it, which keeps the combo going. <kbd>Space</kbd> pops out of it.</dd>
     <dt><kbd>1</kbd> to <kbd>0</kbd></dt><dd>Tricks while you are in a manual, each one more link: <kbd>1</kbd> Pogo, <kbd>2</kbd> Switch Foot Pogo, <kbd>3</kbd> Truckstand, <kbd>4</kbd> Handstand, <kbd>5</kbd> Casper, <kbd>6</kbd> Anti Casper, <kbd>7</kbd> To Rail, <kbd>8</kbd> One Foot Manual, <kbd>9</kbd> 360 Fingerflip, <kbd>0</kbd> Spacewalk. The same key again: back to the manual.</dd>
@@ -410,6 +411,7 @@ import { PHONE, FELT, APP, VW, VH, controls, settle, keep, at as touchSpot } fro
 import { Pad } from './pad.js';
 import { makeHang } from './hang.js';
 import { Tags } from './tags.js';
+import { Drift } from './drift.js';
 import { Life } from './life.js';
 import { Barrio } from './events.js';
 import { Magia } from './magia.js';
@@ -1002,6 +1004,7 @@ const S = { x: 0, y: 0, z: 0, th: 0, v: 0, air: false, foot: false, fair: false,
   score: 0, spawn: 0, bails: 0, flip: null, grab: null, grind: null, manual: null, skitch: null, hook: null, bal: 0, balV: 0, balT: 0, bailT: 0,
   groundT: 0, airTricks: 0, toInfo: null, toFeet: 0, ollie: false, noRail: { i: -1, T: 0 }, flow: 0, flowOn: false, snap: { x: 0, y: 0, z: 0 }, go: false, kick: 0, turnV: 0, spinV: 0, gA: 0, yo: 0, armM: false, fin: null, patT: 0, pat: 0, home: null, arm: 0, gc: false, gsrc: 0, wall: null, post: null, noWall: null, lastWall: null, rev: 0, calm: false,
   combo: newCombo(), mode: 'free', run: 'none', timeLeft: 0, over: 0, stats: { tricks: 0, bestCombo: 0 } };
+S.drift = null; S.boost = S.outA = 0; const drift = new Drift({ S, EV, comboAdd }); scene.add(drift.mesh);
 const keys = {}, touch = {}, pressed = new Map();
 const BUFFER = { ollie: 0.2, flip: 0.22, grab: 0.22, grind: 0.35, manual: 0.35, flip2: 0.22, grab2: 0.22, grind2: 0.35, special: 0.25, revert: 0.25 };
 let murals = null;                    // the walls to paint (murals.js)
@@ -1034,7 +1037,7 @@ function respawn(i) {
 }
 function stand(x, y, th) {
   Object.assign(S, { x, y, th, v: 0, air: false, foot: false, fair: false, climb: 0, runT: 0, charge: 0, popPow: 0, vz: 0, spin: 0, airT: 0, gvz: 0, pushT: 0, bailT: 0, groundT: 0,
-    flip: null, grab: null, grind: null, manual: null, skitch: null, hook: null, hang: null, combo: newCombo(), noRail: { i: -1, T: 0 }, arm: 0, gc: false, gsrc: 0, snap: { x: 0, y: 0, z: 0 }, go: false, kick: 0, turnV: 0, spinV: 0, gA: 0, yo: 0, armM: false, fin: null, vert: null, wall: null, post: null, noWall: null, lastWall: null, rev: 0, calm: false, body: null, acid: null });
+    flip: null, grab: null, grind: null, manual: null, skitch: null, hook: null, hang: null, combo: newCombo(), noRail: { i: -1, T: 0 }, arm: 0, gc: false, gsrc: 0, snap: { x: 0, y: 0, z: 0 }, go: false, kick: 0, turnV: 0, spinV: 0, gA: 0, yo: 0, armM: false, fin: null, vert: null, wall: null, post: null, noWall: null, lastWall: null, rev: 0, calm: false, body: null, acid: null, drift: null, boost: 0, outA: 0 });
   S.z = ground(S.x, S.y).z + RIDE; camYaw = th; camW = 0; camPos.set(NaN, 0, 0); pressed.clear();
 }
 function beside(x, y, z) {
@@ -1118,6 +1121,8 @@ function step(dt) {
   else if (S.air) airStep(dt, steer, can);
   else if (onSweep()) sweepStep(dt, steer, can);
   else groundStep(dt, steer, can);
+  if (S.drift) { if (S.air ? !S.ollie && S.airT < 0.3 && !S.flip && !S.grab && can : S.drift.on) S.drift.on = false; else drift.end(can); }      // a kerb does not end it; a jump, a rail, a real edge, getting off the board do
+  if (S.foot || !can) S.boost = S.outA = 0;
   if (bus && can && !S.foot && !S.air && !S.grind && !S.skitch && !S.hook) grabBus(dt);
   if (magia) { if (playing) magia.muleMove(dt); if (can && !S.foot && !S.air && !S.grind && !S.skitch && !S.hook) grabMule(); magia.flow(dt, S, steer); }      // the night (magia.js)
   if (hooks && can && !S.grind && !S.skitch && !S.hook && !S.wall && !S.post && !S.vert) grabHook(dt);
@@ -1192,23 +1197,23 @@ function groundStep(dt, steer, can) {
   const ply = g0.li >= 0 && LEDGES[g0.li].ply ? 0.4 : 1;                                // the plywood roof ramps are forgiving: less pull
   let aSlope = -G * ply * (gx * fx + gy * fy) / Math.sqrt(1 + gx * gx + gy * gy);    // gravity along the slope
   if (aSlope * S.v < 0 && ply === 1) aSlope *= man ? 0.2 : 0.42;                      // hills slow you down, but they don't kill a line
-  const held = can && !man && input('push'), brk = can && !man && input('brake'), slide = brk && steer && S.v > 3;
+  const held = can && !man && input('push'), brk = can && !man && input('brake'), turn = can && !man ? drift.step(dt, steer, brk || input('drift'), input('drift')) : null, slide = turn !== null;      // brake and steer: the board slides (drift.js)
   if (held) S.go = true; if (brk && !slide) S.go = false;                             // one push and the skater keeps the pace; brake to stop
-  const pushing = held || (can && !man && S.go && !brk), top = (held ? SPRINT : CRUISE) + (S.flowOn ? 1 : 0);
+  const pushing = !slide && (held || (can && !man && S.go && !brk)), top = (held ? SPRINT : CRUISE) + (S.flowOn ? 1 : 0);
   if (Math.abs(S.v) < 0.05 && Math.abs(aSlope) < 0.012 * G && !pushing) S.v = 0;      // too flat to start rolling
   else S.v += aSlope * dt;
   S.pushT -= dt;
   if (pushing && !S.charge && S.pushT <= 0 && S.v < top - 0.9) { S.kick = Math.min(KICK, top - S.v); S.pushT = 0.55; S.dip = 0.14; }
   if (S.kick > 0) { const a = Math.min(S.kick, KICK_A * dt); S.v += a; S.kick = pushing ? S.kick - a : 0; }      // a kick is a shove, not a jump in speed
-  if (brk) S.v -= Math.sign(S.v) * Math.min(Math.abs(S.v), (slide ? 1.5 : 9) * dt);
-  if (slide) { if (!S.sld) { S.sld = 1e-4; EV.push({ t: 'revert' }); } S.sld += dt; S.sldD = steer; } else S.sld = 0;
+  if (brk && !slide) S.v -= Math.sign(S.v) * Math.min(Math.abs(S.v), 9 * dt);
+  if (!slide && (S.outA || S.boost)) drift.after(dt, brk);
   if (!can) S.v -= Math.sign(S.v) * Math.min(Math.abs(S.v), 4 * dt);
   const over = Math.max(0, Math.abs(S.v) - 11);
   S.v -= Math.sign(S.v) * Math.min(Math.abs(S.v), (man ? 0.003 : 0.008) * G * dt) + (man ? 0.002 : 0.006) * S.v * Math.abs(S.v) * dt + Math.sign(S.v) * 0.09 * over * over * dt;
   S.v = Math.max(-VMAX, Math.min(VMAX + (S.rush || 0), S.v)); if (S.rush) S.rush = Math.max(0, S.rush - 6 * dt);      // rush: what is left of the ride down from Monserrate
-  const rate = slide ? 5.4 : man ? 1.5 : Math.max(1.6, 3.1 - 0.09 * Math.abs(S.v));   // brake + turn swings the board round hard
-  S.turnV += (steer * rate - S.turnV) * Math.min(1, 15 * dt);
-  S.th += S.turnV * dt; S.lean += (-S.turnV / 2.4 * Math.min(1, Math.abs(S.v) / 7) * 0.42 - S.lean) * Math.min(1, 9 * dt);
+  const rate = man ? 1.5 : Math.max(1.6, 3.1 - 0.09 * Math.abs(S.v));
+  S.turnV += ((slide ? turn : steer * rate) - S.turnV) * Math.min(1, 15 * dt);
+  S.th += S.turnV * dt; S.lean += ((slide ? -0.1 * S.drift.a : -S.turnV / 2.4 * Math.min(1, Math.abs(S.v) / 7) * 0.42) - S.lean) * Math.min(1, 9 * dt);
   const ox = S.x, oy = S.y, feet = S.z - RIDE;
   S.x += Math.cos(S.th) * S.v * dt; S.y += Math.sin(S.th) * S.v * dt;
   const hit = pushOut(S);
@@ -1275,10 +1280,10 @@ function groundStep(dt, steer, can) {
     if (findRail(S.x, S.y, feet, 1.4, -1.05, 0.15) || findRail(ax, ay, feet, 1.4, -1.05, 0.15)) return pop();   // the press stays buffered and picks the grind in the air
   }                                          // no rail near: the press is left alone, so an ollie right after it still uses it
   if (wantsTrick() && Math.abs(S.v) > 0.5) return pop(S.charge > 0 ? POP + (POP_MAX - POP) * Math.min(1, S.charge / CHARGE_T) : POP);   // a trick key on the ground pops and does the trick
-  if (S.combo.mult && !S.manual) { S.groundT += dt; if (S.groundT > 0.6) bank(); }   // rolled away: the combo lands
+  if (S.combo.mult && !S.manual && !(S.drift && drift.keeps(dt))) { S.groundT += dt; if (S.groundT > 0.6) bank(); }   // rolled away: the combo lands
 }
 function pop(pw = POP) {               // off the ground. Leaving a ramp or a kicker keeps its longer, floatier flight
-  if (S.manual) endManual(); S.popPow = 0; S.charge = 0; pressed.delete('ollie');
+  if (S.manual) endManual(); if (S.drift) drift.end(true, true); S.popPow = 0; S.charge = 0; pressed.delete('ollie');
   const ramp = S.gsrc && S.gvz > 1.2; const pl = pad.on ? pad.plant() : 0; if (pl === 2) pw *= 1.12;
   takeOff(Math.min(9, S.gvz) + (ramp ? pw * RAMP_POP : pw), true); S.gA = ramp ? 0 : 1; S.nolAir = S.nol ? 1 : 0; S.nol = false;
   if (pl) { S.plant = pl; comboAdd(pl === 2 ? 'Boneless' : 'No Comply', pl === 2 ? 250 : 150); S.airTricks++; }
@@ -1778,7 +1783,7 @@ function updateVisuals(dt) {
   }
   { let up = 0; if (AG && !S.air && !S.foot && !S.grind && !S.hook && !S.wall && S.bailT <= 0) { const c = Math.cos(S.th), s = Math.sin(S.th), z0 = S.z - RIDE + S.snap.z, tp = Math.tan(pitch), dir = S.v < 0 ? -1 : 1, z1 = AG.cell(S.x, S.y); let rough = 0; if (z1 === z1) for (const [f, w] of [[0.62, 0.35], [0.5, 0.75], [0.38, 1], [0.2, 1], [0, 1], [-0.2, 1], [-0.38, 1]]) { const q = AG.cell(S.x + c * f * dir, S.y + s * f * dir); if (q !== q || Math.abs(q - z1) > 0.4) continue; const d = q - (z0 + tp * f * dir); if (d > 0.02) { up = Math.max(up, d * w); if (d > 0.045) rough = 1; } } if (!rough && stepUp < 0.01) up = 0; }
     stepUp += (up - stepUp) * (1 - Math.exp(-dt * (up > stepUp ? 60 : 16))); if (stepUp > 0.002) skater.position.y += stepUp; }      // on steps the board rests on the edges instead of cutting through them (only looks)
-  slideK += ((S.sld && !S.air ? S.sldD * 0.62 : 0) - slideK) * (1 - Math.exp(-dt * 11));
+  slideK += ((S.drift ? S.drift.a : 0) - slideK) * (1 - Math.exp(-dt * (S.drift ? 26 : 9)));
   { const y = S.yo + slideK, c = Math.cos(y); skater.rotation.set(roll * c, S.th + y, pitch * c, 'YZX'); }
   const wall = S.foot || S.grind || S.hook ? null : S.vert ? S.vert.p : S.air ? null : (onSweep() || {}).sweep;      // up a wall the whole skater leans back with the curve
   if (wall) { const a = Math.atan2(wall.uy, wall.ux), [d, lat] = sweepAt(wall, S.x, S.y); sweepFrame(wall, S.vert ? wall.D : d * sweepK(wall, lat), S.vert ? S.vert.a + S.spin : wrap(S.th - a) + S.yo, tiltQ); }
@@ -1791,12 +1796,12 @@ function updateVisuals(dt) {
   const moving = S.post ? 3 : S.grind ? (RAILS[S.grind.i].dyn && !RAILS[S.grind.i].slide ? bus.v : S.grind.v) : S.air ? Math.hypot(S.vx, S.vy) : Math.abs(S.v);
   poseSkater(dt, moving); if (swap) swap.pose(dt); if (friends) friends.update(dt); const BIG = swap ? swap.big : 0;      // BIG: the man on the wheel is taller, so the camera stands a little further off
   const travel = S.vert ? Math.atan2(S.vert.p.uy, S.vert.p.ux) : S.foot ? S.th : S.air ? Math.atan2(S.vy, S.vx) : S.th + (S.v < 0 ? Math.PI : 0), vis = S.z + S.snap.z;
-  if (moving > 0.6 || S.foot || S.vert) { const w = S.vert ? 5 : swingT > 0 ? 5.5 : wall ? 3.2 : S.foot ? (pad.on ? 1.7 : 5) : S.air ? 4.5 : S.grind ? 6 : 7.5, n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n; for (let i = 0; i < n; i++) { let e = wrap(travel - camYaw); if (swingT > 0.25 && Math.abs(e) > 2.2 && Math.sign(e) !== swingD) e += swingD * 2 * Math.PI; camW += (w * w * e - 2 * w * camW) * h; camYaw += camW * h; } } else camW = 0;
+  if (moving > 0.6 || S.foot || S.vert) { const w = S.vert ? 5 : swingT > 0 ? 5.5 : wall ? 3.2 : S.foot ? (pad.on ? 1.7 : 5) : S.air ? 4.5 : S.grind ? 6 : S.drift ? 4.4 : 7.5, n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n; for (let i = 0; i < n; i++) { let e = wrap(travel - camYaw); if (swingT > 0.25 && Math.abs(e) > 2.2 && Math.sign(e) !== swingD) e += swingD * 2 * Math.PI; camW += (w * w * e - 2 * w * camW) * h; camYaw += camW * h; } } else camW = 0;
   shake = Math.max(0, shake - dt * 2.2); fovK *= Math.exp(-dt * 5);
   { const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n; for (let i = 0; i < n; i++) { dipV += (-320 * camDip - 30 * dipV) * h; camDip += dipV * h; } }
   if (playing || !ready) {
     vertK += ((S.vert ? 1 : 0) - vertK) * (1 - Math.exp(-dt * 5)); const back = CAM.back + BIG * 0.4 + Math.min(0.75, moving * 0.06) + vertK * 0.9 + wallK * 0.35, cx = Math.cos(camYaw), cy = Math.sin(camYaw), up = CAM.up + BIG * 0.14 + Math.min(0.26, moving * 0.024) - wallK * 0.62, X0 = S.x + S.snap.x, Y0 = S.y + S.snap.y;
-    { const q = S.wall, k = 1 - Math.exp(-dt * 5); const e = S.hook && hooks.stand(S.hook.l, 0), hx = e ? -Math.cos(e.a) : 0, hy = e ? -Math.sin(e.a) : 0; camOX += ((q ? q.nx * 1.35 : -1.25 * hx) - camOX) * k; camOY += ((q ? q.ny * 1.35 : -1.25 * hy) - camOY) * k; camR += ((q ? -0.13 * q.dir : 0) - camR) * k; wallK += ((q ? 1 : 0) - wallK) * k; }      // beside a wall: a step away from it, and leaning with the skater. On a hook: beside the cable
+    { const q = S.wall, k = 1 - Math.exp(-dt * 5); const e = S.hook && hooks.stand(S.hook.l, 0), hx = e ? -Math.cos(e.a) : 0, hy = e ? -Math.sin(e.a) : 0; camOX += ((q ? q.nx * 1.35 : -1.25 * hx) - camOX) * k; camOY += ((q ? q.ny * 1.35 : -1.25 * hy) - camOY) * k; camR += ((q ? -0.13 * q.dir : S.drift ? 0.05 * S.drift.a : 0) - camR) * k; wallK += ((q ? 1 : 0) - wallK) * k; }      // beside a wall: a step away from it, and leaning with the skater. On a hook: beside the cable
     let dist = back;
     for (let s = 0.6; s <= back + 0.3; s += 0.35) if (camBlocked(S.x + camOX - cx * s, S.y + camOY - cy * s, S.z + 0.9 + (up - 0.9) * s / back)) { dist = Math.max(0.9, s - 0.5); break; }
     camDist += (dist - camDist) * Math.min(1, (dist < camDist ? 14 : 3) * dt);
@@ -1841,6 +1846,7 @@ function updateVisuals(dt) {
       else { const all = e.n === murals.list.length; flash(e.o.name, false, all ? 'Every wall painted. Now your wheels paint too.' : `Mural finished · ${e.n} of ${murals.list.length}`); addScore(1000); sfx.fanfare(all); if (all) party = 9; rider.cheer = 2.4; shake = Math.max(shake, 0.2); EV.push({ t: 'mural', all }); }
     }
   }
+  drift.draw(dt, S.th + S.yo + slideK, (x, y) => ground(x, y).z, dust, sparks);
   if (party > 0) { party -= dt; for (let i = 0; i < 5; i++) { const a = Math.random() * 6.283, d = 1 + Math.random() * 9; mixC.set(PAL[(Math.random() * PAL.length) | 0]); dust.emit(S.x + Math.cos(a) * d, S.z + 4 + Math.random() * 3, -S.y + Math.sin(a) * d, (Math.random() - 0.5) * 1.5, -0.8, (Math.random() - 0.5) * 1.5, 2.6, 0.08, 0.1, mixC.r * 1.2, mixC.g * 1.2, mixC.b * 1.2, 1, 0.8); } if (life && Math.random() < dt * 0.7) life.cheer(S.x, S.y, 60); }
   if (murals && !S.foot && moving > 2.5 && S.bailT <= 0 && murals.doneCount === murals.list.length) { trailT += dt; mixC.set(PAL[Math.floor(trailT * 2.2) % PAL.length]); const c = Math.cos(S.th), sn = Math.sin(S.th); for (const o of [0.1, -0.1]) dust.emit(S.x - c * 0.35 - sn * o, S.z - RIDE + 0.05, -(S.y - sn * 0.35 + c * o), 0, 0.15, 0, 0.8, 0.07, 0.12, mixC.r, mixC.g, mixC.b, 0.9, 2); }
   if (S.wall && playing) { const q = S.wall, a = [S.x + S.snap.x * 0 - q.nx * 0.12, S.y - q.ny * 0.12, S.z - RIDE + 0.02]; if (stripe && stripe.w === q) { if (Math.hypot(a[0] - stripe.a[0], a[1] - stripe.a[1]) > 0.16) { if (!(church && church.door(a[0], a[1], a[2]))) walls.line(stripe.a, a, [q.nx, q.ny], stripe.c); stripe.a = a; } } else stripe = { w: q, a, c: PAL[stripeC++ % PAL.length] };
@@ -1899,6 +1905,10 @@ function updateVisuals(dt) {
     else if (e.t === 'long') { sfx.fanfare(false); shake = Math.max(shake, 0.2); }
     else if (e.t === 'boom') { shake = 1.6; sfx.boom(e.k); fovK = 8; }
     else if (e.t === 'thud') sfx.mecha(e.k);
+    else if (e.t === 'drift') { sfx.skid(); rider.kick(0.7); }
+    else if (e.t === 'whip') { sfx.skid(); emitDust(6, 1.3, 0.16, 0.35, 0.4); fovK = Math.max(fovK, 2); }
+    else if (e.t === 'load') { sfx.link(3 + e.n * 2); shake = Math.max(shake, 0.05 + 0.03 * e.n); if (pad.on) pad.rumble(0.15 * e.n, 0.3, 70); }
+    else if (e.t === 'bite') { sfx.whoosh(); fovK = Math.max(fovK, 2 + 2 * e.n); rider.kick(0.8); emitDust(4 + 3 * e.n, 1.6, 0.18, 0.35, 0.4); if (pad.on) pad.rumble(0.2 * e.n, 0.4, 120); }
     else if (e.t === 'revert') { sfx.skid(); emitDust(7, 1.4, 0.14, 0.4, 0.4); }
     else if (e.t === 'clean') { sfx.clean(); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; dust.emit(S.x + Math.cos(a) * 0.35, S.z - RIDE + 0.05, -S.y + Math.sin(a) * 0.35, Math.cos(a) * 2.6, 0.15, Math.sin(a) * 2.6, 0.3, 0.05, 0.16, 0.95, 0.9, 0.7, 0.6, 5); } }
     else if (e.t === 'wall') { sfx.land(3); fovK = 5; dipV -= 0.9; shake = Math.max(shake, 0.12); }
@@ -1913,6 +1923,7 @@ function updateVisuals(dt) {
   EV.length = 0;
   const hpx = renderer.domElement.height;
   sparks.update(dt, 9.8, camera, hpx); if (glow.n) glow.update(dt, 9.8, camera, hpx); else glow.points.geometry.setDrawRange(0, 0); dust.update(dt, -0.4, camera, hpx); if (drops.n) drops.update(dt, 6, camera, hpx); else drops.points.geometry.setDrawRange(0, 0);
+  { const d = S.drift, k = d && playing ? Math.abs(Math.sin(d.a)) * Math.min(1, moving / 8) : 0; sfx.hiss('drA', 0.3 * k, 1050, 1.1, 'bandpass'); sfx.hiss('drB', 0.1 * k, 2700, 2.4, 'bandpass'); }      // the wheels scrubbing over the stone
   sfx.update(dt, { speed: moving, ground: !S.foot && !S.air && !S.grind && !S.hook && S.bailT <= 0, surface: level ? level.surfaceAt(S.x, S.y) : 'sidewalk', grind: kind >= 0 || !!S.hook, kind: S.hook ? 5 : METAL(kind) ? kind : 0 });
   hud(dt, moving);
 }
@@ -1932,7 +1943,7 @@ function hud(dt, moving) {
   if (trickT > 0 && (trickT -= dt) <= 0) $('trick').style.opacity = 0;
   const c = S.combo;
   const live = S.hook ? [S.hook.l.kind === 'long' ? S.hook.l.name : S.hook.dir > 0 ? 'Hook Up' : 'Hook Down', 100 + 40 * S.hook.T] : S.wall ? ['Wallride', 150 + 170 * S.wall.T] : S.post ? ['Natas Spin', 120 + 28 * S.post.turn] : S.skitch ? S.skitch.mule ? ['La Mula', 80 + 12 * S.skitch.m] : ['Bumper Ride', 60 + 60 * S.skitch.T] : S.grind && S.grind.m !== undefined ? [S.grind.name, S.grind.pts + 90 * S.grind.T + 6 * S.grind.m] : S.grind ? [S.grind.name, S.grind.pts + 120 * S.grind.T] : S.manual ? [S.manual.name, S.manual.pts + 100 * S.manual.T]
-    : S.grab ? [S.grab.name, S.grab.pts + 150 * S.grab.T] : S.flip ? [S.flip.name, S.flip.pts] : magia && magia.riv && magia.riv.m > 6 ? ['El Vicachá', 60 + 4 * magia.riv.m] : null;
+    : S.grab ? [S.grab.name, S.grab.pts + 150 * S.grab.T] : S.flip ? [S.flip.name, S.flip.pts] : magia && magia.riv && magia.riv.m > 6 ? ['El Vicachá', 60 + 4 * magia.riv.m] : drift.live();
   const el = $('combo');
   if (c.mult || live) {
     const names = live ? c.list.concat(live[0]) : c.list;

@@ -7,7 +7,7 @@ const MOVES = [
   { id: 'flip', t: 'Flip the board', s: '[J] while you are in the air', p: 'Flip while you are in the air', g: '[{s}] while you are in the air', is: n => /flip|shove|impossible/i.test(n) },
   { id: 'grind', t: 'Grind', s: 'Jump onto anything with a yellow edge', g: 'Jump at a yellow edge and press [{t}]', ev: e => e.t === 'grind' },
   { id: 'manual', t: 'Join two tricks', s: 'Press [H] before you land', p: 'Touch Manual before you land', g: 'Stick up, then down, before you land', on: S => S.manual && S.manual.T > 0.35 },
-  { id: 'turn', t: 'Sharp turn', s: 'Hold [S] and turn with [A] or [D]', p: 'Stick down and to one side', g: 'Stick down and to one side', on: S => S.sld > 0.18 },
+  { id: 'drift', t: 'Drift', s: 'Hold [S] and [A] or [D], then let go: it shoots you out', p: 'Stick down and to one side, then let go: it shoots you out', g: 'Hold [{r2}] and steer, then let go: it shoots you out', on: S => S.drift && S.drift.lvl > 0 },
   { id: 'lip', t: 'Fly off a curled wall', s: 'Ride straight up it holding [Space], let go on the way', p: 'Ride straight up it holding Ollie, let go on the way', g: 'Ride straight up it holding [{x}], let go on the way', is: n => n === 'Sky High' },
   { id: 'wall', t: 'Ride a wall', s: 'Jump beside a house and hold [L]', p: 'Jump beside a house and hold Grind', g: 'Jump beside a house and hold [{t}]', is: n => n === 'Wallride' },
   { id: 'up', t: 'Up onto the roof', s: 'On the wall of a low house: hold [W], press [Space]', p: 'On the wall of a low house: stick up, touch Ollie', g: 'On the wall of a low house: stick up and [{x}]', is: n => n === 'Up the Wall' },
