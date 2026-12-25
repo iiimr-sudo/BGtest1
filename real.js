@@ -3,12 +3,14 @@ const area = r => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[
 const ccw = r => (area(r) < 0 ? r.slice().reverse() : r).flat();
 const pipF = (r, x, y) => { let s = false; for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) if ((r[i + 1] > y) !== (r[j + 1] > y) && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) s = !s; return s; };
 
+import { mercadoPlan } from './mercado.js';
+import { placesPlan } from './places.js';
 export const BOX = [594, -288, 884, 38];
-export const FOUNTAIN = [704.5, -93.0], CHAPEL = { front: [[690.7, -109.8], [695.1, -102.5]], tower: [689.35, -110.55] }, BIGTREE = [714.6, -99.2], PALM = [692.6, -79.9];
+export const FOUNTAIN = [704.5, -93.1], CHAPEL = { front: [[690.7, -109.8], [695.1, -102.5]], tower: [689.35, -110.55] }, BIGTREE = [714.2, -100.4], PALM = [692.6, -79.9];
 
-export function applyRealMap(D, L, M) {
+export function applyRealMap(D, L, M, PL) {
   L.box = BOX.slice(); L.real = true; L.fountain = FOUNTAIN;
-  L.spawns = [{ name: 'Chorro de Quevedo', x: 700.2, y: -101.6, z: 0, heading: 1.12 }];
+  L.spawns = [{ name: 'Chorro de Quevedo', x: 700.2, y: -101.6, z: 0, heading: 1.43 }];
   const put = (i, r) => { D.buildings[i] = ccw(r); }, addB = (r, h, k, c, paint) => { const i = D.buildings.push(ccw(r)) - 1; L.floors[i] = Math.max(1, Math.round(h / 3)); L.rise[i] = h; L.roof[i] = { k, c }; if (paint) L.paint[i] = paint; return i; };
   L.rise = {}; L.roof = {}; L.paint = {}; L.holes = L.holes || {};
   for (const [k, b] of Object.entries(M.b)) {
@@ -42,7 +44,10 @@ export function applyRealMap(D, L, M) {
   L.onRoad = (x, y) => { for (const c of polys) if (x >= c.bb[0] && x <= c.bb[2] && y >= c.bb[1] && y <= c.bb[3] && pipF(c.r[0], x, y) && !c.r.slice(1).some(h => pipF(h, x, y))) return c.s; return 0; };
   const walks = M.anden.map(c => { const r = c.r[0]; let a = 1e9, b = 1e9, x = -1e9, y = -1e9; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]); x = Math.max(x, r[i]); b = Math.min(b, r[i + 1]); y = Math.max(y, r[i + 1]); } return { ...c, bb: [a, b, x, y] }; });
   L.onWalk = (x, y) => { for (const c of walks) if (x >= c.bb[0] && x <= c.bb[2] && y >= c.bb[1] && y <= c.bb[3] && pipF(c.r[0], x, y)) return c.m; return 0; };
+  L.lead = M.lead || {}; L.big = new Set(M.big || []);
   L.calz = M.calz; L.anden = M.anden; L.trees = M.trees.filter(t => Math.hypot(t[0] - BIGTREE[0], t[1] - BIGTREE[1]) > 5 && Math.hypot(t[0] - PALM[0], t[1] - PALM[1]) > 4);
   L.brickRoad = [[676, -104.5, 690.5, -112.6, 698, -117.6, 691.5, -124.2, 683.5, -119.4, 671.5, -111.5]];      // the clay-brick crossing where Carrera 2 meets Calle 12B
+  L.paveSeen = { 'Carrera 2': () => 4, 'Calle 12': x => x < 740 ? 4 : 0, 'Calle 12C': () => 1 };
+  if (!location.search.includes('fewer')) { mercadoPlan(D, L); if (PL) placesPlan(D, L, PL); }      // the market square (mercado.js)
   if (L.seen) L.seen.lamps = (L.seen.lamps || []).filter(([x, y]) => Math.hypot(x - 704, y + 93) > 32);
 }

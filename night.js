@@ -1,10 +1,14 @@
 import * as THREE from 'three';
-import { CRAFT_PARS, craftGlsl } from './felt.js';
+import { CRAFT_PARS as CLOTH, craftGlsl as cloth } from './felt.js';
+import { FELT } from './phone.js';
+import { BOUNCE, BOUNCE_GLSL } from './bounce.js';
+const CRAFT_PARS = FELT ? CLOTH : '#define uFelt 0.0\n', craftGlsl = m => FELT ? cloth(m) : '';      // a phone never sews, so its materials do not carry the cloth along
 
-export const LAMP = { uNight: { value: 0 }, tLamp: { value: null }, uLampR: { value: new THREE.Vector4(0, 0, 1, 1) }, uFelt: { value: 0 }, tFelt: { value: null }, uWeave: { value: 1 }, uPow: { value: 1 }, uWet: { value: 0 }, uRain: { value: 0 }, uWT: { value: 0 }, uSkyC: { value: new THREE.Color(0.5, 0.55, 0.6) } };      // uPow: 0 in a blackout; uWet, uRain: events.js
+export const LAMP = { uNight: { value: 0 }, tLamp: { value: null }, uLampC: { value: new THREE.Vector3(1, 1, 1) }, uSheen: { value: 0 }, uLampR: { value: new THREE.Vector4(0, 0, 1, 1) }, uFelt: { value: 0 }, tFelt: { value: null }, uWeave: { value: 1 }, uPow: { value: 1 }, uWet: { value: 0 }, uRain: { value: 0 }, uWT: { value: 0 }, uSkyC: { value: new THREE.Color(0.5, 0.55, 0.6) } };      // uPow: 0 in a blackout; uWet, uRain: events.js
+export const POOL = { reach: 1, again: null };
 export const OWN = { value: 0 };
-export const LAMP_GLSL = `uniform float uNight, uPow, uWet, uRain, uWT; uniform vec3 uSkyC; uniform sampler2D tLamp; uniform vec4 uLampR;
-vec3 lampAt(vec2 g){ vec2 u = vec2((g.x - uLampR.x) / uLampR.z, (g.y - uLampR.y) / uLampR.w); return texture2D(tLamp, clamp(u, 0.0, 1.0)).rgb; }
+export const LAMP_GLSL = `uniform float uNight, uPow, uWet, uRain, uWT, uSheen; uniform vec3 uSkyC; uniform sampler2D tLamp; uniform vec4 uLampR; uniform vec3 uLampC;
+vec3 lampAt(vec2 g){ vec2 u = vec2((g.x - uLampR.x) / uLampR.z, (g.y - uLampR.y) / uLampR.w); return texture2D(tLamp, clamp(u, 0.0, 1.0)).rgb * uLampC; }
 float wh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1.0, 0.0)), f.x), mix(wh(i + vec2(0.0, 1.0)), wh(i + vec2(1.0, 1.0)), f.x), f.y); }`;
 const WET = `
@@ -16,12 +20,13 @@ if (uWet > 0.004) { vec3 wG = inverseTransformDirection(nonPerturbedNormal, view
     if (uNight > 0.001) outgoingLight += lampAt(vec2(vLampW.x, -vLampW.z) + vec2(wR.x, -wR.z) * 3.2) * uNight * uPow * gl * (0.10 + 0.75 * fr); } }`;
 
 export function bakeLamps(lights, rings, [x0, y0, x1, y1], ppm = 2) {
+  POOL.again = POOL.again || (() => bakeLamps(lights, rings, [x0, y0, x1, y1], ppm));
   const c = document.createElement('canvas'); c.width = Math.round((x1 - x0) * ppm); c.height = Math.round((y1 - y0) * ppm); const g = c.getContext('2d');
   const X = x => (x - x0) * ppm, Y = y => (y1 - y) * ppm; g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'lighter';
   for (const l of lights) {
-    const q = g.createRadialGradient(X(l.x), Y(l.y), 0, X(l.x), Y(l.y), l.r * ppm), f = a => `rgba(${l.c.map(v => Math.round(255 * v)).join(',')},${a * l.k})`;
+    const R = l.r * POOL.reach, q = g.createRadialGradient(X(l.x), Y(l.y), 0, X(l.x), Y(l.y), R * ppm), f = a => `rgba(${l.c.map(v => Math.round(255 * v)).join(',')},${a * l.k})`;
     q.addColorStop(0, f(1)); q.addColorStop(0.18, f(0.62)); q.addColorStop(0.42, f(0.24)); q.addColorStop(0.7, f(0.07)); q.addColorStop(1, f(0));
-    g.fillStyle = q; g.fillRect(X(l.x) - l.r * ppm, Y(l.y) - l.r * ppm, 2 * l.r * ppm, 2 * l.r * ppm);
+    g.fillStyle = q; g.fillRect(X(l.x) - R * ppm, Y(l.y) - R * ppm, 2 * R * ppm, 2 * R * ppm);
   }
   g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000';
   for (const r of rings) { g.beginPath(); r.forEach(([x, y], i) => i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))); g.fill(); }
@@ -33,16 +38,19 @@ export function lampify(root) {
     if (!m.isMeshStandardMaterial || m.userData.lamp) continue; m.userData.lamp = true;
     const mv = m.userData.body ? 0 : m.userData.moving === true ? 0.34 : m.userData.moving || 0, prev = m.onBeforeCompile, key = (m.userData.key || prev.toString()) + (m.userData.lampH || '') + (m.userData.body ? 'B' : mv ? 'M' + mv : ''), H = m.userData.lampH;
     m.onBeforeCompile = (s, r) => {
-      prev.call(m, s, r); Object.assign(s.uniforms, LAMP);
+      prev.call(m, s, r); Object.assign(s.uniforms, LAMP, BOUNCE);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLampW;' + (mv ? '\nvarying vec3 vLampO, vLampN;' : '')).replace('#include <project_vertex>', `#include <project_vertex>${mv ? '\nvLampO = position; vLampN = normal;' : ''}
 vec4 lampW = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
 lampW = instanceMatrix * lampW;
 #endif
 vLampW = (modelMatrix * lampW).xyz;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLampW;${mv ? '\nvarying vec3 vLampO, vLampN;' : ''}\n${LAMP_GLSL}${m.userData.body ? '' : '\n' + CRAFT_PARS}`).replace('#include <lights_physical_fragment>', (m.userData.body ? '' : craftGlsl(mv)) + '#include <lights_physical_fragment>').replace('#include <opaque_fragment>', `
-if (uNight > 0.001) { vec3 lnW = inverseTransformDirection(normal, viewMatrix); vec3 lampL = lampAt(vec2(vLampW.x, -vLampW.z) + vec2(lnW.x, -lnW.z) * 0.8);
-  outgoingLight += diffuseColor.rgb * lampL * uNight * uPow * 1.5 * (0.75 + 0.25 * lnW.y)${H ? ` * mix(1.0, 0.12, smoothstep(2.6, 7.5, ${H}))` : ''}; }${m.userData.body || mv ? '' : WET}
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLampW;${mv ? '\nvarying vec3 vLampO, vLampN;' : ''}\n${LAMP_GLSL}\n${BOUNCE_GLSL}${m.userData.body ? '' : '\n' + CRAFT_PARS}`).replace('#include <lights_physical_fragment>', (m.userData.body ? '' : craftGlsl(mv)) + '#include <lights_physical_fragment>').replace('#include <opaque_fragment>', `\nif (uBounceC.r > 0.001) outgoingLight += diffuseColor.rgb * RECIPROCAL_PI * bounceAt(vLampW, inverseTransformDirection(normal, viewMatrix));
+if (uNight > 0.001) { vec3 lnW = inverseTransformDirection(normal, viewMatrix); vec3 lampL = lampAt(vec2(vLampW.x, -vLampW.z) + vec2(lnW.x, -lnW.z) * 1.6);
+  outgoingLight += diffuseColor.rgb * lampL * uNight * uPow * 1.5 * (0.75 + 0.25 * lnW.y)${H ? ` * mix(1.0, 0.12, smoothstep(2.6, 7.5, ${H}))` : ''};
+  if (uSheen > 0.001 && lnW.y > 0.6) { vec3 sV = normalize(cameraPosition - vLampW), sR = reflect(-sV, lnW); float sc = 1.0 - clamp(dot(lnW, sV), 0.0, 1.0); vec2 sd = vec2(sR.x, -sR.z), sp = vec2(vLampW.x, -vLampW.z);      // worn stone shines a little: the lamps lie on it as gold, not in the colour of the stone (night.lamps.sheen)
+    vec3 gold = (lampAt(sp + sd * 1.2) * 0.6 + lampAt(sp + sd * 3.6) * 0.4) * uSheen * smoothstep(0.72, 0.95, lnW.y) * (0.06 + 0.94 * sc * sc * sc) * (0.35 + 1.3 * smoothstep(0.02, 0.30, dot(diffuseColor.rgb, vec3(0.3333)))); float gm = max(gold.r, 0.0001);
+    outgoingLight += gold / gm * 0.5 * (1.0 - exp(-2.0 * gm)) * uNight * uPow; } }${m.userData.body || mv ? '' : WET}
 #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => 'lamp|' + key; m.needsUpdate = true;

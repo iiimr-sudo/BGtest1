@@ -5,8 +5,22 @@ export const WIND = { value: 0 };
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 const texOf = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
+export const FAR = { shift: { value: new THREE.Vector3() }, tall: { value: 0.58 }, wide: { value: 0.36 }, cap: { value: new THREE.Vector2(0.50, 1.0) }, mid: [739, 125], side: 2.2, up: 1.4, edge: { value: 1e9 } };
+export function farOff(root, edge) { FAR.edge.value = edge; root.traverse(o => { if (!o.isMesh || !o.material || !o.material.userData.far) return; const s = o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere; if (o.userData.farest && s && Math.hypot(o.userData.farest[0] - FAR.mid[0], o.userData.farest[1] - FAR.mid[1]) - o.userData.farest[2] > edge) o.visible = false; }); }
+export const farRoom = root => root.traverse(o => { if (!o.isMesh || !o.material || !(o.material.userData.far)) return; const own = o.isInstancedMesh; if (own) { if (!o.boundingSphere) o.computeBoundingSphere(); } else if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const s = own ? o.boundingSphere : o.geometry.boundingSphere, d = Math.hypot(s.center.x - FAR.mid[0], s.center.z - FAR.mid[1]) + s.radius; o.userData.farest = [s.center.x, s.center.z, s.radius]; if (d > 260 && !s.roomy) { s.radius += Math.min(1, (d - 260) / 900) * (430 + (o.material.userData.hills ? d * 0.4 : 0) + Math.max(0, s.center.y + s.radius - 60) * FAR.tall.value); s.roomy = true; } });
+export function farMove(s, hills = false) {
+  s.uniforms.uFar = FAR.shift; s.uniforms.uTall = FAR.tall; s.uniforms.uWide = FAR.wide; s.uniforms.uCap = FAR.cap; s.uniforms.uEdge = FAR.edge; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFd; uniform float uEdge;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vFd > uEdge) discard;'); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uFar; uniform float uTall, uWide; uniform vec2 uCap; varying float vFd;').replace('#include <project_vertex>', `#include <project_vertex>
+{ vec4 fw = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  fw = instanceMatrix * fw;
+#endif
+  fw = modelMatrix * fw; vec2 fm = vec2(${FAR.mid[0]}.0, ${FAR.mid[1]}.0), fr = fw.xz - fm; float fd = length(fr); vFd = fd; float fk = smoothstep(260.0, 1500.0, fd), fh = max(fw.y - 60.0, 0.0) * (1.0 + uTall * fk * (1.0 - 0.15 * smoothstep(-0.15, 0.25, atan(fr.y, max(fr.x, 1.0))))), ft = fh / max(fd, 1.0), fs = uCap.y - uCap.x;
+  if (ft > uCap.x) fh = mix(fh, fd * (uCap.x + fs * (1.0 - exp(-(ft - uCap.x) / fs))), fk); fw.y = min(fw.y, 60.0) + fh;
+  ${hills ? 'float fa = atan(fr.y, fr.x); fa += uWide * sin(fa) * smoothstep(650.0, 1700.0, fd); fw.xz = fm + fd * vec2(cos(fa), sin(fa));' : ''} fw.xyz -= uFar * fk; mvPosition = viewMatrix * fw; gl_Position = projectionMatrix * mvPosition; }`);
+}
 export function hazeFog(m, forest = false) {
   m.onBeforeCompile = s => {
+    farMove(s, true);
     if (forest) {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHW;').replace('#include <project_vertex>', '#include <project_vertex>\nvHW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -17,10 +31,11 @@ float hn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return m
     }
     s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', `
 #ifdef USE_FOG
-  { float hf = 0.86 * (1.0 - exp(-max(vFogDepth - 120.0, 0.0) * 0.00042)); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * vec3(0.78, 0.88, 1.06), hf); }
+  { float hf = 0.74 * (1.0 - exp(-max(vFogDepth - 160.0, 0.0) * 0.00030)); float dusk = 1.0 - smoothstep(0.07, 0.30, dot(fogColor, vec3(0.3333))); hf = max(hf, 0.82 * dusk * smoothstep(100.0, 600.0, vFogDepth));      // at night the hills are dark blue shapes against the sky
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * mix(vec3(0.62, 0.76, 0.98), vec3(0.22, 0.32, 0.42), dusk), hf); }
 #endif`);
   };
-  m.customProgramCacheKey = () => 'haze' + forest; return m;
+  m.customProgramCacheKey = () => 'haze' + forest; m.userData.far = m.userData.hills = true; return m;
 }
 
 import { nearFade } from './fx.js';

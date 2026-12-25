@@ -8,6 +8,8 @@ import { krng } from './kit.js';
 import { who, build, FOLK } from './folk.js';
 import { wear, bare, skinOf } from './model.js';
 import { PLAY } from './clips.js';
+import { LIGHT } from './light.js';
+import { EYE } from './sight.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const CROWD_T = { value: 0 };
@@ -28,6 +30,9 @@ export function posed(body, name) {
 const MOVE = { idle: ['listen'], cross: ['wait'], point: ['talk'], wide: ['talk-big'], work: ['sell'], sit: ['sit'], drink: ['sit-drink'], floor: ['sit-floor'], clap: ['clap'], arms: ['cheer'], fist: ['chant'], guitar: ['guitar'], horn: ['trumpet'], drum: ['drum'] };
 const LOWER = new Set(['sit', 'drink', 'floor', 'drive', 'shield']), BEAT = new Set(['clap', 'chant', 'guitar', 'trumpet', 'drum']), ROUND = 8 * 60 / 92, HANDS = new Set(['wait', 'sell', 'sit', 'sit-drink', 'sit-floor', 'clap', 'guitar', 'trumpet', 'drum']), TALKS = new Set(['talk', 'talk-big', 'sell', 'sit', 'chant', 'cheer']);
 const moveOf = pose => { const M = PLAY.now && PLAY.now.m; if (!M) return null; const own = (MOVE[pose] || []).find(n => M[n]); return own ? { n: own, arms: false } : M.stand && !LOWER.has(pose) ? { n: 'stand', arms: pose !== 'idle' } : null; };
+const half = a => { const d = new Uint16Array(a.length); for (let i = 0; i < d.length; i++) d[i] = THREE.DataUtils.toHalfFloat(a[i]); return d; };
+function strip(a, w, h) { const t = new THREE.DataTexture(LIGHT ? half(a) : a, w, h, THREE.RGBAFormat, LIGHT ? THREE.HalfFloatType : THREE.FloatType); t.needsUpdate = true; if (LIGHT) t.onUpdate = gone; return t; }
+function gone(t) { t.image.data = null; }
 function film(b, pose, mv, skeleton, age) {
   const C = PLAY.now, m = C.m[mv.n], beat = BEAT.has(mv.n), step = beat ? 1 : 2, N = Math.round(m.f.length / step), n = skeleton.bones.length, a = new Float32Array(N * n * 12), J = b.J, own = {}, talks = TALKS.has(mv.n), lid = b.F.lid, jaw = b.F.jaw, TAU = Math.PI * 2, W = new THREE.Matrix4();
   posed(b, pose); for (const k in J) if (J[k] && J[k].clone) own[k] = J[k].clone(); const blinks = Math.max(1, Math.round(m.T / 3.1));
@@ -37,7 +42,7 @@ function film(b, pose, mv, skeleton, age) {
     b.F.jaw = talks ? 0.02 + 0.17 * Math.pow(Math.abs(Math.sin(TAU * u * Math.round(m.T * 1.7))), 1.5) * Math.max(0.15, Math.sin(TAU * u * 2 + 0.6)) : jaw; b.write(); b.root.updateMatrixWorld(true);
     skeleton.bones.forEach((o, j) => { const e = W.multiplyMatrices(o.matrixWorld, skeleton.boneInverses[j]).elements, k = (i * n + j) * 12; for (let r = 0; r < 3; r++) { a[k + r * 4] = e[r]; a[k + r * 4 + 1] = e[4 + r]; a[k + r * 4 + 2] = e[8 + r]; a[k + r * 4 + 3] = e[12 + r]; } });
   }
-  b.F.lid = lid; b.F.jaw = jaw; b.F.gx = 0; for (const k in own) J[k].copy(own[k]); if (J.wrF) J.wrF = J.wrB = null; const t = new THREE.DataTexture(a, n * 3, N, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return { t, N, T: beat ? ROUND : m.T, beat };
+  b.F.lid = lid; b.F.jaw = jaw; b.F.gx = 0; for (const k in own) J[k].copy(own[k]); if (J.wrF) J.wrF = J.wrB = null; return { t: strip(a, n * 3, N), N, T: beat ? ROUND : m.T, beat };
 }
 const GRASP = { drumstick: ['hdF', [0, -24.057], [-0.023, -0.076, -0.09], -90], trumpet: ['hdB', [-104, 24.057], [0.079, 0.052, -0.148], 0], cup: ['hdB', [-90, 24.057], [0.084, 0.072, -0.038], 0] };
 function grasp(g, sk, n) {
@@ -103,7 +108,7 @@ export class Crowd {
     return out;
   }
   deal(l, x, y) {
-    const two = l.sets.length > 1, near = [], far = []; l.a.forEach((p, i) => (x === null || !two || Math.hypot(p.x - x, p.y - y) < 15 ? near : far).push(i)); const k = near.join(); if (k === l.k) return; l.k = k;
+    const two = l.sets.length > 1, near = [], far = []; l.a.forEach((p, i) => x !== null && !EYE.sees(p.x, p.y) ? 0 : (x === null || !two || Math.hypot(p.x - x, p.y - y) < 15 ? near : far).push(i)); const k = near.join(); if (k === l.k) return; l.k = k;
     l.sets.forEach((set, s) => { const I = s ? far : near; for (const m of set) { I.forEach((i, n) => { const p = l.a[i]; m.setMatrixAt(n, p.m); const ph = Math.abs(p.x * 3.7 + p.y * 5.1) % 6.283, f = m.userData.film; if (!f) m.geometry.attributes.aB.setXYZ(n, p.amp, (p.x * 3.7 + p.y * 5.1) % 6.283, p.f * 3); else if (f.beat) m.geometry.attributes.aM.setXYZW(n, 0, p.type === 'band' ? 0 : Math.floor(ph * 1.27) / 8 + 0.004 * Math.sin(ph * 9), 1 / f.T, 0); else m.geometry.attributes.aM.setXYZW(n, p.amp, ph / 6.283, (0.92 + 0.025 * ph) / f.T, p.f * 3); }); m.count = I.length; m.visible = I.length > 0; m.instanceMatrix.needsUpdate = true; m.geometry.attributes[m.userData.film ? 'aM' : 'aB'].needsUpdate = true; } });
   }
   buildCode(list, out) {

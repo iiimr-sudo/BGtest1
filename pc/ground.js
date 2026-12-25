@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { once } from './once.js';
+import { pic } from './etc.js';
+import { LIGHT } from './light.js';
 import { field, building, edges } from './touch.js';
 import { nearFade } from './fx.js';
 const crisp = o => { o.traverse(q => { if (q.isMesh) for (const m of [].concat(q.material)) for (const n of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m && m[n]) m[n].anisotropy = innerWidth < 900 ? 2 : n === 'map' ? 16 : 8; }); return o; };
@@ -29,7 +31,7 @@ export async function loadGround(urls, cut = {}) {
   S.forEach((p, i) => { const c = cut[[].concat(urls)[i].split('/').pop()]; if (c) leave(p, c); });
   S.forEach((p, i) => { p.position.set(O[0], O[2], -O[1]); group.add(p); if (i) p.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { m.polygonOffset = true; m.polygonOffsetFactor = -0.3 * i; m.polygonOffsetUnits = -i; } }); }); group.updateMatrixWorld(true);      // where two streets overlap, the newer one always wins: they took turns at the join of Calle 12B and Carrera 1
   group.traverse(o => { if (o.isMesh) o.receiveShadow = o.castShadow = true; });
-  const tris = flat(group, o => { let n = o; while (n && !/^street/.test(n.name)) n = n.parent; return !!n; }), F = field(tris, Q), { x0, y0, x1, y1, W, h, Z, cell, at, plane } = F;
+  const tris = flat(group, o => { let n = o; while (n && !/^street/.test(n.name)) n = n.parent; return !!n; }), F = field(tris, Q), { x0, y0, x1, y1, W, h, cell, at, plane } = F; let Z = F.Z;
   const edge = []; for (let j = 0; j < h; j += 3) for (let i = 0; i < W; i += 3) { const z = Z[j * W + i]; if (z !== z) continue; const f = (a, b) => a < 0 || b < 0 || a >= W || b >= h || Z[b * W + a] !== Z[b * W + a]; if (f(i - 3, j) || f(i + 3, j) || f(i, j - 3) || f(i, j + 3)) edge.push([x0 + i * Q, y0 + j * Q, z]); }
   const shape = (x, y, z, far, inside) => {      // the old ground, every metre
     if (x < x0 - JOIN || x > x1 + JOIN || y < y0 - JOIN || y > y1 + JOIN) return z; let low = NaN; for (let a = -1; a <= 1; a += 0.25) for (let b = -1; b <= 1; b += 0.25) { const q = cell(x + a, y + b); if (q === q && !(low <= q)) low = q; }
@@ -39,7 +41,8 @@ export async function loadGround(urls, cut = {}) {
     if (d < 1.6) { let u = 1e9; for (let a = -1.5; a <= 1.5; a += 0.25) for (let b = -1.5; b <= 1.5; b += 0.25) { const q = a * a + b * b < 2.3 ? cell(x + a, y + b) : NaN; if (q < u) u = q; } if (e[2] - u > 0.9) return Math.min(z, u - DOWN); }
     if (!e || d > JOIN || far(x, y) > 3.5) return z; return z + (e[2] - 0.02 - z) * (1 - ss(0.8, JOIN, d)); };
   const by = (x, y, r = 1.2) => { for (const [a, b] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const q = cell(x + a, y + b); if (q === q) return true; } return false; };
-  return { group, lay: F.lay, by, at, shape, plane, box: [x0, y0, x1, y1], cell, rims: edges(tris, F), tris: tris.reduce((n, P) => n + P.length / 9, 0), cells: Z.reduce((n, q) => n + (q === q ? 1 : 0), 0) };
+  const cells = Z.reduce((n, q) => n + (q === q ? 1 : 0), 0), rims = edges(tris, F); Z = null; F.rest();
+  return { group, lay: F.lay, by, at, shape, plane, box: [x0, y0, x1, y1], cell, rims, tris: tris.reduce((n, P) => n + P.length / 9, 0), cells };
 }
 
 export function apart(root, step = 0.004) {
@@ -58,7 +61,7 @@ export function apart(root, step = 0.004) {
   return moved;
 }
 
-const load = u => once().loadAsync('models/' + u).then(g => crisp(g.scene));
+const load = u => once().loadAsync((LIGHT ? 'models/light/' : 'models/') + u).then(g => crisp(g.scene));
 export async function loadHouses(M, AG) {
   const group = new THREE.Group(), own = new Set(M.gone || []), P = M.places || {}, taken = new Set(Object.values(P).flatMap(p => p.lots));
   for (const u of M.houses) { const g = await load(u), out = []; g.traverse(o => { const m = /^h(\d+)/.exec(o.name || ''); if (m) { own.add(+m[1]); if (taken.has(+m[1])) out.push(o); } else if (o.name && o.parent && o.parent.parent === null && !(M.lot && o.name in M.lot)) out.push(o); });
@@ -69,7 +72,7 @@ export async function loadHouses(M, AG) {
   group.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); return { group, own };
 }
 export async function paintWalls(AH, M) {
-  const group = new THREE.Group(), L = new THREE.TextureLoader(); group.name = 'wall-paintings'; AH.group.updateMatrixWorld(true);
+  const group = new THREE.Group(); group.name = 'wall-paintings'; AH.group.updateMatrixWorld(true);
   for (const w of M.walls || []) { const o = AH.group.getObjectByName(w.on); if (!o) { console.warn('no wall for', w.pic); continue; } const T = flat(o), P = [], U = [], N = [], len = [], [z0, z1] = w.z; let all = 0; for (let i = 1; i < w.path.length; i++) { len.push(Math.hypot(w.path[i][0] - w.path[i - 1][0], w.path[i][1] - w.path[i - 1][1])); all += len[i - 1]; }
     const fit = w.fit || [[0, 0], [all, 1]];      // fit: metres along the wall and where in the picture that is. What has to go goes behind the doors, so what is painted between two of them stays whole
     for (let k = 0, s0 = 0; k < len.length; s0 += len[k++]) { const [ax, ay] = w.path[k], dx = (w.path[k + 1][0] - ax) / len[k], dy = (w.path[k + 1][1] - ay) / len[k], nx = dy, ny = -dx, on = [], bins = new Map();
@@ -79,7 +82,7 @@ export async function paintWalls(AH, M) {
       for (const [face, b] of on) for (let j = 1; j < fit.length; j++) { const [sa, ua] = fit[j - 1], [sb, ub] = fit[j]; let q = face; if (Math.abs(b - best[0]) > 1 || sb <= s0 || sa >= s0 + len[k]) continue; for (const [c, v, g] of [[0, Math.max(0, sa - s0), 1], [0, Math.min(len[k], sb - s0), -1], [1, z0, 1], [1, z1, -1]]) { const r = []; for (let i = 0; i < q.length; i++) { const e = q[i], f = q[(i + 1) % q.length], de = (e[c] - v) * g, df = (f[c] - v) * g; if (de >= 0) r.push(e); if (de * df < 0) { const t = de / (de - df); r.push(e.map((h, j) => h + (f[j] - h) * t)); } } q = r; if (q.length < 3) break; }
         for (let i = 2; i < q.length; i++) for (const e of [q[0], q[i - 1], q[i]]) { const h = e[2] + 0.008; P.push(ax + dx * e[0] + nx * h, e[1], -(ay + dy * e[0] + ny * h)); U.push(ua + (ub - ua) * (s0 + e[0] - sa) / (sb - sa), (e[1] - z0) / (z1 - z0)); N.push(nx, 0, -ny); } } }
     if (!P.length) { console.warn('no wall for', w.pic); continue; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-    const map = await L.loadAsync('models/' + w.pic); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = innerWidth < 900 ? 2 : 16; const m = new THREE.MeshStandardMaterial({ map, roughness: 0.92, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.name = 'painting'; m.onBeforeCompile = s => nearFade(s, 0.35, 1.0); const q = new THREE.Mesh(g, m); q.name = w.pic; q.receiveShadow = true; group.add(q); }
+    const map = await pic(w.pic); map.anisotropy = innerWidth < 900 ? 2 : 16; const m = new THREE.MeshStandardMaterial({ map, roughness: 0.92, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.name = 'painting'; m.onBeforeCompile = s => nearFade(s, 0.35, 1.0); const q = new THREE.Mesh(g, m); q.name = w.pic; q.receiveShadow = true; group.add(q); }
   return group;
 }
 export function arcadeShape(AH, floor, cx, cy, R) {
@@ -165,9 +168,10 @@ export function bury(roots, AG, inside) {
     const keep = []; for (let i = 0; i < n; i += 3) { const a = I ? I.getX(i) : i, b = I ? I.getX(i + 1) : i + 1, c = I ? I.getX(i + 2) : i + 2; if (under[a] && under[b] && under[c]) gone++; else keep.push(a, b, c); } if (keep.length === n) return; by[o.name || o.parent.name || '?'] = (by[o.name || o.parent.name || '?'] || 0) + (n - keep.length) / 3; g.setIndex(keep); }); }
   return { gone, pressed, by };
 }
+const SKIN = {};      // the two pictures, once for all houses
 async function skin(root, AG) {
   const street = (x, y) => { for (const r of [0, 0.4, 0.8, 1.3, 2]) for (let a = 0; a < (r ? 8 : 1); a++) { const z = AG ? AG.cell(x + Math.cos(a * Math.PI / 4) * r, y + Math.sin(a * Math.PI / 4) * r) : NaN; if (z === z) return z; } return NaN; };
-  const T = {}, L = new THREE.TextureLoader(); await Promise.all(['plaster', 'roof'].map(async n => { const t = await L.loadAsync(`models/skin/${n}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; T[n] = t; }));
+  const T = SKIN; if (!T.plaster) await Promise.all(['plaster', 'roof'].map(async n => { const t = await pic(`skin/${n}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = LIGHT ? 2 : 8; T[n] = t; }));
   const done = new Map(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   const glass = m => { if (m.transmission) { m.transmission = 0; m.needsUpdate = true; } return !m.map && (m.userData.glass = m.userData.glass || m.roughness < 0.3 && /vidrio|glass/i.test(m.name)); };
   root.traverse(o => { if (!o.isMesh) return; if (/^(cedro|forja)/i.test(o.material.name)) { o.material.polygonOffset = true; o.material.polygonOffsetFactor = -0.5; o.material.polygonOffsetUnits = -2; }      // frame and wall share the inside of many doors and windows: wood and iron win, or both flicker

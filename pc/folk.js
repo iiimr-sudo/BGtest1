@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { loadModel, drop } from './model.js';
 import { once } from './once.js';
+import { slim } from './light.js';
 export const FOLK = { list: null, dir: 'models/folk/', now: {}, felt: null, hands: null };
 function cup() {
   const g = new THREE.LatheGeometry([[0, -0.085], [0.026, -0.085], [0.036, 0], [0.033, 0], [0.031, -0.018], [0, -0.018]].map(p => new THREE.Vector2(...p)), 14), P = g.attributes.position, c = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const tinto = P.getY(i) > -0.03 && P.getY(i) < -0.001; c.set(tinto ? [0.09, 0.04, 0.02] : [0.82, 0.78, 0.7], i * 3); }
@@ -14,9 +15,10 @@ const GENERAL = ['coffee-woman', 'old-rocker', 'night-nurse', 'dancer', 'barber'
 const NEVER = { mother: ['sit', 'drink', 'concert'] };
 export async function loadFolk(felt, { light = false } = {}) {
   if (!FOLK.list) { const q = new URLSearchParams(location.search).get('folk'); if (q && /^\/[^/]/.test(q)) FOLK.dir = q; try { const r = await fetch(q ? q + 'folk.json' : 'models/folk.json'); FOLK.list = r.ok ? await r.json() : {}; } catch { FOLK.list = {}; } }
-  const hold = loadHands(light), now = {}, jobs = Object.entries(FOLK.list).filter(([, o]) => o[felt ? 'felt' : 'street']).map(([n, o]) => async () => { const f = FOLK.dir + (light ? 'light/' : '') + n + (felt ? '-felt' : ''); try { const [near, far] = await Promise.all([loadModel(f + '.glb'), loadModel(f + '-far.glb').catch(() => null)]); now[n] = { near, far: far || near, sk: o.sk }; } catch (e) { console.error('person', n, e); } });
+  const hold = loadHands(light), now = {}, jobs = Object.entries(FOLK.list).filter(([, o]) => o[felt ? 'felt' : 'street']).map(([n, o]) => async () => { const f = (light ? FOLK.dir.replace(/^models\//, 'models/light/') : FOLK.dir) + n + (felt ? '-felt' : ''); try { const [near, far] = await Promise.all([loadModel(f + '.glb'), loadModel(f + '-far.glb').catch(() => null)]); now[n] = { near, far: far || near, sk: o.sk }; } catch (e) { console.error('person', n, e); } });
   await Promise.all(Array.from({ length: 6 }, async () => { while (jobs.length) await jobs.shift()(); })); await hold; old = FOLK.now; seen = []; FOLK.now = now; FOLK.felt = felt; return Object.keys(now).length;
 }
+export function lighten(keep) { for (const [n, o] of Object.entries(FOLK.now)) for (const g of new Set([o.near, o.far])) if (g.shared && g.shared.size && !(g === o.near && keep.includes(n))) slim(g.scene); }
 let old = {}, seen = [];
 export function tidyFolk() { for (const o of Object.values(old)) { drop(o.near); if (o.far !== o.near) drop(o.far); } old = {}; }
 export function who(type, n = 0, part = null, at = null) {

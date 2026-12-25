@@ -88,7 +88,7 @@ function madeOn(g, m) {
 }
 const CELL = 48;
 export class Kit {
-  constructor(H, { atlas = 2048, local = false } = {}) { this.H = H; this.cells = new Map(); this.AW = atlas; this.sx = 4; this.sy = 4; this.sh = 0; this.cv = null; this.signs = new Map(); this.cols = []; this.ledges = []; this.rails = []; this.lights = []; this.zones = []; this.local = local; this.n = 0; this.layer = ''; this.places = []; }      // layer: what is drawn while it is set ends up in meshes of its own (street.js can hide them)
+  constructor(H, { atlas = 2048, local = false } = {}) { this.H = H; this.cells = new Map(); this.AW = atlas; this.sx = 4; this.sy = 4; this.sh = 0; this.cv = null; this.signs = new Map(); this.cols = []; this.ledges = []; this.walls = []; this.rails = []; this.lights = []; this.zones = []; this.local = local; this.n = 0; this.layer = ''; this.places = []; }      // layer: what is drawn while it is set ends up in meshes of its own (street.js can hide them)
   buf(x, y, mat) { const k = (ALONE[mat] ? mat : SHEET[mat] ? 'sign' : 'all') + '|' + Math.floor(x / CELL) + '|' + Math.floor(y / CELL) + (this.layer ? '|' + this.layer : ''); let b = this.cells.get(k); if (!b) this.cells.set(k, b = new Buf()); return b; }
   put(B, x, y, z, nx, ny, nz, c0, c1, c2, u, v, a, b, hu, hv, k, s, gz) { B.P.push(x, y, z); B.N.push(nx, ny, nz); B.C.push(c0, c1, c2); B.U.push(u, v); B.M.push(a, b, hu, hv); B.K.push(k, s, gz); }
   seed() { return (++this.n * 0.618034) % 1; }

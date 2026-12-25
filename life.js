@@ -2,9 +2,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Body, STYLE } from './body.js';
 import { gait, solvePose } from './rider.js';
+import { PLAY } from './clips.js';
 import { passerby } from './cast.js';
-import { who, build, FOLK } from './folk.js';
+import { who, build, FOLK, TALL } from './folk.js';
 import { wearBoth, bare, detail } from './model.js';
+import { LIGHT } from './light.js';
+import { EYE } from './sight.js';
+const stand = o => o.kind === 'walk' || (o.hx ?? o.x) === undefined ? null : [o.hx ?? o.x, o.hy ?? o.y];      // where somebody stands for good; walkers: nowhere
 
 const BARE = { quality: 0.12, sheet: 32 };      // what hides under a model
 const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -15,10 +19,11 @@ export class Life {
     Object.assign(this, { H, ground, insideBuilding, stairInfo, sfx }); this.group = new THREE.Group(); this.t = 0; this.r = rng(20261221); const r = this.r, [x0, y0, x1, y1] = L.box, P0 = L.spawns[0];
     this.inBox = (x, y, m = 4) => x > x0 + m && x < x1 - m && y > y0 + m && y < y1 - m;
     this.roads = L.roads.filter(o => o.c !== 'steps').map(o => { const pts = [], d = [0]; for (let i = 0; i < o.p.length; i += 2) pts.push([o.p[i], o.p[i + 1]]); for (let i = 1; i < pts.length; i++) d.push(d[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, d, len: d[d.length - 1], w: o.w || 4, road: o.c === 'road', lane: FURN.lanes ? FURN.lanes[L.roads.indexOf(o)] : null }; }).filter(o => o.len > 12);
-    this.clear = (x, y, m) => !insideBuilding(x, y) && !stairInfo(x, y, 0.6) && !RAILS.some(q => q.kind !== 3 && q.kind !== 5 && seg(x, y, q.ax, q.ay, q.bx, q.by) < m) && !LEDGES.some(q => seg(x, y, q.ax, q.ay, q.bx, q.by) < q.w / 2 + m) && [0, 1, 2, 3, 4, 5].every(k => !insideBuilding(x + Math.cos(k * 1.05) * m, y + Math.sin(k * 1.05) * m));
+    this.clear = (x, y, m) => !insideBuilding(x, y) && !stairInfo(x, y, 0.6) && !RAILS.some(q => q.kind !== 3 && q.kind !== 5 && q.kind !== 7 && seg(x, y, q.ax, q.ay, q.bx, q.by) < m) && !LEDGES.some(q => seg(x, y, q.ax, q.ay, q.bx, q.by) < q.w / 2 + m) && [0, 1, 2, 3, 4, 5].every(k => !insideBuilding(x + Math.cos(k * 1.05) * m, y + Math.sin(k * 1.05) * m));
     this.people = []; const nW = LOW ? 7 : 17, nP = LOW ? 4 : 8, opt = { quality: LOW ? 0.42 : 0.5, sheet: LOW ? 256 : 512, shells: 0 };
-    this.opt = opt; const mk = (type, o) => { const spec = passerby(r, type), id = who(type, this.people.length, o.part), b = new Body(id ? { ...spec, ...build(id) } : spec, { ...opt, ...(id ? BARE : null), height: (spec.fem ? 0.90 : 0.96) + r() * 0.09 }); if (id) wearBoth(b, FOLK.now[id].near, FOLK.now[id].far); this.group.add(b.root); const p = { b, spec, type, id, n: this.people.length, E: { hip: V3(0, 0.93, 0), lean: V3(0, 0.5, 0.03), tw: 0, hipTw: 0, fF: V3(0.09, 0.05, 0), fB: V3(-0.09, 0.05, 0), yF: 0.15, yB: -0.15, pF: 0, pB: 0, hF: V3(), hB: V3(), look: 0, nod: 0 }, ph: r() * 3, sp: 1.05 + r() * 0.5, cheer: 0, jump: 0, x: 0, y: 0, z: 0, th: 0, off: 0, seed: r() * 100, v: 0, ...o }; this.people.push(p); return p; };
+    this.opt = opt; const mk = (type, o) => { const spec = passerby(r, type), id = who(type, this.people.length, o.part, stand(o)), b = new Body(id ? { ...spec, ...build(id) } : spec, { ...opt, ...(id ? BARE : null), height: (spec.fem ? 0.90 : 0.96) + r() * 0.09 }); if (TALL[id]) b.root.scale.setScalar(TALL[id]); if (id) wearBoth(b, FOLK.now[id].near, FOLK.now[id].far); return add(b, spec, type, id, o); }; const add = (b, spec, type, id, o) => { this.group.add(b.root); const p = { b, spec, type, id, n: this.people.length, E: { hip: V3(0, 0.93, 0), lean: V3(0, 0.5, 0.03), tw: 0, hipTw: 0, fF: V3(0.09, 0.05, 0), fB: V3(-0.09, 0.05, 0), yF: 0.15, yB: -0.15, pF: 0, pB: 0, hF: V3(), hB: V3(), look: 0, nod: 0 }, ph: r() * 3, sp: 1.05 + r() * 0.5, cheer: 0, jump: 0, x: 0, y: 0, z: 0, th: 0, off: 0, seed: r() * 100, v: 0, ...o }; this.people.push(p); return p; };
     this.npc = (type, x, y, th, part) => mk(type, { part, kind: 'chat', npc: true, hx: x, hy: y, hth: th, x, y, th, bx: x, by: y, z: H(x, y) });      // someone who gives you a job (jobs.js)
+    this.hero = (b, spec, x, y, th) => add(b, spec, 'hero', null, { kind: 'chat', npc: true, hx: x, hy: y, hth: th, x, y, th, bx: x, by: y, z: H(x, y), ph: 0, sp: 1, seed: 3 });      // the skater you were before (swap.js)
     this.driver = (type, part) => { const p = mk(type, { part, kind: 'cart', on: false }); p.b.root.visible = false; return p; };      // sits in a cart (events.js) and is moved from there
     for (let i = 0; i < nW; i++) mk(['student', undefined, undefined, 'ruana', undefined, 'elder', 'student'][i % 7], { kind: 'walk', gone: true });
     const spots = []; for (let k = 0; k < 400 && spots.length < Math.ceil(nP / 2); k++) { const a = r() * TAU, d = 6 + r() * 15, x = P0.x + Math.cos(a) * d, y = P0.y + Math.sin(a) * d; if (!this.clear(x, y, 1.5) || avoid(x, y) || Math.abs(H(x + 1, y) - H(x - 1, y)) > 0.3 || spots.some(s => Math.hypot(s[0] - x, s[1] - y) < 7) || Math.hypot(x - P0.x, y - P0.y) < 5) continue; spots.push([x, y, r() * TAU]); }
@@ -37,12 +42,22 @@ export class Life {
     this.dog = makeDog(); this.group.add(this.dog.g); let dx = P0.x, dy = P0.y; for (let k = 0; k < 200; k++) { const a = r() * TAU, d = 4 + r() * 8, x = P0.x + Math.cos(a) * d, y = P0.y + Math.sin(a) * d; if (this.clear(x, y, 1)) { dx = x; dy = y; break; } } Object.assign(this.dog, { x: dx, y: dy, hx: dx, hy: dy, z: H(dx, dy), th: 0, v: 0, ph: 0, sit: 1, bark: 3, met: false, tr: [] });
     this.near = 0;
   }
-  walkLat(R, s, side) { const o = R.lane; if (!o) return side * (R.w / 2 + 0.75); const h = o.hw[side > 0 ? 1 : 0]; return side * (h[Math.max(0, Math.min(h.length - 1, Math.round(s / R.len * (h.length - 1))))] + 0.62); }      // the middle of the sidewalk
+  walkLat(R, s, side) {
+    const M = (R.walk || (R.walk = [new Map(), new Map()]))[side > 0 ? 1 : 0], i = Math.round(s), v = []; for (let k = -2; k <= 2; k++) { if (!M.has(i + k)) M.set(i + k, this.paved(R, i + k, side)); const q = M.get(i + k); if (q) v.push(q); }
+    if (v.length > 2) return side * v.sort((a, b) => a - b)[v.length >> 1]; const o = R.lane; if (!o) return side * (R.w / 2 + 0.75); const h = o.hw[side > 0 ? 1 : 0]; return side * (h[Math.max(0, Math.min(h.length - 1, Math.round(s / R.len * (h.length - 1))))] + 0.62);
+  }
+  paved(R, s, side) {      // how far from the middle of the road the free part of the sidewalk lies; 0: no kerb here
+    const Z = []; for (let d = 0.4; d < 7; d += 0.1) { const [x, y] = this.at(R, s, side * d); if (this.insideBuilding(x, y)) break; const z = this.H(x, y); Z.push([d, z, this.ground(x, y).z - z > 0.25]); }
+    let k = 2; while (k < Z.length && !(Z[k][1] - Z[k - 2][1] > 0.07 && Z[k][1] - Z[k - 2][1] < 0.3)) k++; if (k >= Z.length) return 0; k++;
+    let a = 0, b = 0, from = -1; for (let i = k; i <= Z.length; i++) { const free = i < Z.length && !Z[i][2] && Math.abs(Z[i][1] - Z[i - 2][1]) < 0.1; if (free && from < 0) from = i; if (!free && from >= 0) { if (b - a < 0.9 && Z[i - 1][0] - Z[from][0] > b - a) { a = Z[from][0]; b = Z[i - 1][0]; } from = -1; } }
+    return b - a < 0.15 ? 0 : Math.min((a + b) / 2, a + 1.1);
+  }
   at(R, s, lat) { s = clamp(s, 0, R.len); let i = 0; while (i < R.d.length - 2 && R.d[i + 1] < s) i++; const [ax, ay] = R.pts[i], [bx, by] = R.pts[i + 1], l = R.d[i + 1] - R.d[i] || 1, t = (s - R.d[i]) / l, ux = (bx - ax) / l, uy = (by - ay) / l; return [ax + (bx - ax) * t - uy * lat, ay + (by - ay) * t + ux * lat, Math.atan2(uy, ux)]; }
+  twin(p, x, y, m) { return p.id ? this.people.find(q => q !== p && q.id === p.id && !q.gone && !q.out && Math.hypot(q.x - x, q.y - y) < m) : null; }      // the same face close by
   place(p, S, first) {                    // put a walker on a street near you, not right in front of the camera
     for (let k = 0; k < 24; k++) {
       const R = this.roads[(this.r() * this.roads.length) | 0], s = this.r() * R.len, side = this.r() < 0.5 ? 1 : -1, lat = R.road ? this.walkLat(R, s, side) : side * R.w * (0.08 + this.r() * 0.26), [x, y, a] = this.at(R, s, lat), d = Math.hypot(x - S.x, y - S.y);
-      if (d < (first ? 9 : 34) || d > 78 || !this.inBox(x, y) || this.insideBuilding(x, y)) continue; const ahead = Math.abs(wrap(Math.atan2(y - S.y, x - S.x) - S.th)); if (!first && ahead < 0.9 && d < 48) continue;
+      if (d < (first ? 9 : 34) || d > 78 || !this.inBox(x, y) || this.insideBuilding(x, y) || this.twin(p, x, y, 26)) continue; const ahead = Math.abs(wrap(Math.atan2(y - S.y, x - S.x) - S.th)); if (!first && ahead < 0.9 && d < 48) continue;
       if (this.stairInfo(x, y, 1) && this.r() < 0.6) continue; Object.assign(p, { R, s, lat, l0: lat, dir: this.r() < 0.5 ? 1 : -1, x, y, z: this.H(x, y), th: a, gone: false, off: 0, lost: 0 }); return true;
     } return false;
   }
@@ -51,28 +66,33 @@ export class Life {
     this.t += dt; const t = this.t, first = !this.started; this.started = true; let calls = 0;
     const vx = S.air ? S.vx : Math.cos(S.th) * (S.v || 0), vy = S.air ? S.vy : Math.sin(S.th) * (S.v || 0);
     for (const p of this.people) {
+      if (p.kind === 'run' && p.out) { p.b.root.visible = false; continue; }
       if (p.kind === 'cart') { this.drive(p, dt, S, t); continue; }
       if (p.gone || (p.kind === 'walk' && Math.hypot(p.x - S.x, p.y - S.y) > 86)) { if (!this.place(p, S, first)) { p.gone = true; p.b.root.visible = false; continue; } }
-      const dx = p.x - S.x, dy = p.y - S.y, d = Math.hypot(dx, dy), vis = d < 80; p.b.root.visible = vis; if (!vis && p.kind === 'chat') continue;
+      if (p.kind === 'walk' && p.id && ((p.tw = (p.tw || 0) - dt) <= 0)) {      // two with the same face never walk side by side: out of sight one goes somewhere else, in sight they part
+        p.tw = 0.8; const q = this.twin(p, p.x, p.y, 14); if (q) { const far = Math.hypot(p.x - S.x, p.y - S.y), off = Math.abs(wrap(Math.atan2(p.y - S.y, p.x - S.x) - S.th)) > 1.2; if (far > 34 || (off && far > 12)) { if (!this.place(p, S, first)) { p.gone = true; p.b.root.visible = false; continue; } } else if (p.R) { const [ax, ay] = this.at(p.R, p.s + p.dir * 2, p.lat), h = Math.hypot(ax - q.x, ay - q.y), n = Math.hypot(p.x - q.x, p.y - q.y); if (h < n && (q.kind !== 'walk' || q.n < p.n)) { p.dir *= -1; p.tw = 4; } } }
+      }
+      const dx = p.x - S.x, dy = p.y - S.y, d = Math.hypot(dx, dy), vis = (this.eye ? Math.hypot(p.x - this.eye.x, p.y - this.eye.y) : d) < 80 && !p.out && !(camera && Math.hypot(p.x - camera.position.x, p.y + camera.position.z) < 1.35 && Math.abs(p.z + 1 - camera.position.y) < 1.6); /* nobody's head in the picture */ p.b.root.visible = vis; if (!vis && p.kind === 'chat') continue;
       let v = 0, th = p.th;
       const close = (vx * dx + vy * dy) / (moving + 0.01), miss = Math.abs(-vy * dx + vx * dy) / (moving + 0.01); let dodge = 0;
       if (Math.abs(p.z + 0.5 - S.z) < 2 && moving > 2 && close > -0.3 && close < 1 + moving * 0.7 && miss < 1.0) dodge = Math.sign(-vy * dx + vx * dy) || 1; if (dodge && !p.scare) { p.scare = 1; p.jump = 0.45; } p.scare = Math.max(0, (p.scare || 0) - dt * 0.8);
       if (p.kind === 'walk') {
         const R = p.R, look = p.s + p.dir * 1.1; v = p.sp * (p.cheer > 0 ? 0 : 1) * (dodge ? 0.3 : 1) * (1 + 0.85 * (this.wet || 0));
         if (look < 0.3 || look > R.len - 0.3) { const [ex, ey] = p.dir > 0 ? R.pts[R.pts.length - 1] : R.pts[0], opt = this.roads.filter(q => q !== R && (Math.hypot(q.pts[0][0] - ex, q.pts[0][1] - ey) < 4 || Math.hypot(q.pts[q.pts.length - 1][0] - ex, q.pts[q.pts.length - 1][1] - ey) < 4)); if (opt.length && Math.random() < 0.85) { const q = opt[(Math.random() * opt.length) | 0], st = Math.hypot(q.pts[0][0] - ex, q.pts[0][1] - ey) < 4; p.R = q; p.s = st ? 0.4 : q.len - 0.4; p.dir = st ? 1 : -1; p.l0 = q.road ? this.walkLat(q, p.s, Math.sign(p.lat || 1)) : Math.sign(p.lat || 1) * q.w * 0.25; } else p.dir = -p.dir; }
+        if (this.shut) { const [ax, ay] = this.at(p.R, p.s + p.dir * 1.7, p.lat); if (this.shut(p.x, p.y, ax, ay)) p.dir = -p.dir; }      // a shut gate ahead (gate.js): turn round
         p.s += p.dir * v * dt; if (R.road) p.l0 = this.walkLat(R, p.s, Math.sign(p.l0 || 1)); let want = p.l0; const [tx, ty] = this.at(p.R, p.s + p.dir * 1.4, want + Math.sign(want) * 0.35); if (this.insideBuilding(tx, ty)) want *= 0.35; else { const [qx, qy] = this.at(p.R, p.s + p.dir * 1.3, want), g = this.ground(qx, qy); if (g.z - this.H(qx, qy) > 0.32 && !this.stairInfo(qx, qy, 0.2)) want *= 0.2; }
         p.lat += (want - p.lat) * Math.min(1, dt * 1.6); let [nx, ny, a] = this.at(p.R, p.s, p.lat); if (this.insideBuilding(nx, ny)) { if (Math.abs(p.lat) > 0.3) p.lat *= 0.6; else { p.dir = -p.dir; p.s += p.dir * 0.7; } [nx, ny, a] = this.at(p.R, p.s, p.lat); if (this.insideBuilding(nx, ny) && ++p.lost > 40) p.gone = true; } else p.lost = 0; const ox = p.off * Math.cos(p.offA || 0), oy = p.off * Math.sin(p.offA || 0); th = v > 0.05 ? Math.atan2(ny + oy - p.y, nx + ox - p.x) : p.th; if (v > 0.05 && Math.hypot(nx + ox - p.x, ny + oy - p.y) < 0.002) th = p.dir > 0 ? a : a + Math.PI; p.bx = nx; p.by = ny;
-      } else { p.bx = p.hx; p.by = p.hy; th = p.hth; }
-      let busy = false; if (this.bus && Math.abs(p.bx - this.bus.x) + Math.abs(p.by - this.bus.y) < 26) {      // and out of the way of the chiva, to whichever side is nearer
-        const B = this.bus, [f, l] = B.local(p.bx, p.by), side = p.bs || Math.sign(l) || 1; if (f > -5.2 && f < 6.5 + B.v * 1.6 && Math.abs(l) < 2.3) { const need = 2.35 - side * l; p.bs = side; if (B.v > 0.5 || f < 5.2) { p.offA = B.th + side * Math.PI / 2; p.off = Math.min(need, p.off + dt * 2.6); busy = true; } if (p.kind === 'walk') p.s -= p.dir * v * dt; } else p.bs = 0;
+      } else { p.bx = p.hx; p.by = p.hy; th = p.hth; if (p.kind === 'run') { v = p.rv; dodge = 0; } }      // run: police and thieves, moved from their own files
+      let busy = false; const car = this.car && Math.abs(p.bx - this.car.x) + Math.abs(p.by - this.car.y) < 13 ? this.car : this.bus; if (car && p.kind !== 'run' && Math.abs(p.bx - car.x) + Math.abs(p.by - car.y) < 26) {      // and out of the way of the chiva, to whichever side is nearer
+        const B = car, [f, l] = B.local(p.bx, p.by), side = p.bs || Math.sign(l) || 1; if (f > -5.2 && f < 6.5 + B.v * 1.6 && Math.abs(l) < 2.3) { const need = 2.35 - side * l; p.bs = side; if (B.v > 0.5 || f < 5.2) { p.offA = B.th + side * Math.PI / 2; p.off = Math.min(need, p.off + dt * 2.6); busy = true; } if (p.kind === 'walk') p.s -= p.dir * v * dt; } else p.bs = 0;
       }
       if (busy) dodge = 0; else if (dodge) { p.offA = Math.atan2(vy, vx) + dodge * Math.PI / 2; p.off = Math.min(1.5, p.off + dt * 5); } else p.off *= Math.exp(-dt * 0.9);
-      if (Math.abs(p.z + 0.5 - S.z) < 1.8 && d < 0.6 && d > 0.01) { p.off = Math.min(1.6, p.off + (0.6 - d)); p.offA = Math.atan2(dy, dx); }
+      if (p.kind !== 'run' && Math.abs(p.z + 0.5 - S.z) < 1.8 && d < 0.6 && d > 0.01) { p.off = Math.min(1.6, p.off + (0.6 - d)); p.offA = Math.atan2(dy, dx); }
       let px = p.bx + Math.cos(p.offA || 0) * p.off, py = p.by + Math.sin(p.offA || 0) * p.off; if (this.insideBuilding(px, py)) { px = p.bx; py = p.by; } p.x = px; p.y = py;
-      const watch = p.cheer > 0 || (p.npc && d < 9) || (d < 13 && (moving > 3 || p.scare > 0)); if (p.cheer > 0) { p.cheer -= dt; th = Math.atan2(-dy, -dx); } else if (p.scare > 0.4) th = Math.atan2(-dy, -dx);
+      const watch = p.kind !== 'run' && (p.cheer > 0 || (p.npc && d < 9) || (d < 13 && (moving > 3 || p.scare > 0))); if (p.cheer > 0) { p.cheer -= dt; th = Math.atan2(-dy, -dx); } else if (p.scare > 0.4) th = Math.atan2(-dy, -dx);
       p.th += wrap(th - p.th) * Math.min(1, dt * 7); p.v += (v - p.v) * Math.min(1, dt * 6);
-      const g = this.ground(p.x, p.y), hz = this.H(p.x, p.y), gz = g.roof >= 0 || g.z - hz > 1.2 ? hz : g.z; p.z += (gz - p.z) * Math.min(1, dt * 12);
-      if (!vis) continue; p.skip = ((p.skip || 0) + 1) % (d > 45 ? 4 : d > 25 ? 2 : 1); p.ph += p.v * dt * 0.74; if (p.jump > 0) p.jump -= dt;
+      const g = this.ground(p.x, p.y), hz = this.H(p.x, p.y), gz = !p.up && (g.roof >= 0 || g.z - hz > 1.2) ? hz : g.z; /* up: they stand on a roof (stories.js) */ p.z += (gz - p.z) * Math.min(1, dt * 12);
+      if (!vis) continue; p.skip = ((p.skip || 0) + 1) % (d > 45 ? 4 : d > 25 ? 2 : 1); p.since = (p.since || 0) + dt; p.far = d > 45; p.ph += (PLAY.now ? PLAY.now.paceOf(p, p.v) : p.v * 0.74) * dt; if (p.jump > 0) p.jump -= dt;
       p.b.root.position.set(p.x, p.z + (p.jump > 0 ? 0.16 * Math.sin(Math.PI * p.jump / 0.45) : 0), -p.y); p.b.root.rotation.y = p.th + Math.PI / 2; p.b.mesh.castShadow = d < 40; if (p.b.model) detail(p.b, d); else if (p.b.fuzz) p.b.fuzz.visible = d < 9;
       if (p.skip === 0) { this.pose(p, dt, watch ? wrap(Math.atan2(-dy, -dx) - p.th) : null, t); calls++; }
     }
@@ -87,7 +107,8 @@ export class Life {
     else if (p.kind === 'chat') { const g = Math.max(0, Math.sin(q * 0.55 + p.seed)); this.hand(p, 1, 0.05, -0.46 + 0.24 * g, 0.06 + 0.22 * g + 0.05 * Math.sin(q * 4) * g); this.hand(p, -1, 0.04, -0.46, 0.05); }
     else { this.hand(p, 1, 0.045, -0.47, 0.05 - sw * 0.2 * a); this.hand(p, -1, 0.045, -0.47, 0.05 + sw * 0.2 * a); }
     if (p.umb && this.wet > 0.05 && p.scare <= 0.35 && p.cheer <= 0) this.hand(p, 1, -0.05, -0.10, 0.16);      // holding an umbrella
-    if (p.b.alive) this.face(p, dt, look, t); solvePose(p.b, E);
+    const C = PLAY.now, h = Math.min(0.1, p.since || dt); p.since = 0; if (p.b.alive) this.face(p, dt, look, t); if (!C) return solvePose(p.b, E);
+    solvePose(p.b, E, 0, null, true); if (!C.street(p, p.v, h, !p.far && p.cheer <= 0 && p.scare <= 0.35 && !(p.umb && this.wet > 0.05), p.cheer > 0 ? 'cheer' : p.act ? p.act : p.kind !== 'chat' ? '' : p.talk ? (p.seed % 2 < 1 ? 'talk-big' : 'talk') : !p.npc && Math.sin((t + p.seed) * 0.55 + p.seed) > 0.1 ? 'talk' : 'listen')) p.b.write();
   }
   drive(p, dt, S, t) {                    // knees up, rope in both hands, leaning into the bend
     const q = p.seat, d = q ? Math.hypot(q.x - S.x, q.y - S.y) : 1e9; p.b.root.visible = p.on && !!q && d < 110; if (!p.b.root.visible) return; const E = p.E, w = Math.min(1, q.v / 9), b = 0.012 * Math.sin(t * 31 + p.seed) * w; p.x = q.x; p.y = q.y; p.z = q.z; p.th = q.th; E.hip.set(0, 0.27 + b, -0.24); E.hipTw = 0; E.tw = -q.turn * 0.4; E.lean.set(q.turn * 0.16, 0.5, 0.02 + 0.13 * w); E.fF.set(0.17, 0.19, 0.50); E.fB.set(-0.17, 0.19, 0.50); E.pF = E.pB = -0.5; E.yF = 0.1; E.yB = -0.1; E.look += (clamp(wrap(Math.atan2(S.y - q.y, S.x - q.x) - q.th), -0.9, 0.9) * (d < 7 ? 1 : 0) - E.look) * 0.08; E.nod = 0.02; this.hand(p, 1, -0.10, -0.30 - q.turn * 0.12, 0.36 + q.turn * 0.1); this.hand(p, -1, -0.10, -0.30 + q.turn * 0.12, 0.36 - q.turn * 0.1);
@@ -95,13 +116,15 @@ export class Life {
   }
   face(p, dt, look, t) {
     const q = t + p.seed, turn = p.kind === 'chat' && !p.npc && p.cheer <= 0 && Math.sin(q * 0.55 + p.seed) > 0.1; p.ft = (p.ft || 0) + dt; if (p.ft < 0.034 && !p.talk) return; const h = Math.min(0.1, p.ft); p.ft = 0;
+    const beetle = p.b.model && p.b.model.near && p.b.model.near[0].morphTargetInfluences; if (beetle && beetle.length === 2) { const w = look === null ? 0.7 * Math.sin(q * 0.6) * Math.sin(q * 0.23) : clamp(look * 1.3), k = 1 - Math.exp(-h * 9); beetle[0] += (Math.max(0, w) - beetle[0]) * k; beetle[1] += (Math.max(0, -w) - beetle[1]) * k; }      // Marleny's beetle watches you
     STYLE.rag.animateFace(p.b, h, { talk: p.talk || turn ? 1 : 0, happy: p.cheer > 0 ? 0.7 + 0.5 * Math.abs(Math.sin(q * 7)) : p.npc ? 0.25 : 0, shout: p.scare > 0.35 ? 0.7 : 0, wide: p.scare > 0.35 ? 1 : p.cheer > 0 ? 0.4 : 0, look: look === null ? null : [clamp(look - p.E.look, -0.5, 0.5), 0], az: 6 * Math.sin(TAU * 2 * p.ph) * clamp(p.v), ax: 3 * Math.sin(TAU * p.ph) * clamp(p.v), ay: p.cheer > 0 ? 9 * Math.sin(q * 15) : 0, ...(p.scare > 0.35 ? { hF: 'splay', hB: 'splay' } : p.cheer > 0 ? (p.seed % 2 < 1 ? { hF: 'fist', hB: 'fist' } : { hF: 'flat', hB: 'flat' }) : p.talk || turn ? { hF: Math.sin(q * 1.9) > 0 ? 'open' : 'hold', hB: Math.sin(q * 1.3 + 1) > 0.3 ? 'open' : 'relax' } : {}) });
   }
-  restyle() { for (const p of this.people) { const b = p.b, id = p.id = who(p.type, p.n, p.part); bare(b); Object.assign(b, id ? BARE : { quality: this.opt.quality, sheet: this.opt.sheet }); b.dress(id ? { ...p.spec, ...build(id) } : p.spec); if (id) wearBoth(b, FOLK.now[id].near, FOLK.now[id].far); } }
+  restyle() { for (const p of this.people) { if (p.type === 'hero') continue; const b = p.b, id = p.id = who(p.type, p.n, p.part, stand(p)); bare(b); Object.assign(b, id ? BARE : { quality: this.opt.quality, sheet: this.opt.sheet }); b.dress(id ? { ...p.spec, ...build(id) } : p.spec); if (id) wearBoth(b, FOLK.now[id].near, FOLK.now[id].far); } }
   pigeons(dt, S, moving) {
     const M = mM, Q = qQ, P = vP, Sc = vS, t = this.t; let flap = false;
     for (const h of this.homes) { const d = Math.hypot(h.x - S.x, h.y - S.y); if (!h.up && (h.boo || (d < 3.4 + moving * 0.32 && moving > 1.2 && S.z < this.H(h.x, h.y) + 3))) { h.boo = false; h.up = true; h.t = 5.5 + Math.random() * 3; flap = d < 14; for (const b of this.birds) if (b.h === h) { const a = Math.atan2(b.y - S.y, b.x - S.x) + (Math.random() - 0.5) * 1.5, v = 3 + Math.random() * 2.4; b.fly = 0.001 + Math.random() * 0.22; b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.vz = 3.2 + Math.random() * 2; } } else if (h.up && (h.t -= dt) < 0 && d > 9) h.up = false; }
     if (flap) this.sfx.flap();
+    if (LIGHT && this.hers) for (const q of this.hers) q.count = 0;      // a phone draws only the ones close by
     this.birds.forEach((b, i) => {
       let wing = 0, pitch = 0;
       if (b.fly > 0) {
@@ -111,11 +134,11 @@ export class Life {
         b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.th = Math.atan2(b.vy, b.vx); wing = Math.sin((t + b.ph) * 38) * 0.95; pitch = clamp(b.vz * 0.09, -0.4, 0.5);
       } else { const q = Math.sin(t * 0.9 + b.ph), w = Math.sin(t * 5 + b.ph * 3); if (q > 0.55) { const nx = b.x + Math.cos(b.th) * dt * 0.28, ny = b.y + Math.sin(b.th) * dt * 0.28; if (Math.hypot(nx - b.h.x, ny - b.h.y) < 2.4) { b.x = nx; b.y = ny; } else b.th += 2.2; b.gx = b.x; b.gy = b.y; } else if (q < -0.2) pitch = -0.55 * Math.max(0, w); else b.th += Math.sin(t * 0.7 + b.ph * 5) * dt * 0.8; }
       Q.setFromAxisAngle(UP, b.th).multiply(q2.setFromAxisAngle(ZA, pitch));
-      if (this.hers) { P.set(b.x, b.z, -b.y); const up = b.fly > 0, [s, f] = this.hers; s.setMatrixAt(i, M.compose(P, Q, Sc.setScalar(up ? 1e-4 : b.s * 1.08))); f.setMatrixAt(i, M.compose(P, Q, Sc.setScalar(up ? b.s * 1.08 : 1e-4))); f.geometry.attributes.aFlap.setX(i, wing); return; }
+      if (this.hers) { P.set(b.x, b.z, -b.y); const up = b.fly > 0, [s, f] = this.hers; if (LIGHT) { if (Math.hypot(b.x - S.x, b.y - S.y) > 60 || !EYE.sees(b.x, b.y)) return; const q = up ? f : s, k = q.count++; q.setMatrixAt(k, M.compose(P, Q, Sc.setScalar(b.s * 1.08))); q.setColorAt(k, b.col); if (up) f.geometry.attributes.aFlap.setX(k, wing); return; } s.setMatrixAt(i, M.compose(P, Q, Sc.setScalar(up ? 1e-4 : b.s * 1.08))); f.setMatrixAt(i, M.compose(P, Q, Sc.setScalar(up ? b.s * 1.08 : 1e-4))); f.geometry.attributes.aFlap.setX(i, wing); return; }
       Sc.setScalar(b.s * 1.25); P.set(b.x, b.z, -b.y); this.bB.setMatrixAt(i, M.compose(P, Q, Sc));
       for (const s of [0, 1]) { const m2 = b.fly > 0 ? 1 : 0.001; qW.copy(Q).multiply(q2.setFromAxisAngle(XA, (s ? 1 : -1) * wing)); P.set(0.0, 0.13, (s ? -1 : 1) * 0.035).multiplyScalar(b.s * 1.25).applyQuaternion(Q); P.x += b.x; P.y += b.z; P.z -= b.y; Sc.setScalar(b.s * 1.25 * m2); this.bW[s].setMatrixAt(i, M.compose(P, qW, Sc)); }
     });
-    if (this.hers) { for (const q of this.hers) q.instanceMatrix.needsUpdate = true; this.hers[1].geometry.attributes.aFlap.needsUpdate = true; return; }
+    if (this.hers) { for (const q of this.hers) { q.instanceMatrix.needsUpdate = true; if (LIGHT) q.instanceColor.needsUpdate = true; } this.hers[1].geometry.attributes.aFlap.needsUpdate = true; return; }
     this.bB.instanceMatrix.needsUpdate = this.bW[0].instanceMatrix.needsUpdate = this.bW[1].instanceMatrix.needsUpdate = true;
   }
   dogStep(dt, S, moving) {
@@ -148,7 +171,7 @@ export function animals(life, o) {
   if (o.pigeon && o['pigeon-flying']) { const n = Math.max(1, life.birds.length), im = (g, m) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.castShadow = true; life.group.add(q); return q; }, [gs, ms] = geo(o.pigeon), [gf, mf0] = geo(o['pigeon-flying']), mf = mf0.clone(); mf.userData = { body: true, key: 'flap' };
     gf.setAttribute('aFlap', new THREE.InstancedBufferAttribute(new Float32Array(n), 1)); mf.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFlap;').replace('#include <begin_vertex>', `#include <begin_vertex>
 { float wl = max(abs(transformed.z) - 0.035, 0.0), wa = aFlap * (0.75 + wl * 1.6); transformed.y += sin(wa) * wl; transformed.z = sign(transformed.z) * (min(abs(transformed.z), 0.035) + cos(wa) * wl); }`); };
-    if (life.hers) for (const q of life.hers) { life.group.remove(q); q.dispose(); } const c = new THREE.Color(); life.hers = [im(gs, ms), im(gf, mf)]; life.birds.forEach((b, i) => { c.set(b.c < 0.65 ? 0xffffff : b.c < 0.85 ? 0xe2d6c8 : 0xb4b8c0); for (const q of life.hers) q.setColorAt(i, c); }); life.bB.visible = life.bW[0].visible = life.bW[1].visible = false; }
+    if (life.hers) for (const q of life.hers) { life.group.remove(q); q.dispose(); } const c = new THREE.Color(); life.hers = [im(gs, ms), im(gf, mf)]; life.birds.forEach((b, i) => { c.set(b.c < 0.65 ? 0xffffff : b.c < 0.85 ? 0xe2d6c8 : 0xb4b8c0); b.col = c.clone(); for (const q of life.hers) q.setColorAt(i, c); }); life.bB.visible = life.bW[0].visible = life.bW[1].visible = false; }
 }
 const seg = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1, t = clamp(((px - ax) * dx + (py - ay) * dy) / l); return Math.hypot(px - ax - dx * t, py - ay - dy * t); };
 const UP = V3(0, 1, 0), XA = V3(1, 0, 0), ZA = V3(0, 0, 1), mM = new THREE.Matrix4(), qQ = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qW = new THREE.Quaternion(), vP = V3(), vS = V3();

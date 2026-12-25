@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FOUNTAIN } from './real.js';
 import { LAMP, lampify } from './night.js';
+import { LIGHT } from './light.js';
+import { EYE } from './sight.js';
 
 const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), $ = id => document.getElementById(id), KEY = 'bogota-skate-cosas';
 const rng = s => { let a = (s * 2654435761) >>> 0 || 1; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -69,7 +71,7 @@ export class Barrio {
   inst(g, m, n, shadow = true) { const w = new THREE.Group(), add = (gg, mm) => { const o = new THREE.InstancedMesh(gg, mm, n); o.frustumCulled = false; o.castShadow = shadow; o.receiveShadow = true; w.add(o); }; if (g.isBufferGeometry) add(g, m); else { g.updateMatrixWorld(true); g.traverse(o => { if (o.isMesh) add(o.geometry.clone().applyMatrix4(o.matrixWorld), o.material); }); } w.set = (i, M) => { for (const o of w.children) { o.setMatrixAt(i, M); o.instanceMatrix.needsUpdate = true; } }; w.n = c => { for (const o of w.children) o.count = c; }; return w; }
   padDraw() {
     const M = this.M || (this.M = new THREE.Matrix4()), Z = new THREE.Matrix4().makeScale(0, 0, 0), up = new THREE.Vector3(0, 1, 0), nv = new THREE.Vector3(), e = new THREE.Quaternion(), P = new THREE.Vector3(), Q = new THREE.Vector3(), N1 = new THREE.Vector3(1.15, 1, 1.15);
-    this.pads.forEach((p, i) => { if (p.st === 1) { const k = clamp(p.T / p.D), c = this.cart; P.set(c.x + (p.x - c.x) * k, c.z + 1 + (p.z - c.z - 1) * k + 4 * p.h * k * (1 - k), -(c.y + (p.y - c.y) * k)); p.q.setFromAxisAngle(nv.set(Math.sin(p.a), 0.3, Math.cos(p.a)).normalize(), p.T * 7); p.at = P.clone(); Q.setScalar(1.15 + 1.5 * Math.sin(Math.PI * Math.min(1, k * 1.02))); } else { P.set(p.x, p.z + 0.005, -p.y); p.q.setFromUnitVectors(up, nv.set(p.nx, 1, p.ny).normalize()).multiply(e.setFromAxisAngle(up, p.a)); } M.compose(P, p.q, p.st === 1 ? Q : N1); this.mLive.set(i, (p.st === 1 && p.T > 0) || p.st === 2 ? M : Z); this.mBurnt.set(i, p.st === 3 ? M : Z); });
+    this.pads.forEach((p, i) => { if (p.st === 1) { const k = clamp(p.T / p.D), c = this.cart; P.set(c.x + (p.x - c.x) * k, c.z + 1 + (p.z - c.z - 1) * k + 4 * p.h * k * (1 - k), -(c.y + (p.y - c.y) * k)); p.q.setFromAxisAngle(nv.set(Math.sin(p.a), 0.3, Math.cos(p.a)).normalize(), p.T * 7); p.at = P.clone(); Q.setScalar(1.15 + 1.5 * Math.sin(Math.PI * Math.min(1, k * 1.02))); } else { P.set(p.x, p.z + 0.005, -p.y); p.q.setFromUnitVectors(up, nv.set(p.nx, 1, p.ny).normalize()).multiply(e.setFromAxisAngle(up, p.a)); } M.compose(P, p.q, p.st === 1 ? Q : N1); this.mLive.set(i, (p.st === 1 && p.T > 0) || p.st === 2 ? M : Z); this.mBurnt.set(i, p.st === 3 ? M : Z); }); this.mLive.visible = this.pads.some(p => p.st === 1 || p.st === 2); this.mBurnt.visible = this.pads.some(p => p.st === 3);
   }
   get left() { return this.pads.filter(p => p.st === 1 || p.st === 2).length; }
   wagon() {
@@ -230,7 +232,7 @@ export class Barrio {
     if (o['orange-crate']) this.crates(o['orange-crate']); lampify(this.group);
   }
   update(dt, playing, moving, camera) {
-    this.play = playing; this.t += dt; const S = this.S, life = this.life; this.mechaStep(dt); this.orangeStep(dt); this.rainStep(dt, camera); this.darkStep(dt); this.flyStep(dt, moving); this.carStep(dt); if (!playing) return;
+    this.play = playing; this.t += dt; const S = this.S, life = this.life; if (LIGHT && this.truck && this.truck.site) { const c = this.truck.site.P(0, this.truck.site.mid), on = Math.hypot(c[0] - S.x, c[1] - S.y) < 70 && EYE.sees(...c); for (const w of [this.mHe, this.mCr]) if (w) w.visible = on; } this.mechaStep(dt); this.orangeStep(dt); this.rainStep(dt, camera); this.darkStep(dt); this.flyStep(dt, moving); this.carStep(dt); if (!playing) return;
     if (life.dog.met) this.find('panela'); if (S.air && S.bailT <= 0 && Math.hypot(S.x - FOUNTAIN[0], S.y - FOUNTAIN[1]) < 0.9) this.find('chorro'); if (S.calm && S.air) this.find('calma'); if (this.rang) this.find('campana'); if (this.sky && !S.air && !S.hook && this.sky.patio(S.x, S.y) && S.z - this.H(S.x, S.y) < 0.6 && this.solid(S.x, S.y)) this.find('patio'); for (const h of life.homes) { if (h.up && !this.birdUp.has(h)) { this.birdUp.add(h); if (Math.hypot(h.x - S.x, h.y - S.y) < 14 && this.birdUp.size >= 4) this.find('palomas'); } }
   }
 }

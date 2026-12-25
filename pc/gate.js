@@ -4,7 +4,7 @@ export class Gate {
     Object.assign(this, o); this.k = 0; this.v = 0; this.want = 0; this.told = false; this.parts = []; this.paint = []; const { AH, M, segOwn, segTop, ringGrid, XWALLS } = o;
     const L = LEAF.map(n => AH.group.getObjectByName(n)); if (L.some(q => !q) || !M.lot || !(LEAF[0] in M.lot)) { this.none = true; return; }
     const at = L.map(q => { const p = q.getWorldPosition(q.position.clone()); return [p.x, -p.z]; }); this.at = at; this.mid = [(at[0][0] + at[1][0]) / 2, (at[0][1] + at[1][1]) / 2];
-    const lots = LEAF.map(n => M.lot[n]); this.leaves = L.map((q, i) => { const a = at[i], b = at[1 - i]; return { o: q, turn: wrap(IN - Math.atan2(b[1] - a[1], b[0] - a[0])) }; });
+    const lots = LEAF.map(n => M.lot[n]); L.forEach(q => q.traverse(o => { o.userData.moving = true; })); this.leaves = L.map((q, i) => { const a = at[i], b = at[1 - i]; return { o: q, turn: wrap(IN - Math.atan2(b[1] - a[1], b[0] - a[0])) }; });
     this.nx = -(at[0][1] - at[1][1]); this.ny = at[0][0] - at[1][0]; const l = Math.hypot(this.nx, this.ny); this.nx /= l; this.ny /= l;      // towards the crossing
     this.segs = []; segOwn.forEach((s, e) => { if (lots.includes(s)) this.segs.push([e, segTop.get(e)]); }); this.rings = lots; this.cells = [...ringGrid].filter(([, a]) => a.some(i => lots.includes(i))).map(([k]) => k);
     this.ride = XWALLS.filter(w => [[w.ax, w.ay], [w.bx, w.by]].every(p => Math.hypot(p[0] - this.mid[0], p[1] - this.mid[1]) < 2.6 && Math.abs(this.off(p[0], p[1])) < 0.35)); for (const w of this.ride) w.far = 1.7;      // the gate stands back from the line you ride: it takes you from further away than other walls

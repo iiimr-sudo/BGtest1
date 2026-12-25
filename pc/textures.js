@@ -197,7 +197,7 @@ export const GROUND = { asphalt: [0, 4], bricks: [1, 3.2], pavers: [2, 3], sidew
 const fitTo = (c, N, gain = 1) => { if (c.width === N && c.height === N && gain === 1) return c; const o = canvas(N), g = o.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; if (gain !== 1) g.filter = `brightness(${gain})`; g.drawImage(c, 0, 0, N, N); return o; };
 const same = (P, n) => P[n] ? P[n].url + '|' + (P[n].tone || '') : '';      // which picture is on a surface
 function groundLayers(cs, P, LOW) {
-  const names = Object.keys(GROUND), N = !LOW && names.some(k => P[k]) ? 1024 : 512, n = cs.length, size = names.map(k => P[k] ? P[k].m : GROUND[k][1]), kept = new Map(), on = names.map(k => same(P, k));
+  const names = Object.keys(GROUND), N = LIGHT ? 256 : !LOW && names.some(k => P[k]) ? 1024 : 512, n = cs.length, size = names.map(k => P[k] ? P[k].m : GROUND[k][1]), kept = new Map(), on = names.map(k => same(P, k));
   const layer = (i, P) => { const [c, k, rough] = cs[i], p = P[names[i]], a = p ? fitTo(p.c, N, p.gain) : fitTo(c, N); return [a.getContext('2d').getImageData(0, 0, N, N).data, normalsOf(soften(lumOf(a), N), N, p ? p.relief ?? 3 : k * N / 512, rough)]; };
   let col = new Uint8Array(N * N * 4 * n), nor = new Uint8Array(N * N * 4 * n);
   const put = (i, [a, b]) => { col.set(a, N * N * 4 * i); nor.set(b, N * N * 4 * i); }; cs.forEach((_, i) => put(i, layer(i, P)));

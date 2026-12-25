@@ -1,10 +1,11 @@
 const has = q => matchMedia(q).matches;
 export const PHONE = has('(pointer:coarse)') || new URLSearchParams(location.search).has('phone');
 export const APP = has('(display-mode:standalone)') || has('(display-mode:fullscreen)') || navigator.standalone === true;      // opened from the home screen
-const root = document.documentElement;
+export const FELT = !PHONE && new URLSearchParams(location.search).has('feltlab');
+const root = document.documentElement; root.classList.toggle('nofelt', !FELT);
 let turned = false;
 export const VW = () => turned ? innerHeight : innerWidth, VH = () => turned ? innerWidth : innerHeight;
-const at = e => turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];      // a touch, in the picture's own directions
+export const at = e => turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];      // a touch, in the picture's own directions
 function fit() {
   if (!PHONE) return; turned = innerHeight > innerWidth; root.classList.toggle('turned', turned);
   root.style.setProperty('--vw', VW() + 'px'); root.style.setProperty('--vh', VH() + 'px');
@@ -17,6 +18,15 @@ export async function settle() {
   try { if (!APP && root.requestFullscreen && !document.fullscreenElement) await root.requestFullscreen({ navigationUI: 'hide' }); } catch { /* not allowed here */ }
   try { await screen.orientation.lock('landscape'); } catch { /* iPhones say no: the page turns itself */ }
   try { await navigator.wakeLock.request('screen'); } catch { /* the screen may dim */ }
+}
+
+let tapped = 0;
+export function tap(el, fn, now = false) {
+  let id = null; const go = () => { tapped = performance.now(); fn(); };
+  el.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; e.preventDefault(); e.stopPropagation(); if (now) return go(); id = e.pointerId; el.classList.add('down'); });
+  el.addEventListener('pointerup', e => { if (e.pointerId !== id) return; id = null; el.classList.remove('down'); e.stopPropagation(); const r = el.getBoundingClientRect(); if (e.clientX > r.left - 12 && e.clientX < r.right + 12 && e.clientY > r.top - 12 && e.clientY < r.bottom + 12) go(); });
+  el.addEventListener('pointercancel', () => { id = null; el.classList.remove('down'); });
+  el.addEventListener('click', e => { e.stopPropagation(); if (performance.now() - tapped > 500) fn(); });      // a mouse, or the click a phone sends after the touch
 }
 
 export function controls({ touch, press, ollieDown, ollieUp, toggleFoot, pause }) {
@@ -46,7 +56,7 @@ export function controls({ touch, press, ollieDown, ollieUp, toggleFoot, pause }
   acts.addEventListener('pointerdown', e => { const b = spot(e); if (!b) return; e.preventDefault(); try { acts.setPointerCapture(e.pointerId); } catch { /* gone already */ } held.set(e.pointerId, b); down(b); });
   acts.addEventListener('pointermove', e => { const a = held.get(e.pointerId); if (!a) return; const b = spot(e); if (b && b !== a && b.dataset.k !== 'foot') { up(a); held.set(e.pointerId, b); down(b); } });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) acts.addEventListener(t, e => { const b = held.get(e.pointerId); if (b) { held.delete(e.pointerId); up(b); } });
-  document.getElementById('pause').addEventListener('click', pause);
+  tap(document.getElementById('pause'), pause);
   return { drop: () => { drop(); for (const b of held.values()) up(b); held.clear(); } };
 }
 

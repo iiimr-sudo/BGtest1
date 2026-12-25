@@ -883,6 +883,7 @@ export const T = {
   "W pulls you up · A and D along the edge · S lets go · Space jumps off": "W sube · A y D por el borde · S suelta · Espacio salta",
   "No way up here": "Por aquí no hay subida",
   "Try further along": "Pruebe más allá",
+  "coming": "ya viene",
   "clubs": "clavas",
   "aerials": "antenas",
   "footballs": "balones",

@@ -1,24 +1,42 @@
 import * as THREE from 'three';
+import { LIGHT } from './light.js';
+import { pic } from './etc.js';
+
+const one = c => { const t = new THREE.DataTexture(new Uint8Array(c), 1, 1); t.needsUpdate = true; return t; };
+export const FX = { on: { value: 0 }, all: { value: one([255, 255, 255, 255]) }, river: { value: one([20, 40, 40, 255]) }, jet: { value: one([200, 220, 225, 255]) } };
+for (const [k, url] of [['all', 'effects.png'], ['river', 'fx-river.jpg'], ['jet', 'fx-jet.jpg']]) pic(url).then(t => { t.anisotropy = LIGHT ? 2 : 8; if (k !== 'all') t.wrapS = t.wrapT = THREE.RepeatWrapping; FX[k].value = t; if (k === 'all') FX.on.value = 1; }, () => console.warn('no picture', url));
+export class Splats {
+  constructor(max = 60) {
+    this.mat = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: 0.28, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.group = new THREE.Group(); this.L = []; this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.U = new THREE.Vector3(0, 1, 0);
+    this.kinds = Array.from({ length: 8 }, (_, i) => { const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, (i + 0.02 + 0.96 * u.getX(k)) / 8, (2.02 + 0.96 * u.getY(k)) / 8); const m = new THREE.InstancedMesh(g, this.mat, max); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 1; this.group.add(m); return { m, L: [] }; });
+  }
+  add(x, y, z, n, size, c, life) { if (!FX.on.value) return; if (!this.mat.map) { this.mat.map = FX.all.value; this.mat.needsUpdate = true; } const k = this.kinds[Math.random() * 8 | 0]; if (k.L.length >= k.m.instanceMatrix.count) k.L.shift(); k.L.push({ p: new THREE.Vector3(x, y, z), q: new THREE.Quaternion().setFromUnitVectors(this.U, n).multiply(this.Q.setFromAxisAngle(this.U, Math.random() * 6.283)), s: size, c, t: 0, life }); }
+  update(dt) { for (const k of this.kinds) { if (!k.L.length && !k.m.count) continue; k.L = k.L.filter(o => (o.t += dt) < o.life); k.L.forEach((o, i) => { const s = o.s * Math.min(1, 0.35 + o.t * 7) * Math.min(1, (o.life - o.t) / 2.5); k.m.setMatrixAt(i, this.M.compose(o.p, o.q, new THREE.Vector3(s, 1, s))); k.m.setColorAt(i, o.c); }); k.m.count = k.L.length; k.m.instanceMatrix.needsUpdate = true; k.m.instanceColor.needsUpdate = true; } }
+}
 
 export class Particles {
   constructor(max, additive) {
     this.max = max; this.n = 0;
     this.s = new Float32Array(max * 12);        // x y z vx vy vz life max size0 size1 alpha0 drag
-    this.c = new Float32Array(max * 3);
+    this.c = new Float32Array(max * 3); this.k = new Float32Array(max * 2); this.add = additive;
     const g = new THREE.BufferGeometry();
     this.pos = new THREE.BufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage);
     this.col = new THREE.BufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage);
     this.al = new THREE.BufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
     this.sz = new THREE.BufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('position', this.pos); g.setAttribute('aColor', this.col); g.setAttribute('aAlpha', this.al); g.setAttribute('aSize', this.sz);
+    this.kd = new THREE.BufferAttribute(new Float32Array(max * 2), 2).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aKind', this.kd);
     g.setDrawRange(0, 0);
     this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-      uniforms: { uScale: { value: 500 } },
-      vertexShader: `attribute vec3 aColor; attribute float aAlpha; attribute float aSize; uniform float uScale; varying vec3 vC; varying float vA;
-        void main(){ vC = aColor; vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = max(1.5, aSize * uScale / -mv.z); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `varying vec3 vC; varying float vA;
-        void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); if (r > 0.5) discard; gl_FragColor = vec4(vC, vA * smoothstep(0.5, ${additive ? '0.0' : '0.15'}, r)); }`,
+      uniforms: { uScale: { value: 500 }, uOn: FX.on, tAll: FX.all },
+      vertexShader: `attribute vec3 aColor; attribute float aAlpha; attribute float aSize; attribute vec2 aKind; uniform float uScale, uOn; varying vec3 vC; varying float vA, vP; varying vec4 vK;
+        void main(){ vC = aColor; vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); float px = aSize * uScale / -mv.z; vP = aKind.x < 0.0 ? 0.0 : uOn * smoothstep(5.0, 13.0, px); gl_PointSize = max(1.5, px * (1.0 + 0.4 * vP)); vK = vec4(mod(aKind.x, 8.0), floor(aKind.x / 8.0), cos(aKind.y), sin(aKind.y)); gl_Position = projectionMatrix * mv;
+          float far = smoothstep(0.7, 2.4, -mv.z); vA *= far; gl_PointSize = min(gl_PointSize, uScale * 0.42); if (far < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
+      fragmentShader: `varying vec3 vC; varying float vA, vP; varying vec4 vK; uniform sampler2D tAll;
+        void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); if (r > 0.5) discard; vec4 q = vec4(vC, vA * smoothstep(0.5, ${additive ? '0.0' : '0.15'}, r));
+          if (vP > 0.0) { vec2 e = vec2(d.x * vK.z - d.y * vK.w, d.x * vK.w + d.y * vK.z) * 0.96 + 0.5; vec4 t = texture2D(tAll, vec2(vK.x + e.x, 8.0 - vK.y - e.y) / 8.0); float l = dot(t.rgb, vec3(0.3, 0.59, 0.11)); q = mix(q, vec4(vC * ${additive ? 'min(1.6, l * 2.2)' : 'min(1.25, l * (vK.y < 3.5 ? 2.6 : vK.y < 4.5 ? 2.2 : 1.35))'}, vA * t.a * smoothstep(0.5, 0.42, r)), vP); }
+          gl_FragColor = q; }`,
     });
     this.points = new THREE.Points(g, this.mat); this.points.frustumCulled = false;
   }
@@ -28,14 +46,16 @@ export class Particles {
     s[o] = x; s[o + 1] = y; s[o + 2] = z; s[o + 3] = vx; s[o + 4] = vy; s[o + 5] = vz; s[o + 6] = 0; s[o + 7] = life;
     s[o + 8] = size0; s[o + 9] = size1; s[o + 10] = alpha; s[o + 11] = drag;
     this.c[i * 3] = r; this.c[i * 3 + 1] = g; this.c[i * 3 + 2] = b;
+    const hi = Math.max(r, g, b), sat = (hi - Math.min(r, g, b)) / (hi || 1), any = n => Math.random() * n | 0;      // sparks burst; pale blue is water: torn spray and mist; grey and brown is dust and smoke; all other colours are paint
+    this.k[i * 2] = this.add ? (b > r + 0.2 ? 34 : 12 + any(4)) : b > 0.85 && b >= r + 0.05 && sat < 0.35 ? [34, 34, 34, 20, 21][any(5)] : sat < 0.3 ? 16 + [0, 4, 5, 6, 7][any(5)] : 40 + any(8); this.k[i * 2 + 1] = Math.random() * 6.283;
   }
   update(dt, gravity, camera, height) {
-    const s = this.s, P = this.pos.array, C = this.col.array, A = this.al.array, Z = this.sz.array;
+    const s = this.s, K = this.kd.array, P = this.pos.array, C = this.col.array, A = this.al.array, Z = this.sz.array;
     for (let i = 0; i < this.n; i++) {
       const o = i * 12;
       s[o + 6] += dt;
       if (s[o + 6] >= s[o + 7]) {                 // dead: move the last one here
-        const last = --this.n; if (i !== last) { s.copyWithin(o, last * 12, last * 12 + 12); this.c.copyWithin(i * 3, last * 3, last * 3 + 3); } i--; continue;
+        const last = --this.n; if (i !== last) { s.copyWithin(o, last * 12, last * 12 + 12); this.c.copyWithin(i * 3, last * 3, last * 3 + 3); this.k.copyWithin(i * 2, last * 2, last * 2 + 2); } i--; continue;
       }
       const k = Math.exp(-s[o + 11] * dt);
       s[o + 3] *= k; s[o + 4] = s[o + 4] * k - gravity * dt; s[o + 5] *= k;
@@ -45,10 +65,10 @@ export class Particles {
       const o = i * 12, t = s[o + 6] / s[o + 7];
       P[i * 3] = s[o]; P[i * 3 + 1] = s[o + 1]; P[i * 3 + 2] = s[o + 2];
       C[i * 3] = this.c[i * 3]; C[i * 3 + 1] = this.c[i * 3 + 1]; C[i * 3 + 2] = this.c[i * 3 + 2];
-      A[i] = s[o + 10] * (1 - t); Z[i] = s[o + 8] + (s[o + 9] - s[o + 8]) * t;
+      K[i * 2] = this.k[i * 2]; K[i * 2 + 1] = this.k[i * 2 + 1]; A[i] = s[o + 10] * (1 - t); Z[i] = s[o + 8] + (s[o + 9] - s[o + 8]) * t;
     }
     this.points.geometry.setDrawRange(0, this.n);
-    for (const a of [this.pos, this.col, this.al, this.sz]) a.needsUpdate = true;
+    for (const a of [this.pos, this.col, this.al, this.sz, this.kd]) a.needsUpdate = true;
     this.mat.uniforms.uScale.value = height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   }
 }
@@ -118,7 +138,18 @@ export class Sfx {
   power(on) { const c = this.ctx; if (!c) return; const t = c.currentTime; if (on) { for (const f of [55, 110, 220]) this.tone(f, t, 0.7, 0.07, 'sawtooth'); this.burst(3000, 1, 0.05, 0.3, 'highpass'); } else { this.burst(2800, 0.8, 0.07, 0.8, 'highpass'); const o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(28, t + 1.3); g.gain.setValueAtTime(0.13, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 1.35); const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; o.connect(f); f.connect(g); g.connect(this.out); o.start(t); o.stop(t + 1.4); this.thump(120, 40, 0.3, 0.5); } }
   hiss(name, k, freq, q, type) { const c = this.ctx; if (!c || (!this[name] && k < 0.01)) return; if (!this[name]) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(this.out); s.start(); this[name] = g; } this[name].gain.setTargetAtTime(k, c.currentTime, 0.12); }
   rain(k) { this.hiss('rainG', 0.10 * k, 2600, 0.35, 'bandpass'); this.hiss('rainL', 0.10 * k, 420, 0.4, 'lowpass'); }
+  river(k) { this.hiss('rivA', 0.17 * k, 520, 0.5, 'lowpass'); this.hiss('rivB', 0.06 * k, 1900, 0.7, 'bandpass'); }
+  gush(k = 1) { if (k < 0.02) return; this.burst(900, 0.5, 1.1, 0.5 * k, 'bandpass'); this.burst(2600, 0.6, 0.7, 0.28 * k, 'highpass', 0.05); this.burst(240, 0.6, 0.9, 0.6 * k, 'lowpass'); this.thump(120, 46, 0.35, 0.5 * k); }      // water bursting up
+  hoof(k, i) { if (k < 0.02) return; this.thump(i % 2 ? 330 : 270, 120, 0.05, 0.5 * k); this.burst(i > 1 ? 1700 : 2300, 3.2, 0.045, 0.75 * k); this.burst(5200, 1.5, 0.02, 0.22 * k, 'highpass'); }      // iron on stone
+  song(k) {      // the river under the lids: three voices that come and go
+    const c = this.ctx; if (!c || (!this.songG && k < 0.01)) return; if (!this.songG) { const g = this.songG = c.createGain(); g.gain.value = 0; g.connect(this.out); for (const [f, a, r] of [[392, 0.5, 0.23], [587.3, 0.34, 0.31], [698.5, 0.2, 0.17]]) { const o = c.createOscillator(), q = c.createGain(), l = c.createOscillator(), d = c.createGain(), v = c.createOscillator(), w = c.createGain(); o.frequency.value = f; v.frequency.value = 4.7 + r; w.gain.value = f * 0.008; v.connect(w); w.connect(o.frequency); l.frequency.value = r; d.gain.value = a * 0.45; q.gain.value = a * 0.5; l.connect(d); d.connect(q.gain); o.connect(q); q.connect(g); o.start(); l.start(); v.start(); } }
+    this.songG.gain.setTargetAtTime(0.16 * k, c.currentTime, 0.15);
+  }
   bearings(k) { this.hiss('bearG', 0.26 * k * k, 1250, 3.2, 'bandpass'); }      // steel on stone
+  siren(k = 1) { const c = this.ctx; if (!c || k < 0.03) return; const t = c.currentTime; for (const [d, f] of [[0, 660], [0.52, 880]]) for (const [m, v] of [[1, 0.032], [1.5, 0.012]]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'square'; o.frequency.value = f * m; g.gain.setValueAtTime(0.0004, t + d); g.gain.linearRampToValueAtTime(v * k, t + d + 0.03); g.gain.setValueAtTime(v * k, t + d + 0.44); g.gain.linearRampToValueAtTime(0.0004, t + d + 0.52); o.connect(g); g.connect(this.out); o.start(t + d); o.stop(t + d + 0.54); } }
+  whistle() { const c = this.ctx; if (!c) return; for (const d of [0, 0.22]) for (let i = 0; i < 5; i++) this.tone(2350 + (i % 2) * 170, c.currentTime + d + i * 0.03, 0.05, 0.05, 'square'); }
+  creak() { const c = this.ctx; if (!c) return; const t = c.currentTime; for (const [d, f0, f1, l] of [[0, 92, 61, 0.9], [0.55, 71, 118, 0.7], [1.05, 104, 54, 0.8]]) { const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t + d); o.frequency.linearRampToValueAtTime(f1, t + d + l); f.type = 'bandpass'; f.frequency.value = 640; f.Q.value = 5; g.gain.setValueAtTime(0.0005, t + d); g.gain.linearRampToValueAtTime(0.16, t + d + 0.1); g.gain.linearRampToValueAtTime(0.0005, t + d + l); o.connect(f); f.connect(g); g.connect(this.out); o.start(t + d); o.stop(t + d + l + 0.05); } this.burst(190, 0.7, 1.6, 0.18, 'lowpass'); }      // two heavy wooden doors
+  wind(k = 1) { if (k < 0.05) return; this.burst(480 + 900 * k, 0.8, 0.75, 0.10 * k, 'bandpass'); this.burst(1900 * (0.6 + 0.5 * k), 0.7, 0.6, 0.05 * k, 'bandpass', 0.12); }      // the air on the long cable
   whoosh() { for (let i = 0; i < 7; i++) this.burst(1500 - i * 190, 1.2, 0.14, 0.1, 'bandpass', i * 0.05); }
   spray() { if (Math.random() < 0.6) this.burst(5200 + Math.random() * 1500, 0.8, 0.09, 0.07, 'bandpass'); }
   splat() { this.burst(420 + Math.random() * 380, 1.6, 0.07, 0.3, 'lowpass'); this.thump(220 + Math.random() * 120, 90, 0.05, 0.07); }

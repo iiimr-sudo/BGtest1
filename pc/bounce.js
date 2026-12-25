@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LIGHT } from './light.js';
 export const BOUNCE = { tBounce: { value: null }, uBounceR: { value: new THREE.Vector4(0, 0, 1, 1) }, uBounceC: { value: new THREE.Vector3() } };
 export const BOUNCE_GLSL = `uniform sampler2D tBounce; uniform vec4 uBounceR; uniform vec3 uBounceC;
 vec3 bounceAt(vec3 p, vec3 n){ vec2 o = vec2(n.x, -n.z); vec4 b = texture2D(tBounce, (vec2(p.x, -p.z) + o * 1.1 - uBounceR.xy) / uBounceR.zw); float h = p.y - b.a, up = clamp(n.y, 0.0, 1.0);
@@ -10,7 +11,10 @@ export function lookDown(renderer, roots, [x0, y0, x1, y1]) {
   const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false, fog: false }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor = vec4(gl_FragCoord.z, 0.0, 0.0, 1.0);').replace('#include <colorspace_fragment>', ''); };
   const off = [], s = new THREE.Scene(); s.overrideMaterial = m; s.matrixWorldAutoUpdate = false;
   for (const r of roots) { r.updateMatrixWorld(true); r.traverse(o => { if (o.visible && (o.isPoints || o.isLine || o.isSprite || (o.isMesh && /sprig|leaf|leaves/i.test([].concat(o.material)[0].name + o.name)))) { o.visible = false; off.push(o); } }); s.children.push(r); }
-  const old = renderer.getRenderTarget(), c = renderer.getClearColor(new THREE.Color()), a = renderer.getClearAlpha(), px = new Float32Array(W * H * 4); renderer.setRenderTarget(rt); renderer.setClearColor(0xffffff, 1); renderer.clear(); renderer.render(s, cam); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px); renderer.setRenderTarget(old); renderer.setClearColor(c, a);
+  const old = renderer.getRenderTarget(), c = renderer.getClearColor(new THREE.Color()), a = renderer.getClearAlpha(), px = new Float32Array(W * H * 4); renderer.setRenderTarget(rt); renderer.setClearColor(0xffffff, 1); renderer.clear();
+  if (LIGHT) { const all = [], auto = renderer.autoClear; for (const r of roots) r.traverseVisible(o => { if (o.isMesh) all.push(o); }); renderer.autoClear = false; for (let i = 0; i < all.length; i += 40) { const some = all.slice(i, i + 40); s.children = some.map(o => { const q = new (o.isInstancedMesh ? THREE.Group : THREE.Mesh)(o.geometry, m); if (o.isInstancedMesh) return o; q.matrixAutoUpdate = false; q.matrixWorld.copy(o.matrixWorld); q.frustumCulled = false; return q; }); renderer.render(s, cam); for (const o of some) o.geometry.dispose(); } renderer.autoClear = auto; }      // a phone: a few at a time, and off the graphics chip again, because the shapes are written tighter later
+  else renderer.render(s, cam);
+  renderer.readRenderTargetPixels(rt, 0, 0, W, H, px); renderer.setRenderTarget(old); renderer.setClearColor(c, a);
   for (const o of off) o.visible = true; s.children.length = 0; rt.dispose(); m.dispose();
   const Z = new Float32Array(W * H); for (let i = 0; i < Z.length; i++) { const d = px[i * 4]; Z[i] = d > 0.9999 ? -1e3 : TOP - 1 - d * (FAR - 1); }      // row 0 is the south edge
   const R = Math.round(4 / Q), lo = new Float32Array(W * H), t = new Float32Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let v = 1e9; for (let k = Math.max(0, i - R); k <= Math.min(W - 1, i + R); k++) { const z = Z[j * W + k]; if (z < v && z > -900) v = z; } t[j * W + i] = v; }

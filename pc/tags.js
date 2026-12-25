@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { back } from './light.js';
 const MAX = 60, COLS = 12, VN = (COLS + 1) * 2, Q = 0.1, UW = 2.5, VH = 3.3, KEY = 'bogota-skate-tags', TAU = Math.PI * 2;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const WORDS = ['ROLA', 'BOG', 'CANDE', 'SK8', 'CHORRO', 'ZONA', 'PARCHE', 'BARRIO', 'CALLE', 'RUEDA'], INK = [['#f4c20d', '#e5402b'], ['#18a999', '#2f6fd0'], ['#f2743c', '#d9488f'], ['#7bc043', '#18a999'], ['#f5efe0', '#f4c20d'], ['#d9488f', '#2f6fd0']];
@@ -46,10 +47,10 @@ export class Tags {
   save() { const r = (x, n = 1000) => Math.round(x * n) / n; this.store.setJSON(KEY, { v: this.version, next: this.next, list: this.list.map(q => [r(q.x), r(q.y), r(q.z), r(q.nx, 1e4), r(q.ny, 1e4), r(q.w), q.k]) }); }
 
   near(x, y, z0, z1, R) {
-    const out = [], X = x, Y = z0, Z = -y, m = new THREE.Matrix4(), im = new THREE.Matrix4(), b = new THREE.Box3(), box = new THREE.Box3(new THREE.Vector3(X - R, z0, Z - R), new THREE.Vector3(X + R, z1, Z + R)), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], sp = new THREE.Sphere();
+    const got = new Map(), out = [], X = x, Y = z0, Z = -y, m = new THREE.Matrix4(), im = new THREE.Matrix4(), b = new THREE.Box3(), box = new THREE.Box3(new THREE.Vector3(X - R, z0, Z - R), new THREE.Vector3(X + R, z1, Z + R)), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], sp = new THREE.Sphere();
     const take = (o, M) => {
-      const g = o.geometry, p = g.attributes.position; if (!p) return; if (!g.boundingSphere) g.computeBoundingSphere(); if (!box.intersectsSphere(sp.copy(g.boundingSphere).applyMatrix4(M))) return;
-      b.copy(box).applyMatrix4(im.copy(M).invert()); const ax = b.min.x, ay = b.min.y, az = b.min.z, bx = b.max.x, by = b.max.y, bz = b.max.z, I = g.index ? g.index.array : null, n = I ? I.length : p.count, raw = !p.isInterleavedBufferAttribute && !p.normalized ? p.array : null, w = p.itemSize, dr = g.drawRange, to = Math.min(n, dr.start + dr.count);
+      const g = o.geometry; if (!g.attributes.position) return; if (!g.boundingSphere) g.computeBoundingSphere(); if (!box.intersectsSphere(sp.copy(g.boundingSphere).applyMatrix4(M))) return; const [p, ix] = back(g, got);
+      b.copy(box).applyMatrix4(im.copy(M).invert()); const ax = b.min.x, ay = b.min.y, az = b.min.z, bx = b.max.x, by = b.max.y, bz = b.max.z, I = ix ? ix.array : null, n = I ? I.length : p.count, raw = !p.isInterleavedBufferAttribute && !p.normalized ? p.array : null, w = p.itemSize, dr = g.drawRange, to = Math.min(n, dr.start + dr.count);
       for (let i = dr.start; i + 2 < to; i += 3) {
         const A = I ? I[i] : i, B = I ? I[i + 1] : i + 1, C = I ? I[i + 2] : i + 2; let q0, q1, q2;
         q0 = raw ? raw[A * w] : p.getX(A); q1 = raw ? raw[B * w] : p.getX(B); q2 = raw ? raw[C * w] : p.getX(C); if ((q0 < ax && q1 < ax && q2 < ax) || (q0 > bx && q1 > bx && q2 > bx)) continue;

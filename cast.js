@@ -18,6 +18,8 @@ export function passerby(r, type) {
   if (o.longSleeve && r() < 0.6) o.zip = true; if (!o.longSleeve && r() < 0.5) { o.print = p(['rayas', 'raya', 'rayo', 'cerros']); o.ink = p([['#f4e9d0', '#1c1c1c'], ['#1c1c1c', '#c8a040'], ['#d9572b', '#f4e9d0']]); }
   if (type === 'ruana') { o.ruana = p([0x6b5a46, 0x3d3a38, 0x8a7a64, 0x5a2f2a]); o.ruana2 = p([0xd8cdb8, 0x2a2420, 0xb98a52]); o.longSleeve = true; o.top = 0x3d3a38; o.pack = null; o.hat = r() < 0.75 ? 'sombrero' : null; o.hatC = p([0xe4d6b0, 0x4a3a2a, 0x2a2420]); o.hat2 = 0x2a2018; }
   else if (type === 'student') { o.pack = p([0x2f4b6e, 0x9c3a2c, 0x2b2b30, 0x1f6d73]); o.age = false; if (r() < 0.3) { o.hat = 'cap'; o.hatC = p(TP); } }
+  else if (type === 'cop') Object.assign(o, { top: 0x24364f, pant: 0x1c2738, shoe: 0x111214, longSleeve: true, zip: true, hat: 'cap', hatC: 0x1c2738, hat2: 0xc9d62f, print: null, pack: null, age: false, glasses: false, beard: 0 });
+  else if (type === 'thief') Object.assign(o, { top: p([0x3a3a3e, 0x5a3a2a]), pant: 0x2c2f38, longSleeve: true, zip: true, hat: 'beanie', hatC: p([0x1c1c1e, 0x7a2f2a]), print: null, pack: null, age: false });
   else if (r() < 0.16) { o.hat = p(['cap', 'beanie', 'bucket']); o.hatC = p(TP); o.hat2 = 0x1c1c1e; }
   return o;
 }

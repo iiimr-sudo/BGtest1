@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { EYE } from './sight.js';
 const NEAR = 24, MID = 70, FAR = 230, UP = new THREE.Vector3(0, 1, 0), NONE = new THREE.Color('#fff');
 const lit = src => { const m = src.clone(); m.onBeforeCompile = s => {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHome;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHome = 0.0;\n#ifdef USE_INSTANCING\nvHome = step(0.6, fract(sin(dot(floor(instanceMatrix[3].xyz * 4.0), vec3(12.99, 37.7, 78.23))) * 43758.5));\n#endif');
@@ -20,7 +21,7 @@ export class Houses {
     const l = Math.hypot(dx, dy), all = l < 0.75; if (!all) { dx /= l; dy /= l; } else dx = dy = 0;
     if (Math.abs(x - this.x) + Math.abs(y - this.y) < 3 && all === this.all && (all || dx * this.dx + dy * this.dy > 0.99)) return; this.x = x; this.y = y; this.dx = dx; this.dy = dy; this.all = all;
     for (const K of this.kinds.values()) { let a = 0, b = 0, c = 0; const most = K.near.length ? K.near[0].instanceMatrix.count : 0;
-      for (const f of K.items) { const u = f.x - x, v = f.y - y, d = Math.hypot(u, v); if (d > NEAR && !all && u * dx + v * dy < d * 0.42) continue; const L = d < NEAR && a < most ? K.near : d < MID ? K.mid : d < FAR ? K.far : null; if (!L) continue; const i = L === K.near ? a++ : L === K.mid ? c++ : b++; for (const m of L) { m.setMatrixAt(i, f.m); m.setColorAt(i, f.col); } }
+      for (const f of K.items) { const u = f.x - x, v = f.y - y, d = Math.hypot(u, v); if (d > NEAR && !all && u * dx + v * dy < d * 0.42) continue; if (d > 8 && !EYE.sees(f.x + (f.nx || 0), f.y + (f.ny || 0))) continue; const L = d < NEAR && a < most ? K.near : d < MID ? K.mid : d < FAR ? K.far : null; if (!L) continue; const i = L === K.near ? a++ : L === K.mid ? c++ : b++; for (const m of L) { m.setMatrixAt(i, f.m); m.setColorAt(i, f.col); } }
       for (const [L, n] of [[K.near, a], [K.mid, c], [K.far, b]]) for (const m of L) { m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
   }
 }

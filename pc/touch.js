@@ -1,18 +1,25 @@
 
+import { LIGHT } from './light.js';
+function squares(Z, W, h) {
+  let lo = 1e9, hi = -1e9; for (const z of Z) if (z === z) { if (z < lo) lo = z; if (z > hi) hi = z; } lo -= 3; hi += 6; const s = (hi - lo) / 65000, mid = (lo + hi) / 2, TW = (W + 31) >> 5, T = [];
+  const set = (k, z) => { const j = (k / W) | 0, i = k - j * W, c = (j >> 5) * TW + (i >> 5); (T[c] || (T[c] = new Int16Array(1024).fill(-32768)))[(j & 31) << 5 | i & 31] = Math.max(-32500, Math.min(32500, Math.round((z - mid) / s))); };
+  for (let k = 0; k < Z.length; k++) { const z = Z[k]; if (z === z) set(k, z); }
+  return { set, get: k => { const j = (k / W) | 0, i = k - j * W, t = T[(j >> 5) * TW + (i >> 5)]; if (!t) return NaN; const v = t[(j & 31) << 5 | i & 31]; return v === -32768 ? NaN : mid + v * s; } };
+}
 export function field(T, Q = 0.08, flat = 0.45, fill = 2) {
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const P of T) for (let i = 0; i < P.length; i += 3) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i + 1]); y1 = Math.max(y1, P[i + 1]); }
-  const W = Math.ceil((x1 - x0) / Q) + 1, h = Math.ceil((y1 - y0) / Q) + 1, Z = new Float32Array(W * h).fill(NaN);
+  const W = Math.ceil((x1 - x0) / Q) + 1, h = Math.ceil((y1 - y0) / Q) + 1; let Z = new Float32Array(W * h).fill(NaN), S = null; const get = k => S ? S.get(k) : Z[k];
   const lay = P => { for (let n = 0; n < P.length; n += 9) {
     const ax = P[n], ay = P[n + 1], az = P[n + 2], bx = P[n + 3] - ax, by = P[n + 4] - ay, bz = P[n + 5] - az, cx = P[n + 6] - ax, cy = P[n + 7] - ay, cz = P[n + 8] - az, nz = bx * cy - by * cx, nx = by * cz - bz * cy, ny = bz * cx - bx * cz; if (nz <= flat * Math.hypot(nx, ny, nz)) continue;
     const X0 = Math.max(0, Math.floor((ax + Math.min(0, bx, cx) - x0) / Q)), X1 = Math.min(W - 1, Math.ceil((ax + Math.max(0, bx, cx) - x0) / Q)), Y0 = Math.max(0, Math.floor((ay + Math.min(0, by, cy) - y0) / Q)), Y1 = Math.min(h - 1, Math.ceil((ay + Math.max(0, by, cy) - y0) / Q));
-    for (let j = Y0; j <= Y1; j++) for (let i = X0; i <= X1; i++) { const px = x0 + i * Q - ax, py = y0 + j * Q - ay, s = (px * cy - py * cx) / nz, t = (bx * py - by * px) / nz; if (s < -1e-4 || t < -1e-4 || s + t > 1.0001) continue; const z = az + s * bz + t * cz, k = j * W + i; if (!(Z[k] >= z)) Z[k] = z; }
+    for (let j = Y0; j <= Y1; j++) for (let i = X0; i <= X1; i++) { const px = x0 + i * Q - ax, py = y0 + j * Q - ay, s = (px * cy - py * cx) / nz, t = (bx * py - by * px) / nz; if (s < -1e-4 || t < -1e-4 || s + t > 1.0001) continue; const z = az + s * bz + t * cz, k = j * W + i; if (!(get(k) >= z)) { if (S) S.set(k, z); else Z[k] = z; } }
   } };
   for (const P of T) lay(P);
   for (let r = 0; r < fill; r++) { const old = Z.slice(); for (let j = 1; j < h - 1; j++) for (let i = 1; i < W - 1; i++) { const k = j * W + i; if (old[k] === old[k]) continue; let m = NaN, n = 0; for (const d of [-1, 1, -W, W, -W - 1, -W + 1, W - 1, W + 1]) { const q = old[k + d]; if (q === q) { n++; if (!(m >= q)) m = q; } } if (n > 3) Z[k] = m; } }      // the hairline between two faces
-  const cell = (x, y) => { const i = Math.round((x - x0) / Q), j = Math.round((y - y0) / Q); return i < 0 || j < 0 || i >= W || j >= h ? NaN : Z[j * W + i]; };
-  const at = (x, y) => { const u = (x - x0) / Q, w = (y - y0) / Q, i = Math.floor(u), j = Math.floor(w), c = cell(x, y); if (c !== c || i < 0 || j < 0 || i >= W - 1 || j >= h - 1) return c; const s = u - i, t = w - j, k = j * W + i, a = [Z[k], Z[k + 1], Z[k + W], Z[k + W + 1]].map(q => Math.abs(q - c) < 0.07 ? q : c); return (a[0] * (1 - s) + a[1] * s) * (1 - t) + (a[2] * (1 - s) + a[3] * s) * t; };
+  const cell = (x, y) => { const i = Math.round((x - x0) / Q), j = Math.round((y - y0) / Q); return i < 0 || j < 0 || i >= W || j >= h ? NaN : get(j * W + i); };
+  const at = (x, y) => { const u = (x - x0) / Q, w = (y - y0) / Q, i = Math.floor(u), j = Math.floor(w), c = cell(x, y); if (c !== c || i < 0 || j < 0 || i >= W - 1 || j >= h - 1) return c; const s = u - i, t = w - j, k = j * W + i, a = [get(k), get(k + 1), get(k + W), get(k + W + 1)].map(q => Math.abs(q - c) < 0.07 ? q : c); return (a[0] * (1 - s) + a[1] * s) * (1 - t) + (a[2] * (1 - s) + a[3] * s) * t; };
   const plane = (X, Y, z0) => (x, y) => { const z = at(x, y); if (Math.abs(z - z0) < 0.45) return z; const m = at(2 * X - x, 2 * Y - y); return Math.abs(m - z0) < 0.45 ? 2 * z0 - m : z0; };
-  return { x0, y0, x1, y1, W, h, Q, Z, cell, at, plane, lay };
+  return { x0, y0, x1, y1, W, h, Q, Z, get, cell, at, plane, lay, rest() { if (LIGHT && Z) { S = squares(Z, W, h); this.Z = Z = null; } return this; } };      // rest: once it is finished
 }
 
 const STEP = 0.95;      // lower than this over the ground, a thing in front of a house is something to step or jump onto
@@ -42,7 +49,7 @@ export function building(P, floor, { Q = 0.1, low = 0.3, high = 1.5, street = ()
     const at = t => [F.x0 + p.nx * p.off + p.dx * t, F.y0 + p.ny * p.off + p.dy * t], A = at(a), B = at(b); if (![0.1, 0.5, 0.9].some(f => { const x = A[0] + (B[0] - A[0]) * f + p.nx * 0.3, y = A[1] + (B[1] - A[1]) * f + p.ny * 0.3; return !inC(x, y); })) continue; ride.push({ ax: A[0], ay: A[1], bx: B[0], by: B[1], nx: p.nx, ny: p.ny, top, bot }); } }
   let cells = 0, open = 0, zt = -1e9; for (let j = 0; j < F.h; j++) for (let i = 0; i < F.W; i++) { const z = F.Z[j * F.W + i]; if (z !== z) continue; if (inC(F.x0 + i * Q, F.y0 + j * Q)) { cells++; } else open++; }
   const tops = walls.map(w => w.top).sort((a, b) => a - b); zt = tops[tops.length >> 1];
-  return { F, walls, ride, steps: new Float32Array(steps), solid: inC, zt, cells, open, box: [F.x0, F.y0, F.x1, F.y1], roof: (x, y) => { if (!inC(x, y)) return NaN; const z = F.at(x, y); return z === z ? z : zt; } };
+  F.rest(); return { F, walls, ride, steps: new Float32Array(steps), solid: inC, zt, cells, open, box: [F.x0, F.y0, F.x1, F.y1], roof: (x, y) => { if (!inC(x, y)) return NaN; const z = F.at(x, y); return z === z ? z : zt; } };
 }
 
 export function edges(T, F) {
@@ -61,7 +68,7 @@ export function edges(T, F) {
 }
 
 export function roofEdges(F, floor, beside, { up = 2.1, drop = 0.9, min = 1.5 } = {}) {
-  const { W, h, Q, Z, x0, y0 } = F, z = (i, j) => i < 0 || j < 0 || i >= W || j >= h ? NaN : Z[j * W + i], G = new Map(), roof = (i, j) => { const q = z(i, j); if (q !== q) return false; const k = (j >> 2) * 4096 + (i >> 2); let g = G.get(k); if (g === undefined) G.set(k, g = floor(x0 + i * Q, y0 + j * Q)); return q > g + up; };
+  const { W, h, Q, x0, y0 } = F, z = (i, j) => i < 0 || j < 0 || i >= W || j >= h ? NaN : F.get(j * W + i), G = new Map(), roof = (i, j) => { const q = z(i, j); if (q !== q) return false; const k = (j >> 2) * 4096 + (i >> 2); let g = G.get(k); if (g === undefined) G.set(k, g = floor(x0 + i * Q, y0 + j * Q)); return q > g + up; };
   const N = [[1, 0], [0, 1], [-1, 0], [0, -1]], from = new Map(), all = [], K = (a, b) => b * 8192 + a;
   for (let j = 0; j < h; j++) for (let i = 0; i < W; i++) {
     if (!roof(i, j)) continue; const c = z(i, j);

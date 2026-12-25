@@ -65,7 +65,8 @@ export class Songs {
   async next() { if (!this.count) return; await this.ready(); if (this.on) this.play(); }
   slow(k) { const a = this.a; a.preservesPitch = a.webkitPreservesPitch = false; a.playbackRate = 0.62 + 0.38 * k; }      // slow motion: the tape drags
   mute(m) { this.a.muted = m; }
-  duck(low) { this.a.volume = low ? 0.22 : 0.5; }      // quieter in the menu (an iPhone ignores this: use its own buttons)
+  duck(low) { this.low = low; this.talk(0); }
+  talk(q) { const v = Math.min(this.low ? 0.22 : 0.5, 0.5 - 0.36 * q); if (Math.abs(this.a.volume - v) > 0.004) this.a.volume = v; }      // q: somebody near is speaking, 0 to 1
   async add(files, say = () => {}) {
     const all = []; for (const f of files) if (/\.zip$/i.test(f.name)) all.push(...await unzip(f)); else all.push({ name: f.name, type: f.type, read: () => f.arrayBuffer() });
     const list = all.filter(f => KIND.test(f.name) || /^audio\//.test(f.type)); let n = 0; for (const f of list) { say(n + 1, list.length); const data = await f.read(); await ask((await shelf('readwrite')).put({ data, type: f.type }, f.name)); n++; }

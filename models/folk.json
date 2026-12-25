@@ -1,0 +1,138 @@
+{
+ "rosa": {
+  "sk": "woman",
+  "street": 1
+ },
+ "marleny": {
+  "sk": "woman",
+  "street": 1
+ },
+ "gladys": {
+  "sk": "woman",
+  "street": 1
+ },
+ "hernando": {
+  "sk": "man",
+  "street": 1
+ },
+ "fan": {
+  "sk": "man",
+  "street": 1
+ },
+ "student-a": {
+  "sk": "man",
+  "street": 1
+ },
+ "student-b": {
+  "sk": "woman",
+  "street": 1
+ },
+ "punk": {
+  "sk": "woman",
+  "street": 1
+ },
+ "suit-man": {
+  "sk": "man",
+  "street": 1
+ },
+ "ruana-man": {
+  "sk": "man",
+  "street": 1
+ },
+ "big-man": {
+  "sk": "man",
+  "street": 1
+ },
+ "office-woman": {
+  "sk": "woman",
+  "street": 1
+ },
+ "grandmother": {
+  "sk": "woman",
+  "street": 1
+ },
+ "anselmo": {
+  "sk": "man",
+  "street": 1
+ },
+ "chispa": {
+  "sk": "woman",
+  "street": 1
+ },
+ "guitar-player": {
+  "sk": "man",
+  "street": 1
+ },
+ "drummer": {
+  "sk": "woman",
+  "street": 1
+ },
+ "trumpet-player": {
+  "sk": "man",
+  "street": 1
+ },
+ "ezequiel": {
+  "sk": "man",
+  "street": 1
+ },
+ "ines": {
+  "sk": "woman",
+  "street": 1
+ },
+ "nubia": {
+  "sk": "woman",
+  "street": 1
+ },
+ "juli": {
+  "sk": "woman",
+  "street": 1
+ },
+ "yeison": {
+  "sk": "man",
+  "street": 1
+ },
+ "fabio": {
+  "sk": "man",
+  "street": 1
+ },
+ "coffee-woman": {
+  "sk": "woman",
+  "street": 1
+ },
+ "baker": {
+  "sk": "man",
+  "street": 1
+ },
+ "dancer": {
+  "sk": "woman",
+  "street": 1
+ },
+ "watchman": {
+  "sk": "man",
+  "street": 1
+ },
+ "mother": {
+  "sk": "woman",
+  "street": 1
+ },
+ "old-rocker": {
+  "sk": "man",
+  "street": 1
+ },
+ "night-nurse": {
+  "sk": "woman",
+  "street": 1
+ },
+ "barber": {
+  "sk": "man",
+  "street": 1
+ },
+ "grandpa": {
+  "sk": "man",
+  "street": 1
+ },
+ "runner": {
+  "sk": "woman",
+  "street": 1
+ }
+}

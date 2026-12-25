@@ -482,7 +482,7 @@ export async function buildLevel(ctx) {
       } }
     for (let j = 2; j < SH - 2; j++) for (let i = 2; i < SW - 2; i++) { const q = j * SW + i, a = own[q]; if (a && ((own[q + 2] && own[q + 2] !== a) || (own[q - 2] && own[q - 2] !== a) || (own[q + 2 * SW] && own[q + 2 * SW] !== a) || (own[q - 2 * SW] && own[q - 2 * SW] !== a))) sp2[q * 4 + 3] = 128; } }      // no paint where two streets meet
   const dtex = d => { const t = new THREE.DataTexture(d, SW, SH); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
-  const splat = dtex(sp1), splat2 = dtex(sp2), splat3 = dtex(sp3); splat3.userData.half = true; tidy([], m1); rd = pv = gs = cb = ao = null;
+  const splat = dtex(sp1), splat2 = dtex(sp2), splat3 = dtex(sp3); splat3.userData.half = splat.userData.half = splat2.userData.half = true; tidy([], m1); rd = pv = gs = cb = ao = null;
   const under = new Uint8Array(SW * SH), UNDER = ['sidewalk', 'asphalt', 'pavers', 'grass']; for (let k = 0; k < under.length; k++) { const i = k * 4; under[k] = sp1[i] > 120 ? 1 : sp1[i + 1] > 120 ? 2 : sp1[i + 2] > 120 || sp1[i + 3] > 140 ? 3 : 0; }      // what is under the wheels, one number a spot
   const surfaceAt = (x, y) => {
     const px = Math.floor(X(x)), py = Math.floor(Y(y));

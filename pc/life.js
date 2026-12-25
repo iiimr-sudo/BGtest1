@@ -6,6 +6,8 @@ import { PLAY } from './clips.js';
 import { passerby } from './cast.js';
 import { who, build, FOLK, TALL } from './folk.js';
 import { wearBoth, bare, detail } from './model.js';
+import { LIGHT } from './light.js';
+import { EYE } from './sight.js';
 const stand = o => o.kind === 'walk' || (o.hx ?? o.x) === undefined ? null : [o.hx ?? o.x, o.hy ?? o.y];      // where somebody stands for good; walkers: nowhere
 
 const BARE = { quality: 0.12, sheet: 32 };      // what hides under a model
@@ -122,6 +124,7 @@ export class Life {
     const M = mM, Q = qQ, P = vP, Sc = vS, t = this.t; let flap = false;
     for (const h of this.homes) { const d = Math.hypot(h.x - S.x, h.y - S.y); if (!h.up && (h.boo || (d < 3.4 + moving * 0.32 && moving > 1.2 && S.z < this.H(h.x, h.y) + 3))) { h.boo = false; h.up = true; h.t = 5.5 + Math.random() * 3; flap = d < 14; for (const b of this.birds) if (b.h === h) { const a = Math.atan2(b.y - S.y, b.x - S.x) + (Math.random() - 0.5) * 1.5, v = 3 + Math.random() * 2.4; b.fly = 0.001 + Math.random() * 0.22; b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.vz = 3.2 + Math.random() * 2; } } else if (h.up && (h.t -= dt) < 0 && d > 9) h.up = false; }
     if (flap) this.sfx.flap();
+    if (LIGHT && this.hers) for (const q of this.hers) q.count = 0;      // a phone draws only the ones close by
     this.birds.forEach((b, i) => {
       let wing = 0, pitch = 0;
       if (b.fly > 0) {
@@ -131,11 +134,11 @@ export class Life {
         b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.th = Math.atan2(b.vy, b.vx); wing = Math.sin((t + b.ph) * 38) * 0.95; pitch = clamp(b.vz * 0.09, -0.4, 0.5);
       } else { const q = Math.sin(t * 0.9 + b.ph), w = Math.sin(t * 5 + b.ph * 3); if (q > 0.55) { const nx = b.x + Math.cos(b.th) * dt * 0.28, ny = b.y + Math.sin(b.th) * dt * 0.28; if (Math.hypot(nx - b.h.x, ny - b.h.y) < 2.4) { b.x = nx; b.y = ny; } else b.th += 2.2; b.gx = b.x; b.gy = b.y; } else if (q < -0.2) pitch = -0.55 * Math.max(0, w); else b.th += Math.sin(t * 0.7 + b.ph * 5) * dt * 0.8; }
       Q.setFromAxisAngle(UP, b.th).multiply(q2.setFromAxisAngle(ZA, pitch));
-      if (this.hers) { P.set(b.x, b.z, -b.y); const up = b.fly > 0, [s, f] = this.hers; s.setMatrixAt(i, M.compose(P, Q, Sc.setScalar(up ? 1e-4 : b.s * 1.08))); f.setMatrixAt(i, M.compose(P, Q, Sc.setScalar(up ? b.s * 1.08 : 1e-4))); f.geometry.attributes.aFlap.setX(i, wing); return; }
+      if (this.hers) { P.set(b.x, b.z, -b.y); const up = b.fly > 0, [s, f] = this.hers; if (LIGHT) { if (Math.hypot(b.x - S.x, b.y - S.y) > 60 || !EYE.sees(b.x, b.y)) return; const q = up ? f : s, k = q.count++; q.setMatrixAt(k, M.compose(P, Q, Sc.setScalar(b.s * 1.08))); q.setColorAt(k, b.col); if (up) f.geometry.attributes.aFlap.setX(k, wing); return; } s.setMatrixAt(i, M.compose(P, Q, Sc.setScalar(up ? 1e-4 : b.s * 1.08))); f.setMatrixAt(i, M.compose(P, Q, Sc.setScalar(up ? b.s * 1.08 : 1e-4))); f.geometry.attributes.aFlap.setX(i, wing); return; }
       Sc.setScalar(b.s * 1.25); P.set(b.x, b.z, -b.y); this.bB.setMatrixAt(i, M.compose(P, Q, Sc));
       for (const s of [0, 1]) { const m2 = b.fly > 0 ? 1 : 0.001; qW.copy(Q).multiply(q2.setFromAxisAngle(XA, (s ? 1 : -1) * wing)); P.set(0.0, 0.13, (s ? -1 : 1) * 0.035).multiplyScalar(b.s * 1.25).applyQuaternion(Q); P.x += b.x; P.y += b.z; P.z -= b.y; Sc.setScalar(b.s * 1.25 * m2); this.bW[s].setMatrixAt(i, M.compose(P, qW, Sc)); }
     });
-    if (this.hers) { for (const q of this.hers) q.instanceMatrix.needsUpdate = true; this.hers[1].geometry.attributes.aFlap.needsUpdate = true; return; }
+    if (this.hers) { for (const q of this.hers) { q.instanceMatrix.needsUpdate = true; if (LIGHT) q.instanceColor.needsUpdate = true; } this.hers[1].geometry.attributes.aFlap.needsUpdate = true; return; }
     this.bB.instanceMatrix.needsUpdate = this.bW[0].instanceMatrix.needsUpdate = this.bW[1].instanceMatrix.needsUpdate = true;
   }
   dogStep(dt, S, moving) {
@@ -168,7 +171,7 @@ export function animals(life, o) {
   if (o.pigeon && o['pigeon-flying']) { const n = Math.max(1, life.birds.length), im = (g, m) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.castShadow = true; life.group.add(q); return q; }, [gs, ms] = geo(o.pigeon), [gf, mf0] = geo(o['pigeon-flying']), mf = mf0.clone(); mf.userData = { body: true, key: 'flap' };
     gf.setAttribute('aFlap', new THREE.InstancedBufferAttribute(new Float32Array(n), 1)); mf.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFlap;').replace('#include <begin_vertex>', `#include <begin_vertex>
 { float wl = max(abs(transformed.z) - 0.035, 0.0), wa = aFlap * (0.75 + wl * 1.6); transformed.y += sin(wa) * wl; transformed.z = sign(transformed.z) * (min(abs(transformed.z), 0.035) + cos(wa) * wl); }`); };
-    if (life.hers) for (const q of life.hers) { life.group.remove(q); q.dispose(); } const c = new THREE.Color(); life.hers = [im(gs, ms), im(gf, mf)]; life.birds.forEach((b, i) => { c.set(b.c < 0.65 ? 0xffffff : b.c < 0.85 ? 0xe2d6c8 : 0xb4b8c0); for (const q of life.hers) q.setColorAt(i, c); }); life.bB.visible = life.bW[0].visible = life.bW[1].visible = false; }
+    if (life.hers) for (const q of life.hers) { life.group.remove(q); q.dispose(); } const c = new THREE.Color(); life.hers = [im(gs, ms), im(gf, mf)]; life.birds.forEach((b, i) => { c.set(b.c < 0.65 ? 0xffffff : b.c < 0.85 ? 0xe2d6c8 : 0xb4b8c0); b.col = c.clone(); for (const q of life.hers) q.setColorAt(i, c); }); life.bB.visible = life.bW[0].visible = life.bW[1].visible = false; }
 }
 const seg = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1, t = clamp(((px - ax) * dx + (py - ay) * dy) / l); return Math.hypot(px - ax - dx * t, py - ay - dy * t); };
 const UP = V3(0, 1, 0), XA = V3(1, 0, 0), ZA = V3(0, 0, 1), mM = new THREE.Matrix4(), qQ = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qW = new THREE.Quaternion(), vP = V3(), vS = V3();

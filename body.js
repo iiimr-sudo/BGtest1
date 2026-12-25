@@ -327,6 +327,13 @@ function basis(m, pos, y, zHint) {   // Y along the bone, Z as close as it can b
   return m.makeBasis(cR, cU, cF).setPosition(pos);
 }
 export const RIM = { uRim: { value: 0.34 }, uRimC: { value: new THREE.Color(1.0, 0.92, 0.78) } };
+const lU = new THREE.Vector3(), lD = new THREE.Vector3(), lQ = new THREE.Quaternion(), lM = new THREE.Matrix4();
+function onward(m, up, pos, y, tw) {
+  const e = up.elements; lU.set(e[4], e[5], e[6]); lD.copy(y).normalize(); m.multiplyMatrices(lM.makeRotationFromQuaternion(lQ.setFromUnitVectors(lU, lD)), up); if (tw) m.multiply(lM.makeRotationY(tw)); return m.setPosition(pos);
+}
+function hinge(m, up, pos, y, tw) {
+  const e = up.elements; cU.copy(y).normalize(); cR.set(e[0], e[1], e[2]).addScaledVector(cU, -(e[0] * cU.x + e[1] * cU.y + e[2] * cU.z)).normalize(); cF.crossVectors(cR, cU); m.makeBasis(cR, cU, cF); if (tw) m.multiply(lM.makeRotationY(tw)); return m.setPosition(pos);
+}
 export class Body {
   constructor(spec, { quality = 1, sheet = 1024, height = 1, shells = 0 } = {}) {
     this.o = makeSpec(spec); this.root = new THREE.Group(); this.quality = quality; this.sheet = sheet;
@@ -335,6 +342,7 @@ export class Body {
     for (const k of ['hipQ', 'headQ', 'ftF', 'ftB']) J[k] = new THREE.Quaternion();
     this.F = { jaw: 0, lid: 0.12, mood: 0, gx: 0, gy: 0, brow: 0, tx: 0, tz: 0, wF: [0, 0], wB: [0, 0], hF: [0, 0, 0, 0, 0, 0], hB: [0, 0, 0, 0, 0, 0] };      // the face and what dangles: jaw, eyelids, gaze, brow, tuft, wrists; hF, hB: how far each finger is bent
     J.palmF = 0; J.palmB = 0;            // extra twist of each hand
+    J.twF = J.twB = J.tkF = J.tkB = 0;
     this.rest(); this.write();
     this.skel = new THREE.Skeleton(this.bones, this.bones.map(b => b.matrix.clone().invert()));
     this.mat = new THREE.MeshStandardMaterial({ roughness: 0.86 });
@@ -369,14 +377,14 @@ export class Body {
   write() {                           // joints -> bone matrices
     const J = this.J, B = this.bones, m = n => B[BI[n]].matrix;
     m('hip').compose(J.hip, J.hipQ, tB.set(1, 1, 1));
-    tA.subVectors(J.chest, J.hip); const f = V3().crossVectors(J.sideways, tA).normalize(); basis(m('chest'), J.chest, tA, f);
+    tA.subVectors(J.chest, J.hip); const f = V3().crossVectors(J.sideways, tA).normalize(); basis(m('chest'), J.chest, tA, f); if (J.wrF && J.chR) m('chest').multiply(MM.makeRotationFromQuaternion(J.chR)).setPosition(J.chest);
     QQ.setFromRotationMatrix(m('chest')); QH.copy(J.hipQ).slerp(QQ, 0.5); m('spine').compose(tA.addVectors(J.hip, J.chest).multiplyScalar(0.5), QH, tB.set(1, 1, 1));
     tA.subVectors(J.head, J.chest); const hz = V3(0, 0, 1).applyQuaternion(J.headQ).add(f); basis(m('neck'), J.chest, tA, hz);
     m('head').compose((this.headK || 1) !== 1 ? tA.set(0, -0.020, 0.004).applyQuaternion(J.headQ).add(J.head) : J.head, J.headQ, tB.setScalar(this.headK || 1));
     for (const n of ['F', 'B']) {
-      const z = J['arm' + n]; basis(m('ua' + n), J['s' + n], tA.subVectors(J['e' + n], J['s' + n]), z); basis(m('fa' + n), J['e' + n], tA.subVectors(J['a' + n], J['e' + n]), z);
-      const hd = m('hd' + n); hd.copy(m('fa' + n)); const pw = J['palm' + n]; if (pw) hd.multiply(MM.makeRotationY(pw)); hd.setPosition(J['a' + n]);
-      const lz = J['leg' + n]; basis(m('th' + n), J['h' + n], tA.subVectors(J['k' + n], J['h' + n]), lz); basis(m('sh' + n), J['k' + n], tA.subVectors(J['f' + n], J['k' + n]), lz);
+      const z = J['arm' + n], own = J['wr' + n]; basis(m('ua' + n), J['s' + n], tA.subVectors(J['e' + n], J['s' + n]), z); onward(m('fa' + n), m('ua' + n), J['e' + n], tA.subVectors(J['a' + n], J['e' + n]), own ? J['tw' + n] : 0);
+      const hd = m('hd' + n); hd.copy(m('fa' + n)); const pw = J['palm' + n]; if (pw) hd.multiply(MM.makeRotationY(pw)); if (J['wr' + n]) hd.multiply(MM.makeRotationFromQuaternion(J['wr' + n])); hd.setPosition(J['a' + n]);
+      const lz = J['leg' + n]; basis(m('th' + n), J['h' + n], tA.subVectors(J['k' + n], J['h' + n]), lz); hinge(m('sh' + n), m('th' + n), J['k' + n], tA.subVectors(J['f' + n], J['k' + n]), own ? J['tk' + n] : 0);
       m('ft' + n).compose(J['f' + n], J['ft' + n], tB.set(1, 1, 1));
     }
     if (this.rag || this.model || !this.faceSet) {          // jaw, eyes, lids, brow and tuft hang from the head

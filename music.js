@@ -48,7 +48,7 @@ export class Music {
       while (this.next < c.currentTime + 0.28) { this.tick(this.step, this.next); this.step = (this.step + 1) % 256; this.next += S16; }
     }
     this.level += (heat - this.level) * Math.min(1, dt * (heat > this.level ? 1.6 : 0.28)); const L = this.level, T = c.currentTime, up = (x, a, b) => Math.min(1, Math.max(0, (x - a) / (b - a)));
-    this.master.gain.setTargetAtTime(this.on ? (playing ? 0.5 : 0.34) : 0, T, 0.15);
+    this.master.gain.setTargetAtTime(this.on ? (playing ? 0.5 : 0.34) * (1 - 0.7 * (this.talk || 0)) : 0, T, 0.15);
     this.bus.perc.gain.setTargetAtTime(0.45 + 0.55 * up(L, 0.02, 0.3), T, 0.2); this.bus.chord.gain.setTargetAtTime(0.35 + 0.65 * up(L, 0.12, 0.45), T, 0.2); this.bus.lead.gain.setTargetAtTime(up(L, 0.32, 0.65) * 0.95, T, 0.25);
     this.lp.frequency.setTargetAtTime(playing ? (night ? 3600 : 7000) + 9000 * up(L, 0.1, 0.7) : 1100, T, 0.25);
   }

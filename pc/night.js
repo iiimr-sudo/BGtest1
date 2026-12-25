@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { CRAFT_PARS as CLOTH, craftGlsl as cloth } from './felt.js';
 import { FELT } from './phone.js';
-import { LIGHT } from './light.js';
 import { BOUNCE, BOUNCE_GLSL } from './bounce.js';
 const CRAFT_PARS = FELT ? CLOTH : '#define uFelt 0.0\n', craftGlsl = m => FELT ? cloth(m) : '';      // a phone never sews, so its materials do not carry the cloth along
 
@@ -39,14 +38,14 @@ export function lampify(root) {
     if (!m.isMeshStandardMaterial || m.userData.lamp) continue; m.userData.lamp = true;
     const mv = m.userData.body ? 0 : m.userData.moving === true ? 0.34 : m.userData.moving || 0, prev = m.onBeforeCompile, key = (m.userData.key || prev.toString()) + (m.userData.lampH || '') + (m.userData.body ? 'B' : mv ? 'M' + mv : ''), H = m.userData.lampH;
     m.onBeforeCompile = (s, r) => {
-      prev.call(m, s, r); Object.assign(s.uniforms, LAMP, LIGHT ? null : BOUNCE);
+      prev.call(m, s, r); Object.assign(s.uniforms, LAMP, BOUNCE);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLampW;' + (mv ? '\nvarying vec3 vLampO, vLampN;' : '')).replace('#include <project_vertex>', `#include <project_vertex>${mv ? '\nvLampO = position; vLampN = normal;' : ''}
 vec4 lampW = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
 lampW = instanceMatrix * lampW;
 #endif
 vLampW = (modelMatrix * lampW).xyz;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLampW;${mv ? '\nvarying vec3 vLampO, vLampN;' : ''}\n${LAMP_GLSL}${LIGHT ? '' : '\n' + BOUNCE_GLSL}${m.userData.body ? '' : '\n' + CRAFT_PARS}`).replace('#include <lights_physical_fragment>', (m.userData.body ? '' : craftGlsl(mv)) + '#include <lights_physical_fragment>').replace('#include <opaque_fragment>', `${LIGHT ? '' : '\nif (uBounceC.r > 0.001) outgoingLight += diffuseColor.rgb * RECIPROCAL_PI * bounceAt(vLampW, inverseTransformDirection(normal, viewMatrix));'}
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLampW;${mv ? '\nvarying vec3 vLampO, vLampN;' : ''}\n${LAMP_GLSL}\n${BOUNCE_GLSL}${m.userData.body ? '' : '\n' + CRAFT_PARS}`).replace('#include <lights_physical_fragment>', (m.userData.body ? '' : craftGlsl(mv)) + '#include <lights_physical_fragment>').replace('#include <opaque_fragment>', `\nif (uBounceC.r > 0.001) outgoingLight += diffuseColor.rgb * RECIPROCAL_PI * bounceAt(vLampW, inverseTransformDirection(normal, viewMatrix));
 if (uNight > 0.001) { vec3 lnW = inverseTransformDirection(normal, viewMatrix); vec3 lampL = lampAt(vec2(vLampW.x, -vLampW.z) + vec2(lnW.x, -lnW.z) * 1.6);
   outgoingLight += diffuseColor.rgb * lampL * uNight * uPow * 1.5 * (0.75 + 0.25 * lnW.y)${H ? ` * mix(1.0, 0.12, smoothstep(2.6, 7.5, ${H}))` : ''};
   if (uSheen > 0.001 && lnW.y > 0.6) { vec3 sV = normalize(cameraPosition - vLampW), sR = reflect(-sV, lnW); float sc = 1.0 - clamp(dot(lnW, sV), 0.0, 1.0); vec2 sd = vec2(sR.x, -sR.z), sp = vec2(vLampW.x, -vLampW.z);      // worn stone shines a little: the lamps lie on it as gold, not in the colour of the stone (night.lamps.sheen)

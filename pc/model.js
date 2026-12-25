@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { once } from './once.js';
+import { LIGHT } from './light.js';
 import { V3, FACE, STYLE, RIM } from './body.js';
 import { OWN } from './night.js';
 
-const loader = new GLTFLoader();
-export const loadModel = url => loader.loadAsync(url);
+const loader = LIGHT ? once() : new GLTFLoader();      // phones: packed pictures (etc.js), and the file itself is let go
+export const loadModel = url => loader.loadAsync(url).then(g => { if (LIGHT) g.parser = null; return g; });
 export function bare(body) { if (!body.model) return; const q = body.model.group.children[0]; if (q && q.skeleton) q.skeleton.dispose(); body.root.remove(body.model.group); if (!body.model.shared) body.model.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); body.model = null; body.face = null; body.lidBase = 0; body.mesh.visible = true; if (body.fuzz) body.fuzz.visible = true; }
 export function wearBoth(body, near, far) {
   const two = far && far !== near; if (two) { wear(body, far, true); bare(body); } const info = wear(body, near, true), M = body.model; M.near = [...M.group.children]; M.far = []; if (!two) return info;

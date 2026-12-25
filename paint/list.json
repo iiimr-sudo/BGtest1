@@ -36,9 +36,10 @@
   "relief": 3.4
  },
  "laja": {
-  "file": "laja.jpg",
+  "file": "street-cobbles.jpg",
   "m": 4,
-  "relief": 3
+  "relief": 3.4,
+  "tone": "saturate(0.85) brightness(1.12)"
  },
  "slab": {
   "file": "slab.jpg",
@@ -80,5 +81,35 @@
   "file": "metal.jpg",
   "m": 2,
   "relief": 2
+ },
+ "stones": {
+  "file": "street-pavers.jpg",
+  "m": 4,
+  "relief": 2.6,
+  "tone": "brightness(1.06)"
+ },
+ "flatRoof": {
+  "file": "flat-roof.jpg",
+  "m": 4,
+  "tone": "brightness(1.35)"
+ },
+ "sheet": {
+  "file": "sheet-roof.jpg",
+  "m": 4,
+  "tone": "brightness(1.12)"
+ },
+ "step": {
+  "file": "step-stone.jpg",
+  "m": 4,
+  "relief": 1.6,
+  "tone": "brightness(1.75)"
+ },
+ "brickWall": {
+  "file": "brick-wall.jpg",
+  "m": 4
+ },
+ "concWall": {
+  "file": "concrete-wall.jpg",
+  "m": 4
  }
 }

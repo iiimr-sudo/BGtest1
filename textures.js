@@ -193,11 +193,11 @@ function sheetRoof(r) {          // corrugated roofing sheet, pale so each roof 
   for (let i = 0, p = 0; i < d.length; i += 4, p++) { const x = p % N, y = p / N | 0, w = Math.sin(x / N * Math.PI * 2 * 14), rust = Math.max(0, f[p] - 0.56) * 3.2, k = (0.70 + 0.24 * w) * (0.88 + 0.24 * f[(p * 7) % f.length]) * (y % 128 < 4 ? 0.55 : 1), v = 225 * k; d[i] = clamp255(v * (1 - rust) + 150 * k * rust); d[i + 1] = clamp255(v * (1 - rust) + 88 * k * rust); d[i + 2] = clamp255(v * (1 - rust) + 52 * k * rust); d[i + 3] = 255; }
   g.putImageData(img, 0, 0); return c;
 }
-export const GROUND = { asphalt: [0, 4], bricks: [1, 3.2], pavers: [2, 3], sidewalk: [3, 2.56], grass: [4, 3], earth: [5, 4], laja: [6, 4], cobble: [7, 2.4], slab: [8, 4] };
+export const GROUND = { asphalt: [0, 4], bricks: [1, 3.2], pavers: [2, 3], sidewalk: [3, 2.56], grass: [4, 3], earth: [5, 4], laja: [6, 4], cobble: [7, 2.4], slab: [8, 4], stones: [9, 4] };
 const fitTo = (c, N, gain = 1) => { if (c.width === N && c.height === N && gain === 1) return c; const o = canvas(N), g = o.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; if (gain !== 1) g.filter = `brightness(${gain})`; g.drawImage(c, 0, 0, N, N); return o; };
 const same = (P, n) => P[n] ? P[n].url + '|' + (P[n].tone || '') : '';      // which picture is on a surface
 function groundLayers(cs, P, LOW) {
-  const names = Object.keys(GROUND), N = !LOW && names.some(k => P[k]) ? 1024 : 512, n = cs.length, size = names.map(k => P[k] ? P[k].m : GROUND[k][1]), kept = new Map(), on = names.map(k => same(P, k));
+  const names = Object.keys(GROUND), N = LIGHT ? 256 : !LOW && names.some(k => P[k]) ? 1024 : 512, n = cs.length, size = names.map(k => P[k] ? P[k].m : GROUND[k][1]), kept = new Map(), on = names.map(k => same(P, k));
   const layer = (i, P) => { const [c, k, rough] = cs[i], p = P[names[i]], a = p ? fitTo(p.c, N, p.gain) : fitTo(c, N); return [a.getContext('2d').getImageData(0, 0, N, N).data, normalsOf(soften(lumOf(a), N), N, p ? p.relief ?? 3 : k * N / 512, rough)]; };
   let col = new Uint8Array(N * N * 4 * n), nor = new Uint8Array(N * N * 4 * n);
   const put = (i, [a, b]) => { col.set(a, N * N * 4 * i); nor.set(b, N * N * 4 * i); }; cs.forEach((_, i) => put(i, layer(i, P)));
@@ -384,8 +384,7 @@ function facadeAtlas(r, S) {
     for (const c of [g, m]) {
       c.save(); c.translate(cx, cy); c.rotate((r() - 0.5) * 0.25); c.transform(1, 0, -0.18, 1, 0, 0);
       c.font = `italic 900 ${fs}px Impact, "Arial Black", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-      c.lineWidth = fs * 0.28; c.strokeStyle = c === g ? '#141414' : '#000'; c.strokeText(word, 0, 0);
-      c.lineWidth = fs * 0.12; c.strokeStyle = c === g ? '#ffffff' : '#000'; c.strokeText(word, 0, 0);
+      if (c === g) c.globalAlpha = 0.62; c.lineWidth = fs * 0.10; c.strokeStyle = c === g ? '#1d1a1a' : '#000'; c.strokeText(word, 0, 0);
       if (c === g) { const gr = c.createLinearGradient(0, -fs / 2, 0, fs / 2); gr.addColorStop(0, c1); gr.addColorStop(1, c2); c.fillStyle = gr; } else c.fillStyle = '#000';
       c.fillText(word, 0, 0);
       c.restore();
@@ -495,11 +494,11 @@ export const CELLS = {
 export function makeTextures(seed = 1234, LOW = false, P = {}) {
   const r = rng(seed), atlas = facadeAtlas(r, LOW ? 1 : 1.25), roof = roofTiles(r), pav = slabs(r, { N: 512, rows: 8, cols: 4, base: [186, 172, 150], vary: 0.20, joint: '#5a5247' }), sw = sidewalk(r), br = bricks(r), as = asphalt(r), st = stone(r);
   const gr = grass(r), ea = earth(r), la = stones(r, { cells: 11, jit: 0.62, squash: 1.35, gap: 0.05, soft: 0.16, cols: [[146, 137, 121], [128, 121, 110], [156, 142, 118], [116, 112, 104]], joint: [74, 72, 54] }), co = stones(r, { cells: 15, jit: 0.5, squash: 1, gap: 0.07, soft: 0.28, cols: [[142, 137, 127], [126, 122, 116], [158, 149, 134], [114, 109, 104]], joint: [84, 78, 69] }), sl = slabRoad(r), sh = sheetRoof(r), fr = flatRoof(r);
-  const own = (name, c, metres, N = LOW ? 512 : 1024) => P => { const p = P[name], t = toTex(p ? fitTo(p.c, N) : c); if (p) t.repeat.setScalar(metres / p.m); return t; }, bump = (name, code, metres) => P => { const p = P[name]; if (!p) return code(); const t = reliefTex(fitTo(p.c, 512), p.relief ?? 2.5); t.repeat.setScalar(metres / p.m); return t; };
-  const make = { sheet: own('sheet', sh, 4), flatRoof: own('flatRoof', fr, 4), sidewalk: own('sidewalk', sw, 2.56), stone: own('stone', st, 2), roof: own('roof', roof.c, 1.6), bricks: own('bricks', br, 3.2),
+  const own = (name, c, metres, N = LOW ? 512 : 1024) => P => { const p = P[name], t = toTex(p ? fitTo(p.c, N) : c); if (p) { t.repeat.setScalar(metres / p.m); t.userData.skin = true; } return t; }, bump = (name, code, metres) => P => { const p = P[name]; if (!p) return code(); const t = reliefTex(fitTo(p.c, 512), p.relief ?? 2.5); t.repeat.setScalar(metres / p.m); return t; };
+  const make = { sheet: own('sheet', sh, 4), flatRoof: own('flatRoof', fr, 4), sidewalk: own('sidewalk', sw, 2.56), stone: own('stone', st, 2), step: own('step', st, 2), stepN: bump('step', () => reliefTex(st, 1.6), 2), roof: own('roof', roof.c, 1.6), bricks: own('bricks', br, 3.2),
     sidewalkN: bump('sidewalk', () => reliefTex(sw, 3.5), 2.56), bricksN: bump('bricks', () => reliefTex(br, 4.5), 3.2), stoneN: bump('stone', () => reliefTex(st, 1.6), 2), roofN: bump('roof', () => dataTex(roof.nor.image.data, roof.nor.image.width), 1.6) };
   const now = {}, on = {}, slot = k => k.replace(/N$/, ''); for (const k in make) { now[k] = make[k](P); on[k] = same(P, slot(k)); }
-  const ground = groundLayers([[as, 2.2, 0.82], [br, 4.5, 0.8], [pav, 4.5, 0.72], [sw, 3.5, 0.85], [gr, 3.2, 0.95], [ea, 3.6, 0.95], [la, 4.5, 0.86], [co, 6, 0.7], [sl, 1.6, 0.9]], P, LOW);
+  const ground = groundLayers([[as, 2.2, 0.82], [br, 4.5, 0.8], [pav, 4.5, 0.72], [sw, 3.5, 0.85], [gr, 3.2, 0.95], [ea, 3.6, 0.95], [la, 4.5, 0.86], [co, 6, 0.7], [sl, 1.6, 0.9], [pav, 4.5, 0.72]], P, LOW);
   return { ...now, ground, parts: atlas.parts, atlasNormal: atlas.normal, grime: grimeTex(r), atlas: atlas.color, atlasMask: atlas.mask,
     repaint(P) { ground.repaint(P); for (const k in make) { const id = same(P, slot(k)); if (id === on[k]) continue; const t = now[k], u = make[k](P); t.dispose(); t.image = u.image; t.repeat.copy(u.repeat); t.needsUpdate = true; on[k] = id; } } };
 }

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { LIGHT } from './light.js';
+import { pic } from './etc.js';
 
 const one = c => { const t = new THREE.DataTexture(new Uint8Array(c), 1, 1); t.needsUpdate = true; return t; };
 export const FX = { on: { value: 0 }, all: { value: one([255, 255, 255, 255]) }, river: { value: one([20, 40, 40, 255]) }, jet: { value: one([200, 220, 225, 255]) } };
-if (!LIGHT) for (const [k, url] of [['all', 'effects.png'], ['river', 'fx-river.jpg'], ['jet', 'fx-jet.jpg']]) new THREE.TextureLoader().load('models/' + url, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (k !== 'all') t.wrapS = t.wrapT = THREE.RepeatWrapping; FX[k].value = t; if (k === 'all') FX.on.value = 1; }, undefined, () => console.warn('no picture', url));
+for (const [k, url] of [['all', 'effects.png'], ['river', 'fx-river.jpg'], ['jet', 'fx-jet.jpg']]) pic(url).then(t => { t.anisotropy = LIGHT ? 2 : 8; if (k !== 'all') t.wrapS = t.wrapT = THREE.RepeatWrapping; FX[k].value = t; if (k === 'all') FX.on.value = 1; }, () => console.warn('no picture', url));
 export class Splats {
   constructor(max = 60) {
     this.mat = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: 0.28, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); this.group = new THREE.Group(); this.L = []; this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.U = new THREE.Vector3(0, 1, 0);
