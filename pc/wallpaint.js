@@ -18,10 +18,10 @@ export class WallPaint {
     const g = this.g = new THREE.BufferGeometry(), dyn = (n, k) => { const a = new THREE.BufferAttribute(new Float32Array(MAX * 4 * k), k).setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; };
     this.P = dyn('position', 3); this.N = dyn('normal', 3); this.U = dyn('uv', 2); this.C = dyn('color', 4); const I = new Uint16Array(MAX * 6); for (let i = 0; i < MAX; i++) I.set([0, 1, 2, 0, 2, 3].map(k => i * 4 + k), i * 6); g.setIndex(new THREE.BufferAttribute(I, 1));
     const m = this.mat = new THREE.MeshStandardMaterial({ map: sheet(), vertexColors: true, transparent: true, depthWrite: false, roughness: 0.42, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
-    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 3; this.i = 0; this.u = 0; this.drips = []; this.c = new THREE.Color();
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 3; this.i = 0; this.u = 0; this.drips = []; this.c = new THREE.Color(); this.age = new Uint32Array(MAX); this.n = 0;      // age: which patch it is, for whoever moves one (gate.js)
   }
   quad(q, n, uv, col, al, at = this.i) {
-    if (at === this.i) this.i = (this.i + 1) % MAX; this.c.set(col); for (let k = 0; k < 4; k++) { const j = at * 4 + k; this.P.setXYZ(j, q[k][0] + n[0] * 0.035, q[k][2], -(q[k][1] + n[1] * 0.035)); this.N.setXYZ(j, n[0], 0, -n[1]); this.U.setXY(j, uv[k][0], uv[k][1]); this.C.setXYZW(j, this.c.r, this.c.g, this.c.b, al); }
+    if (at === this.i) { this.i = (this.i + 1) % MAX; this.age[at] = ++this.n; } this.c.set(col); for (let k = 0; k < 4; k++) { const j = at * 4 + k; this.P.setXYZ(j, q[k][0] + n[0] * 0.035, q[k][2], -(q[k][1] + n[1] * 0.035)); this.N.setXYZ(j, n[0], 0, -n[1]); this.U.setXY(j, uv[k][0], uv[k][1]); this.C.setXYZW(j, this.c.r, this.c.g, this.c.b, al); }
     this.P.needsUpdate = this.N.needsUpdate = this.U.needsUpdate = this.C.needsUpdate = true; return at;
   }
   line(a, b, n, col, w = 0.13) {
