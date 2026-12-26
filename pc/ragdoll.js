@@ -101,6 +101,7 @@ function stitches(g, o, r, cell, U) {
   cell('shoe', (x, y, W, H) => { stitch(g, [[x, y + H * 0.90], [x + W, y + H * 0.90]], w * 0.8, '#f6e8cc', 0.8, d * 0.7); });
 }
 
+const HELD = new Set(['grab', 'hold', 'flat']);      // hands round something: there the game knows better than the movement
 export function animateFace(b, dt, m = {}) {
   if (!b.alive) return; const F = b.F, A = b.A || (b.A = { t: Math.random() * 9, blink: 1 + Math.random() * 3, jv: 0, gx: 0, gy: 0, next: 0, vx: 0, vz: 0, wv: [0, 0, 0, 0], w: [0, 0, 0, 0] }), R = b.o.R, k = a => 1 - Math.exp(-a * dt); A.t += dt; const t = A.t;
   let j = 0.004; if (m.happy) j = 0.10 * m.happy + 0.02 * Math.sin(t * 9) * m.happy; if (m.talk) j = Math.max(j, 0.24 * m.talk * Math.pow(Math.abs(Math.sin(t * 9.4)), 0.8) * clamp(0.55 + 0.6 * Math.sin(t * 2.7) + 0.3 * Math.sin(t * 5.9 + 1), 0.06, 1)); if (m.shout) j = Math.max(j, 0.30 * m.shout); F.jaw += (j - F.jaw) * k(m.talk ? 34 : 18);
@@ -111,7 +112,7 @@ export function animateFace(b, dt, m = {}) {
   for (let i = 0; i < n; i++) { A.vx += (-210 * F.tx - 9 * A.vx - 210 * sz) * h; A.vz += (-210 * F.tz - 9 * A.vz + 210 * sx) * h; F.tx = clamp(F.tx + A.vx * h, -0.55, 0.55); F.tz = clamp(F.tz + A.vz * h, -0.55, 0.55); for (let q = 0; q < 4; q++) { const goal = q % 2 ? (q > 1 ? -1 : 1) * (0.10 + sy) : -sz * 0.9 + (q > 1 ? 0.05 : -0.05); A.wv[q] += (190 * (goal - A.w[q]) - 11 * A.wv[q]) * h; A.w[q] = clamp(A.w[q] + A.wv[q] * h, -0.9, 0.9); } }
   F.wF[0] = A.w[0]; F.wF[1] = A.w[1]; F.wB[0] = A.w[2]; F.wB[1] = A.w[3];
   const own = b.fing || (b.fing = Array.from({ length: 12 }, (_, i) => (Math.random() - 0.5) * (i % 6 < 5 ? 0.22 : 0)));
-  for (const [n, want, z, c, w] of [['hF', m.hF, 0, m.cF || 0, 0], ['hB', m.hB, 2, m.cB || 0, 6]]) { const g = GRIP[want] || GRIP.relax, h = F[n], soft = want === undefined || want === 'relax' || want === 'walk' || want === 'tell' ? 1 : 0.35; for (let i = 0; i < 6; i++) h[i] += (g[i] + (i < 5 ? 0.05 * Math.sin(t * 1.7 + i * 0.9 + z) + own[w + i] * soft + c * (0.6 + 0.2 * i) : 0) - h[i]) * k(20 - i * 2.2); }
+  for (const [n, want, z, c, w] of [['hF', m.hF, 0, m.cF || 0, 0], ['hB', m.hB, 2, m.cB || 0, 6]]) { const g = GRIP[want] || GRIP.relax, h = F[n], T = b.fg && !HELD.has(want) ? b.fg[n[1]] : null, x = T ? T[6] : 0, soft = want === undefined || want === 'relax' || want === 'walk' || want === 'tell' ? 1 : 0.35; for (let i = 0; i < 6; i++) h[i] += (g[i] * (1 - x) + (T ? T[i] * x : 0) + (i < 5 ? 0.05 * Math.sin(t * 1.7 + i * 0.9 + z) * (1 - 0.6 * x) + own[w + i] * soft * (1 - 0.5 * x) + c * (0.6 + 0.2 * i) * (1 - x) : 0) - h[i]) * k(20 - i * 2.2 + 10 * x); }
 }
 
 export const LID_SHUT = 0.43, lidOpen = R => -0.37 + clamp(R.lid, -0.10, 0.34) * 0.62;

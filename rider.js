@@ -218,7 +218,7 @@ export class Rider {
 
   run(dt, S, C) {                    // on foot: the body turns a quarter so its front faces the way you run (+z here)
     const T = this.T, sp = Math.abs(S.v), a = clamp(sp / 5.6), t = this.t, run = ss(0.3, 0.75, a), cl = S.climb > 0 ? S.climb / 0.35 : 0, st = C.steer || 0;
-    this.ph += dt * (sp < 0.12 ? 0 : this.clips && this.clips.steps ? this.clips.pace(sp) : lerp(0.95, 2.05, run)) * (S.v < 0 ? -1 : 1); const p = this.ph, A = lerp(0.24 * Math.min(1, sp / 1.2), 0.47, run), L = lerp(0.07, 0.30, run) * Math.min(1, sp / 0.8);
+    this.ph += dt * (sp < 0.12 ? 0 : this.clips && this.clips.steps ? this.clips.pace(sp, this.clips.nico) : lerp(0.95, 2.05, run)) * (S.v < 0 ? -1 : 1); const p = this.ph, A = lerp(0.24 * Math.min(1, sp / 1.2), 0.47, run), L = lerp(0.07, 0.30, run) * Math.min(1, sp / 0.8);
     const f = gait(p, A, L), b = gait(p + 0.5, A, L), sw = Math.sin(TAU * p), bob = Math.cos(TAU * 2 * p + 0.6); let rate = 26, hr = 18;
     T.hip.set(0.018 * Math.sin(TAU * p), 0.93 - 0.055 * a + 0.028 * bob * a + (sp < 0.12 ? 0.004 * Math.sin(t * 1.9) : 0), 0.0); T.hipTw = 0.22 * sw * a * -1; T.tw = 0.3 * sw * a; this.torso(T, 0, st * -0.12 * a, 0.05 + 0.26 * run + 0.04 * Math.max(0, bob) * a); T.look = -st * -0.45; T.nod = -0.02;
     T.fF.set(0.075, SOLE + f[1], f[0] - 0.02 * run); T.fB.set(-0.075, SOLE + b[1], b[0] - 0.02 * run); T.yF = 0.1; T.yB = -0.1; T.pF = f[2] * a; T.pB = b[2] * a;

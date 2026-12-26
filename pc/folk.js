@@ -28,4 +28,5 @@ export function who(type, n = 0, part = null, at = null) {
   return null;
 }
 export const TALL = { rosa: 0.86, gladys: 0.95 };
-export const build = id => ({ fem: FOLK.now[id].sk === 'woman', shoulder: 1, waist: 1, belly: 0, bag: 1, ruana: null, pack: null, hat: null });
+const OLD = new Set(['grandmother', 'grandpa', 'anselmo', 'ezequiel', 'ines', 'chepa', 'vicenta', 'belisario']), HEAVY = new Set(['big-man', 'gladys', 'old-rocker', 'chiva-driver', 'baker', 'hernando', 'rosa', 'coffee-woman', 'officer-a']), LATE = new Set(['office-woman', 'suit-man', 'yeison', 'night-nurse', 'runner', 'officer-b']);
+export const build = id => ({ fem: FOLK.now[id].sk === 'woman', age: OLD.has(id), pace: OLD.has(id) ? 'old' : HEAVY.has(id) ? 'heavy' : LATE.has(id) ? 'hurry' : null, shoulder: 1, waist: 1, belly: 0, bag: 1, ruana: null, pack: null, hat: null });
