@@ -7,6 +7,7 @@
 <link rel="icon" href="app/plain-192.png">
 <meta name="robots" content="noindex">
 <script>if (matchMedia('(pointer:coarse)').matches) location.replace('../' + location.hash);</script>
+<script>if (window.TransformStream) { const own = fetch.bind(window); let came = 0, told = 0; window.fetch = async (u, how) => { const r = await own(u, how); if (!r.ok || !r.body || !/models\/[^?#]*\.(glb|webp|jpg)/.test(typeof u === 'string' ? u : u.url || String(u))) return r; return new Response(r.body.pipeThrough(new TransformStream({ transform(b, c) { c.enqueue(b); came += b.length; const m = Math.floor(came / 1048576), s = document.getElementById('status'); if (m > told && s && /^(Loading|Cargando) /.test(s.textContent)) { told = m; s.textContent = `Loading the models… ${m} MB`; } } })), { status: r.status, headers: r.headers }); }; }</script>
 <title>BGtest1</title>
 <link href="lib/fonts/fonts.css" rel="stylesheet">
 <style>
@@ -165,7 +166,12 @@ body.menu .hud{visibility:hidden}body.menu #prompt,body.menu #talk{display:none}
 
 </style>
 <link href="look.css" rel="stylesheet">
+
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
+<script>
+{ let why = ''; const tell = () => { const s = document.getElementById('status'); if (s && /^(Starting|The game did not|Still fetching)/.test(s.textContent)) s.textContent = (why ? 'The game did not start here. Send a picture of this line: ' + why : 'Still fetching the game. If this stays for a minute, send a picture of this line') + ' · ' + (/(?:CriOS|OS|Android|Firefox|Chrome)[ /][\d_.]+/.exec(navigator.userAgent) || ['?'])[0]; };
+  addEventListener('error', e => { const t = e.target; if (t !== window && !(t && t.tagName === 'SCRIPT')) return; why = why || String(e.message || 'a file is missing: ' + (t.getAttribute && t.getAttribute('src') || 'the page itself')).slice(0, 160); if (document.readyState === 'loading') addEventListener('DOMContentLoaded', tell); else tell(); }, true); setTimeout(tell, 25000); }
+</script>
 </head>
 <body class="menu">
 <div id="padhint" role="status" hidden></div>
@@ -174,7 +180,7 @@ body.menu .hud{visibility:hidden}body.menu #prompt,body.menu #talk{display:none}
 <div class="hud" id="plate"><div id="street">Bogotá</div><div id="elev">– m above sea level</div></div>
 <div class="hud" id="edges"></div>
 <canvas class="hud" id="map" width="440" height="300"></canvas><i class="hud tape" id="tape-a"></i><i class="hud tape" id="tape-b"></i>
-<div id="beta"><b>BETA</b> <span>(not finished)</span> <i>43</i></div>
+<div id="beta"><b>BETA</b> <span>(not finished)</span> <i>44</i></div>
 <div class="hud" id="timer">2:00</div>
 <div class="hud" id="flowbox">Flow<div class="bar"><i id="flowfill"></i></div></div>
 <div class="hud" id="speed">0<small>km/h</small></div>
