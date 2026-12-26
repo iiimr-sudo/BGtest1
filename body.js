@@ -336,12 +336,12 @@ function hinge(m, up, pos, y, tw) {
   const e = up.elements; cU.copy(y).normalize(); cR.set(e[0], e[1], e[2]).addScaledVector(cU, -(e[0] * cU.x + e[1] * cU.y + e[2] * cU.z)).normalize(); cF.crossVectors(cR, cU); m.makeBasis(cR, cU, cF); if (tw) m.multiply(lM.makeRotationY(tw)); return m.setPosition(pos);
 }
 const DN = { F: V3(Math.sin(0.42), -Math.cos(0.42), 0), B: V3(-Math.sin(0.42), -Math.cos(0.42), 0) }, IQ = new THREE.Quaternion(), RA = {}, qC = new THREE.Quaternion(), qT = new THREE.Quaternion(), qS = new THREE.Quaternion(), sP = V3(), sE = V3(), sU = V3(), sH = V3(), sX = V3();
-export const SHOULDER = { on: true, up: 0.05, in: 0.026, fw: 0.034, bk: 0.02, pull: 0.1, pullOut: 0.012, pullFw: 0.03 };
+export const SHOULDER = { on: true, hang: 0.018, drop: 0.006, up: 0.05, in: 0.026, fw: 0.034, bk: 0.02, pull: 0.1, pullOut: 0.012, pullFw: 0.03 };
 for (const n of ['F', 'B']) RA[n] = new THREE.Quaternion().setFromRotationMatrix(basis(new THREE.Matrix4(), V3(), DN[n], V3(0, 0, 1))).invert();
 function shoulder(J, n, side, sx, chest) {      // sP: where the joint is now, sE: the elbow
   qC.copy(chest).invert(); sP.copy(J['s' + n]); sE.copy(J['e' + n]); if (!SHOULDER.on) return; const S = SHOULDER, o = sX.subVectors(sP, J.chest).applyQuaternion(qC), u = sU.subVectors(sE, sP).normalize().applyQuaternion(qC), a = Math.acos(clamp(-u.y, -1, 1));
-  const up = Math.max(0, S.up * ss(0.85, 2.5, a) - Math.max(0, o.y + 0.098)), inn = Math.max(0, S.in * ss(1.3, 2.6, a) - Math.max(0, sx - side * o.x)), f = u.z > 0 ? S.fw * u.z * u.z : -S.bk * u.z * u.z, fw = Math.abs(o.z) > Math.abs(f) ? 0 : f - o.z; if (up + inn + Math.abs(fw) < 1e-5) return;
-  sX.set(-side * inn, up, fw).applyQuaternion(chest); sH.copy(J['a' + n]); const l1 = sE.distanceTo(sP), l2 = sE.distanceTo(sH), k = sU.subVectors(sH, sP).normalize(), h = sE.clone().sub(sP); h.addScaledVector(k, -h.dot(k)); const w = ss(0.006, 0.035, h.length());
+  const up = Math.max(0, S.up * ss(0.85, 2.5, a) - Math.max(0, o.y + 0.098)), inn = Math.max(0, S.in * ss(1.3, 2.6, a) - Math.max(0, sx - side * o.x)), f = u.z > 0 ? S.fw * u.z * u.z : -S.bk * u.z * u.z, fw = Math.abs(o.z) > Math.abs(f) ? 0 : f - o.z, h0 = 1 - ss(0.45, 1.15, a); if (up + inn + h0 + Math.abs(fw) < 1e-5) return;      // h0: an arm that hangs, hangs from under the shoulder, not out beside it
+  sX.set(-side * (inn + S.hang * h0), up - S.drop * h0, fw).applyQuaternion(chest); sH.copy(J['a' + n]); const l1 = sE.distanceTo(sP), l2 = sE.distanceTo(sH), k = sU.subVectors(sH, sP).normalize(), h = sE.clone().sub(sP); h.addScaledVector(k, -h.dot(k)); const w = ss(0.006, 0.035, h.length());
   sP.add(sX); sE.addScaledVector(sX, 0.5); if (w > 0) { ik(sP, sH, l1, l2, h.normalize(), kM); sE.lerp(kM, w); }
 }
 const kM = V3();
@@ -354,7 +354,7 @@ export class Body {
     this.F = { jaw: 0, lid: 0.12, mood: 0, gx: 0, gy: 0, brow: 0, tx: 0, tz: 0, wF: [0, 0], wB: [0, 0], hF: [0, 0, 0, 0, 0, 0], hB: [0, 0, 0, 0, 0, 0] };      // the face and what dangles: jaw, eyelids, gaze, brow, tuft, wrists; hF, hB: how far each finger is bent
     J.palmF = 0; J.palmB = 0;            // extra twist of each hand
     J.twF = J.twB = J.tkF = J.tkB = 0;
-    this.rest(); this.write();
+    this.bindPose();
     this.skel = new THREE.Skeleton(this.bones, this.bones.map(b => b.matrix.clone().invert()));
     this.mat = new THREE.MeshStandardMaterial({ roughness: 0.86 });
     this.mat.onBeforeCompile = s => { s.uniforms.uRim = RIM.uRim; s.uniforms.uRimC = RIM.uRimC;
@@ -367,7 +367,7 @@ export class Body {
   }
   dress(spec) {
     this.o = makeSpec(spec); if (this.mesh.geometry) this.mesh.geometry.dispose(); if (this.mat.map) { this.mat.map.dispose(); this.mat.map = null; }
-    this.headK = 1; this.rest(); this.write(); this.skel.boneInverses.forEach((m, i) => m.copy(this.bones[i].matrix).invert());      // the resting pose depends on the build
+    this.headK = 1; this.bindPose(); this.skel.boneInverses.forEach((m, i) => m.copy(this.bones[i].matrix).invert());      // the resting pose depends on the build
     const rag = STYLE.on && STYLE.rag; this.rag = !!rag; if (rag) { rag.prep(this.o); this.F.hF = rag.GRIP.relax.slice(); this.F.hB = rag.GRIP.relax.slice(); this.headK = rag.HEAD; } if (rag && !this.felt) this.felt = rag.material(this.shells); this.mat = this.mesh.material = rag ? this.felt.skin : this.plain;
     const g = this.mesh.geometry = buildGeometry(this.o, this.quality); this.mesh.boundingSphere = g.boundingSphere.clone(); this.mesh.boundingBox = g.boundingBox.clone();
     this.mat.map = paintSheet(this.o, this.sheet); this.mat.needsUpdate = true;
@@ -376,6 +376,7 @@ export class Body {
   }
   get alive() { return this.rag || !!this.model; }      // has a face and fingers that move
   get shoulder() { return 0.182 * (this.o.fem ? 0.9 : 1) * this.o.shoulder; }
+  bindPose() { const on = SHOULDER.on; SHOULDER.on = false; this.rest(); this.write(); SHOULDER.on = on; }
   rest() {
     const J = this.J, sx = this.shoulder, an = 0.42;
     J.hip.set(0, 0.95, 0); J.chest.set(0, 1.45, 0); J.head.set(0, 1.638, 0.02); J.sideways.set(1, 0, 0);

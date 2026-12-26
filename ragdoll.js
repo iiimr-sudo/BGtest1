@@ -110,7 +110,8 @@ export function animateFace(b, dt, m = {}) {
   const n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n, sx = clamp((m.ax || 0) * 0.05, -0.8, 0.8), sz = clamp((m.az || 0) * 0.05, -0.8, 0.8), sy = clamp((m.ay || 0) * 0.05, -0.7, 0.7);
   for (let i = 0; i < n; i++) { A.vx += (-210 * F.tx - 9 * A.vx - 210 * sz) * h; A.vz += (-210 * F.tz - 9 * A.vz + 210 * sx) * h; F.tx = clamp(F.tx + A.vx * h, -0.55, 0.55); F.tz = clamp(F.tz + A.vz * h, -0.55, 0.55); for (let q = 0; q < 4; q++) { const goal = q % 2 ? (q > 1 ? -1 : 1) * (0.10 + sy) : -sz * 0.9 + (q > 1 ? 0.05 : -0.05); A.wv[q] += (190 * (goal - A.w[q]) - 11 * A.wv[q]) * h; A.w[q] = clamp(A.w[q] + A.wv[q] * h, -0.9, 0.9); } }
   F.wF[0] = A.w[0]; F.wF[1] = A.w[1]; F.wB[0] = A.w[2]; F.wB[1] = A.w[3];
-  for (const [n, want, z] of [['hF', m.hF, 0], ['hB', m.hB, 2]]) { const g = GRIP[want] || GRIP.relax, h = F[n]; for (let i = 0; i < 6; i++) h[i] += (g[i] + (i < 5 ? 0.035 * Math.sin(t * 1.7 + i * 0.9 + z) : 0) - h[i]) * k(20 - i * 2.2); }
+  const own = b.fing || (b.fing = Array.from({ length: 12 }, (_, i) => (Math.random() - 0.5) * (i % 6 < 5 ? 0.22 : 0)));
+  for (const [n, want, z, c, w] of [['hF', m.hF, 0, m.cF || 0, 0], ['hB', m.hB, 2, m.cB || 0, 6]]) { const g = GRIP[want] || GRIP.relax, h = F[n], soft = want === undefined || want === 'relax' || want === 'walk' || want === 'tell' ? 1 : 0.35; for (let i = 0; i < 6; i++) h[i] += (g[i] + (i < 5 ? 0.05 * Math.sin(t * 1.7 + i * 0.9 + z) + own[w + i] * soft + c * (0.6 + 0.2 * i) : 0) - h[i]) * k(20 - i * 2.2); }
 }
 
 export const LID_SHUT = 0.43, lidOpen = R => -0.37 + clamp(R.lid, -0.10, 0.34) * 0.62;

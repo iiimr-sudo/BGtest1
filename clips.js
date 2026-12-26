@@ -5,7 +5,7 @@ const P = ['hip', 'chest', 'head', 'sideways', 'sF', 'eF', 'aF', 'hF', 'kF', 'fF
 const near = (a, b) => b + Math.round((a - b) / (2 * Math.PI)) * 2 * Math.PI;      // the same angle as b, on a's side of the circle
 const HANGS = new Set(['stand', 'listen', 'talk', 'talk-big', 'point', 'laugh', 'chant', 'cheer', 'cheer-2', 'cheer-3']);      // movements in which arms may hang down (tuck)
 const TOP = ['hip', 'chest', 'head', 'sF', 'eF', 'aF', 'sB', 'eB', 'aB', 'hF', 'hB'], DECK = { F: V3(0.2, 0.145, 0), B: V3(-0.215, 0.145, 0) }, SX = 0.182, SCALE = 0.86, LOW = 0.76, UP = V3(0, 1, 0), FX = V3(1, 0, 0), ONE = Q4();
-const blank = () => { const o = {}; for (const n of P) o[n] = V3(); for (const n of Q) o[n] = Q4(); for (const n of TW) o[n] = 0; return o; };
+const blank = () => { const o = {}; for (const n of P) o[n] = V3(); for (const n of Q) o[n] = Q4(); for (const n of TW) o[n] = 0; o.paF = o.paB = 0; return o; };      // paF, paB: how much further the palms are turned in (live)
 const WHOLE = { F: 1, B: 1 }, tA = V3(), tB = V3(), tC = V3(), tG = V3(), qA = Q4(), qB = Q4(), qC = Q4();
 
 const GRAB = { Indy: ['grab-indy', 'B'], Melon: ['grab-melon', 'F'], Method: ['grab-method', 'F'], Nosegrab: ['grab-nose', 'F'], Tailgrab: ['grab-tail', 'B'],
@@ -16,6 +16,7 @@ const GRAB = { Indy: ['grab-indy', 'B'], Melon: ['grab-melon', 'F'], Method: ['g
 const MELT = { boneless: 0.06, 'no-comply': 0.06, pogo: 0.12, truckstand: 0.14, casper: 0.14, 'anti-casper': 0.14, 'to-rail': 0.14, 'one-foot': 0.2, spacewalk: 0.2, 'grab-madonna': 0.24, 'grab-beni': 0.24, 'grab-airwalk': 0.22, 'grab-rocket': 0.22, 'grab-crail': 0.22, 'grab-japan': 0.22, flip: 0.08, grab: 0.17, manual: 0.16, 'nose-manual': 0.16, slide: 0.14, 'slide-back': 0.14, wall: 0.15, 'stand-board': 0.45, 'get-up-front': 0.2, 'get-up-back': 0.2, win: 0.16 };
 const THAW = { 'foot-jump': 0.07, 'foot-air': 0.16, 'step-up': 0.05, hang: 0.16, 'hang-right': 0.14, 'hang-left': 0.14, 'pull-up': 0.08, cable: 0.14, spray: 0.24, go: 0.16 }, LOW4 = ['kF', 'fF', 'kB', 'fB', 'legF', 'legB'], THROW0 = 2 / 30, SWING = 18;      // how long one movement takes to become the next (seconds)
 
+const RIDER = { turn: 0.9, tilt: 1.1, swing: 1.1, odd: 0.08, bend: 0.04, lean: 0.035, nod: 0.02, board: true };      // how the skater walks: loose, a little cocky
 const ONCE = new Set(['startle', 'startle-2', 'point']), JOY = new Set(['cheer', 'cheer-2', 'cheer-3', 'clap', 'laugh', 'talk-big']);      // the street: played once from the start; what somebody who is happy does
 export class Clips {
   constructor(d) {
@@ -30,12 +31,12 @@ export class Clips {
   }
   sample(n, p, o) {
     const m = this.m[n], N = m.f.length, x = m.loop ? (p - Math.floor(p)) * N : clamp(p) * (N - 1), i = Math.floor(x), a = m.f[i % N], b = m.f[m.loop ? (i + 1) % N : Math.min(N - 1, i + 1)], k = x - i;
-    for (const j of P) o[j].lerpVectors(a[j], b[j], k); for (const j of Q) o[j].slerpQuaternions(a[j], b[j], k); for (const j of TW) o[j] = lerp(a[j], near(a[j], b[j]), k); return o;
+    for (const j of P) o[j].lerpVectors(a[j], b[j], k); for (const j of Q) o[j].slerpQuaternions(a[j], b[j], k); for (const j of TW) o[j] = lerp(a[j], near(a[j], b[j]), k); o.paF = o.paB = 0; return o;
   }
   empty() { return blank(); }
   adopt(J) { const o = this.last; for (const n of P) o[n].copy(J[n]); for (const n of ['hipQ', 'headQ', 'ftF', 'ftB']) o[n].copy(J[n]); o.wrF.identity(); o.wrB.identity(); o.chR.identity(); for (const n of TW) o[n] = 0; this.on = 'board'; this.state = 'fall'; this.w = 1; this.mem = {}; this.ck = this.turn = this.lw = 0; this.sky = false; this.arm.F = this.arm.B = 1; }
-  blend(o, b, w) { if (w <= 0) return o; for (const j of P) o[j].lerp(b[j], w); for (const j of Q) o[j].slerp(b[j], w); for (const j of TW) o[j] = lerp(o[j], near(o[j], b[j]), w); return o; }
-  copy(o, b) { for (const j of P) o[j].copy(b[j]); for (const j of Q) o[j].copy(b[j]); for (const j of TW) o[j] = b[j]; }
+  blend(o, b, w) { if (w <= 0) return o; for (const j of P) o[j].lerp(b[j], w); for (const j of Q) o[j].slerp(b[j], w); for (const j of TW) o[j] = lerp(o[j], near(o[j], b[j]), w); o.paF = lerp(o.paF, b.paF, w); o.paB = lerp(o.paB, b.paB, w); return o; }
+  copy(o, b) { for (const j of P) o[j].copy(b[j]); for (const j of Q) o[j].copy(b[j]); for (const j of TW) o[j] = b[j]; o.paF = b.paF; o.paB = b.paB; }
   mirror(o) {
     for (const n of ['s', 'e', 'a', 'h', 'k', 'f', 'arm', 'leg']) { const a = o[n + 'F'], b = o[n + 'B']; tC.copy(a); a.copy(b); b.copy(tC); a.x *= -1; b.x *= -1; } for (const n of ['hip', 'chest', 'head']) o[n].x *= -1; o.sideways.y *= -1; o.sideways.z *= -1;
     const m = q => q.set(q.x, -q.y, -q.z, q.w); for (const n of ['ft', 'wr']) { const a = o[n + 'F'], b = o[n + 'B']; qA.copy(a); a.copy(b); b.copy(qA); m(a); m(b); } m(o.hipQ); m(o.headQ); m(o.chR); for (const n of ['tw', 'tk']) { const a = o[n + 'F']; o[n + 'F'] = -o[n + 'B']; o[n + 'B'] = -a; } return o;
@@ -66,7 +67,8 @@ export class Clips {
         if (M.stand) o = this.sample('stand', (this.t - this.st) / M.stand.T, this.A);
         if (g && walk > 0) {
           const q = this.B; if (M.walk && g.run < 1) this.sample('walk', r.ph + M.walk.at, q); if (M.run && g.run > 0) { if (g.run < 1 && M.walk) this.blend(q, this.sample('run', r.ph + M.run.at, this.C), g.run); else this.sample('run', r.ph + M.run.at, q); }
-          for (const s of 'FB') q['f' + s].z = q['h' + s].z + (q['f' + s].z - q['h' + s].z) * g.k; o = o ? this.blend(o, q, walk) : q;
+          for (const s of 'FB') q['f' + s].z = q['h' + s].z + (q['f' + s].z - q['h' + s].z) * g.k; o = o ? this.blend(o, q, walk) : q; this.live(o, RIDER, walk, g.run); o.paB = 0;      // the other hand holds the board
+         
         }
         const L = M['foot-land']; if (L && this.fl < L.T) { this.lw = lerp(0.25, 1, this.lk) * (1 - ss(0.55, 1, this.fl / L.T)) * (1 - 0.75 * ss(0.8, 3.5, v)); this.blend(o, this.sample('foot-land', this.fl / L.T, this.C), this.lw); }      // running on, he only gives a little
       } else if (now) {
@@ -156,9 +158,9 @@ export class Clips {
       for (const s of 'FB') B['f' + s].z = B['h' + s].z + (B['f' + s].z - B['h' + s].z) * g.k; o = o ? this.blend(o, B, walk) : B;
     }
     if (!o) return false;
-    const old = p.spec.age ? 0.13 : 0; if (old) { tC.copy(o.hip); qA.setFromAxisAngle(FX, old); for (const n of TOP) if (n !== 'hip' && n !== 'hF' && n !== 'hB') o[n].sub(tC).applyQuaternion(qA).add(tC); o.sideways.applyQuaternion(qA); }      // the old ones stoop
+    if (walk > 0) this.live(o, p.me || (p.me = this.persona(p.seed || 0, p.spec.fem, p.spec.age)), walk, this.gear(v * SCALE / size).run); const old = p.spec.age ? 0.13 : 0; if (old) { tC.copy(o.hip); qA.setFromAxisAngle(FX, old); for (const n of TOP) if (n !== 'hip' && n !== 'hF' && n !== 'hB') o[n].sub(tC).applyQuaternion(qA).add(tC); o.sideways.applyQuaternion(qA); }      // the old ones stoop
     qA.setFromAxisAngle(UP, p.E.look); o.headQ.premultiply(qA); const wide = b.shoulder - SX; if (Math.abs(wide) > 1e-4) for (const [s, i] of [['F', 1], ['B', -1]]) for (const n of ['s', 'e', 'a']) o[n + s].addScaledVector(o.sideways, i * wide);
-    if (act !== 'startle' && act !== 'startle-2') this.tuck(b, o, 1 - 0.5 * walk);
+    if (act !== 'startle' && act !== 'startle-2') this.tuck(b, o, 1 - 0.6 * walk * this.gear(v * SCALE / size).run);
     this.settle(b, o, q.w, q.arm, true, null, 0, p.far ? null : q, dt); return true;
   }
   hang(q, s, J, dt) {
@@ -174,8 +176,20 @@ export class Clips {
       A.addScaledVector(X, i * w * (gap > 0 ? -0.8 * gap : -gap * ss(0.2, 0.08, z))); A.sub(S).setLength(l).add(S); const out = (tA.subVectors(E, S).dot(X) - 0.52 * tB.subVectors(A, S).dot(X)) * i; E.addScaledVector(X, -i * w * 0.75 * Math.max(0, out)).addScaledVector(F, -0.035 * w);
     }
   }
-  stage(b, n, p, { arms = false, hold = false, age = false, head = false } = {}) {
-    const J = b.J, o = this.sample(n, p, this.A), wide = b.shoulder - SX; if (age) { tC.copy(o.hip); qA.setFromAxisAngle(FX, 0.13); for (const k of TOP) if (k !== 'hip' && k !== 'hF' && k !== 'hB') o[k].sub(tC).applyQuaternion(qA).add(tC); o.sideways.applyQuaternion(qA); }
+  live(o, me, k, run = 0) {
+    if (!me || k <= 0) return; const line = (v, e1, e2) => { const y = Math.atan2(v.z, v.x), t = Math.atan2(v.y, Math.hypot(v.x, v.z)); qA.setFromAxisAngle(UP, -y * e1 * k); qB.setFromAxisAngle(FZ, clamp(t * e2 * k, -0.12, 0.12)); return [qA.multiply(qB), t]; };
+    if (me.lean) this.bow(o, FX, me.lean * k * (1 - run)); const turn = me.turn * (1 - 0.35 * run), tilt = me.tilt * (1 - 0.3 * run);
+    line(tC.subVectors(o.hF, o.hB), turn, tilt); for (const n of ['hF', 'hB']) o[n].sub(o.hip).applyQuaternion(qA).add(o.hip); o.hipQ.premultiply(qA);
+    const [, t] = line(o.sideways, turn * 0.6, tilt * 0.7); for (const s of 'FB') { for (const n of ['s', 'e', 'a']) o[n + s].sub(o.chest).applyQuaternion(qA).add(o.chest); o['arm' + s].applyQuaternion(qA); } o.sideways.applyQuaternion(qA);
+    qB.setFromAxisAngle(FZ, t * 0.35 * k); o.head.sub(o.chest).applyQuaternion(qB).add(o.chest); qA.setFromAxisAngle(FX, k * (me.nod + 0.035 * clamp((o.hip.y - 0.9) / -0.03, -1, 1))); o.headQ.premultiply(qA.multiply(qB));
+    const X = o.sideways, free = k * (1 - run);
+    for (const [s, i] of [['F', 1], ['B', -1]]) { const S = o['s' + s], A = o['a' + s], E = o['e' + s], z = A.z - S.z, l = S.distanceTo(A), g = 1 + (me.swing * (1 + i * me.odd) - 1) * k * (1 - 0.6 * run); A.z = S.z + z * g; A.sub(S).setLength(l * (1 - me.bend * k * (1 - run) * (1 + 0.8 * clamp(z / 0.25, -1, 1)))).add(S); if (run) { const f = run * k * ss(0.02, 0.3, z) * (me.board && s === 'B' ? 0 : 1); A.y += 0.09 * f; A.z -= 0.05 * f; A.addScaledVector(X, -i * 0.045 * f); }
+      o['pa' + s] = i * (0.75 + me.odd * i) * free;      // the palm looks at the leg, not up
+      if (free > 0) { const out = (tA.subVectors(E, S).dot(X) - 0.52 * tB.subVectors(A, S).dot(X)) * i; E.addScaledVector(X, -i * free * 0.8 * Math.max(0, out)); E.z -= 0.045 * free; } }      // the elbow points back, not out
+  }
+  persona(seed, fem, age) { const h = n => { const x = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); }; return { turn: (fem ? 0.75 : 0.5) + 0.7 * h(1) - (age ? 0.5 : 0), tilt: (fem ? 0.95 : 0.4) + 0.6 * h(2) - (age ? 0.3 : 0), swing: 0.7 + 0.7 * h(3) - (age ? 0.2 : 0), odd: 0.3 * (h(4) - 0.5), bend: 0.015 + 0.075 * h(5) * h(5) + (age ? 0.05 : 0), lean: -0.03 + 0.09 * h(6), nod: -0.05 + 0.16 * h(7) * h(7) }; }
+  stage(b, n, p, { arms = false, hold = false, age = false, head = false, me = null } = {}) {
+    const J = b.J, o = this.sample(n, p, this.A), wide = b.shoulder - SX; if (me) { if (n === 'walk') this.tuck(b, o, 1); this.live(o, me, 1, n === 'run' ? 1 : 0); } if (age) { tC.copy(o.hip); qA.setFromAxisAngle(FX, 0.13); for (const k of TOP) if (k !== 'hip' && k !== 'hF' && k !== 'hB') o[k].sub(tC).applyQuaternion(qA).add(tC); o.sideways.applyQuaternion(qA); }
     for (const [s, i] of [['F', 1], ['B', -1]]) for (const k of ['s', 'e', 'a']) if (k !== 'a' || !hold) o[k + s].addScaledVector(o.sideways, i * wide);
     if (HANGS.has(n) && !hold) this.tuck(b, o, 1);
     if (arms) { qA.setFromUnitVectors(tC.copy(J.sideways).normalize(), tB.copy(o.sideways).normalize()); for (const s of 'FB') { for (const k of ['a', 'e']) { const at = head && k === 'a' ? 'head' : 's' + s; o[k + s].copy(J[k + s]).sub(J[at]).applyQuaternion(qA).add(o[at]); } o['arm' + s].copy(J['arm' + s]).applyQuaternion(qA); o['wr' + s].identity(); o['tw' + s] = 0; } if (head) o.headQ.copy(J.headQ).premultiply(qA); }
@@ -192,7 +206,7 @@ export class Clips {
     for (const s of 'FB') {
       tC.copy(this.dir(o['s' + s], o['e' + s], o['a' + s])); hintE[s].lerp(tC, w); if (soft) { tG.copy(tC); this.hang(soft, s, J, dt); } if (mem) this.swing(mem, 'e' + s, J['s' + s], J['a' + s], hintE[s], max); ik(J['s' + s], J['a' + s], ARM[0], ARM[1], hintE[s], J['e' + s]);
       tC.copy(this.dir(o['h' + s], o['k' + s], o['f' + s])); hintK[s].lerp(tC, w); if (mem) this.swing(mem, 'k' + s, J['h' + s], J['f' + s], hintK[s], max); ik(J['h' + s], J['f' + s], leg[s][0], leg[s][1], hintK[s], J['k' + s]); J['arm' + s].normalize(); J['leg' + s].normalize();
-      (J['wr' + s] || (J['wr' + s] = Q4())).slerpQuaternions(ONE, o['wr' + s], w); for (const k of ['tw', 'tk']) J[k + s] = w >= 1 ? o[k + s] : near(0, o[k + s]) * w;
+      (J['wr' + s] || (J['wr' + s] = Q4())).slerpQuaternions(ONE, o['wr' + s], w); J['palm' + s] = o['pa' + s] * w * arm[s]; for (const k of ['tw', 'tk']) J[k + s] = w >= 1 ? o[k + s] : near(0, o[k + s]) * w;
     }
     (J.chR || (J.chR = Q4())).slerpQuaternions(ONE, o.chR, w); b.write();
   }
