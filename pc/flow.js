@@ -10,7 +10,7 @@ export class Flow {
   constructor({ G = 9.81 } = {}) {
     this.on = false; this.loose = 0.85; this.cloth = true; this.mask = { value: 0 }; this.G = G; this.P = { shutter: 0.017, body: 1, cloth: 1, cam: 1, ao: 0.75 };      // shutter: how long the picture stays open, in seconds
     this.sp = {}; for (const n in PARTS) this.sp[n] = { x: V3(), v: V3(), t: V3() }; this.fresh = true; this.pos = V3(); this.vel = V3(); this.t = 0; this.tw = 0; this.look = 0; this.car = 0; this.air = false; this.dt = 1 / 60;
-    this.cam = { lead: 0, roll: 0, ms: 0, back: 0, dy: 0, dyV: 0, was: null }; this.wind = { uWind: { value: V3() }, uAir: { value: 0 }, uFT: { value: 0 } }; this.worn = new Map(); this.blur = null;
+    this.cam = { lead: 0, roll: 0, ms: 0, back: 0, dy: 0, dyV: 0, was: null, side: 0, sideV: 0, near: 1, hand: 0, flew: 0 }; this.wind = { uWind: { value: V3() }, uAir: { value: 0 }, uFT: { value: 0 } }; this.worn = new Map(); this.blur = null;
   }
 
   body(dt, r, S, playing) {
@@ -34,7 +34,7 @@ export class Flow {
     }
     this.fresh = false;
     const turn = S.air || foot || S.grind || S.wall ? 0 : clamp(S.turnV / 2.4, -1.2, 1.2) * clamp(Math.abs(S.v) / 6), e = a => 1 - Math.exp(-a * dt); this.look += (turn * 0.55 - this.look) * e(11); this.tw += (turn * 0.34 - this.tw) * e(5.5); this.car += (turn - this.car) * e(6);
-    const c = this.car * K, ab = Math.abs(c), t = this.t, go = clamp(Math.abs(S.v) / 6) * (S.air || foot ? 0 : 1) * K;
+    const c = this.car * K * (this.on ? 1.55 : 1), ab = Math.abs(c), t = this.t, go = clamp(Math.abs(S.v) / 6) * (S.air || foot ? 0 : 1) * K;
     if (!foot) { off.hip.z -= 0.075 * c; off.hip.y -= 0.075 * ab + go * (0.018 + 0.02 * Math.sin(t * 1.9)); off.hip.x += go * 0.018 * Math.sin(t * 1.23 + 1); off.chest.z -= 0.05 * c; off.chest.x += go * 0.02 * Math.sin(t * 1.23 + 0.2); if (!hold) { off.aF.y += go * 0.03 * Math.sin(t * 1.7 + 2) + 0.05 * ab; off.aB.y += go * 0.04 * Math.sin(t * 1.37) + 0.07 * ab; } } else { off.hip.set(0, 0, 0); }
     if (hold) { off.aF.set(0, 0, 0); off.aB.set(0, 0, 0); }
     const hip0 = tA.copy(J.hip).clone(), ch0 = J.chest.clone(), was = tB.subVectors(ch0, hip0).normalize().clone(); J.hip.add(off.hip); const legs = [];
@@ -69,7 +69,7 @@ export class Flow {
   }
   undress() { for (const [o, q] of this.worn) { if (o.material === q.m) o.material = q.src; q.m.dispose(); } this.worn.clear(); }
 
-  camera(dt, camera, S, { yaw, moving, look, fov, clear, steer = 1 }) {
+  camera(dt, camera, S, { yaw, moving, look, high = 0, fall = 9.81, clear, steer = 1 }) {
     const c = this.cam, k = a => 1 - Math.exp(-a * dt), K = this.P.cam, t = this.t, ground = !(S.air || S.foot || S.grind || S.vert || S.wall), lat = ground ? S.v * S.turnV : 0, v = clamp(moving / 9, 0, 1.4);
     const near = clamp((camera.position.distanceTo(look) - 2.2) / 2.2);      // close to a wall there is no room for any of this
     c.lead += (clamp((ground ? S.turnV : S.air ? S.turnV * 0.3 : 0) * 0.17, -0.34, 0.34) * steer * near - c.lead) * k(4.2); c.roll += (clamp(lat * 0.0052, -0.105, 0.105) - c.roll) * k(3.6); c.ms += (moving - c.ms) * k(0.9); c.back += (clamp((moving - c.ms) * 0.2, -0.45, 0.7) * near - c.back) * k(4);
@@ -79,6 +79,13 @@ export class Flow {
     P.x += (-cx * (c.back - 0.28) - cy * nx) * K; P.z += (cy * (c.back - 0.28) - cx * nx) * K; P.y += (c.dy - 0.1 * v + ny + Math.sin(t * 43) * jit) * K; if (clear && !clear(P)) P.copy(tB).setY(Math.max(tB.y, P.y));
     d.subVectors(look, tB).applyAxisAngle(UP, c.lead * K); look.copy(tB).add(d); look.y += (c.dy * 0.35 + 0.02 * Math.sin(t * 0.9)) * K;
     { tB.set(S.x, S.z + 0.45, -S.y); let need = 0; for (let q = 0; q <= 1.001; q += 0.125) { need = q; camera.lookAt(tC.lerpVectors(look, tB, q)); camera.updateMatrixWorld(); tD.copy(tB).applyMatrix4(camera.matrixWorldInverse); if (tD.z < -0.2) { tD.applyMatrix4(camera.projectionMatrix); if (Math.abs(tD.x) < 0.6 && tD.y > -0.66) break; } } c.keep = (c.keep || 0) + (need - (c.keep || 0)) * k(need > (c.keep || 0) ? 16 : 3); if (c.keep > 0.002) look.lerp(tB, c.keep); }
+    { const up = !!S.air && !S.foot && !S.grind && !S.wall && !S.vert && !S.hook, g = fall, rem = up ? (S.vz + Math.sqrt(Math.max(0, S.vz * S.vz + 2 * g * Math.max(0, high)))) / g : 0; c.flew = up ? c.flew + dt : 0; if (!up) c.hand = 0;
+      const o = tC.set(S.x, S.z + 0.55, -S.y), turn = (p, a, down) => { p.sub(o).applyAxisAngle(UP, a).add(o); p.y -= down; return p; }, SIDE = 0.95; tB.copy(P);
+      if (up && !c.hand && c.flew < 0.4 && c.flew + rem > 1.05 && moving > 2.5) { c.hand = [1, -1].find(q => [1, 0.5].every(e => clear(turn(tD.copy(tB), SIDE * q * e, 0.3)))) || 0; if (!c.hand) c.flew = 9; }
+      { const go = c.hand && rem > 0.44, w = go ? 8 : 9.5, n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n; for (let i = 0; i < n; i++) { c.sideV += (w * w * ((go ? c.hand : 0) - c.side) - 2 * w * c.sideV) * h; c.side += c.sideV * h; } } if (Math.abs(c.side) > 0.004) {      // a wall in the way: closer to him, in the same direction, so the picture grows and does not jump. Only when that is not enough it turns back
+        const e = Math.abs(c.side) * K, put = q => { turn(P.copy(tB), SIDE * c.side * K, 0.5 * e); P.sub(o).multiplyScalar(q).add(o); }, free = q => { put(q); if (!clear(P)) return false; P.add(o).multiplyScalar(0.5); return clear(P); };
+        let q = c.near; while (q > 0.42 && !free(q)) q -= 0.06; if (q <= 0.42) { c.sideV *= 0.5; c.side *= 0.93; q = 0.42; } c.near = q; put(q); if (!clear(P)) P.copy(tB); c.near += (1 - c.near) * k(2.5); look.lerp(o, 0.8 * e); turn(look, SIDE * c.side * K * (1 - 0.8 * e), 0); look.y += 0.12 * e;
+      } else c.near = 1; }
     camera.lookAt(look); const roll = (c.roll + 0.006 * Math.sin(t * 0.77) + 0.003 * Math.sin(t * 37) * v * v * (ground ? 1 : 0.2)) * K; camera.rotateZ(roll + (this.tilt || 0)); return dist;
   }
 
