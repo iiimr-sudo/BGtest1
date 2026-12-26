@@ -134,5 +134,85 @@
  "runner": {
   "sk": "woman",
   "street": 1
+ },
+ "vale": {
+  "sk": "woman",
+  "street": 1
+ },
+ "mona": {
+  "sk": "woman",
+  "street": 1
+ },
+ "wilmer": {
+  "sk": "man",
+  "street": 1
+ },
+ "chepa": {
+  "sk": "woman",
+  "street": 1
+ },
+ "eleuterio": {
+  "sk": "man",
+  "street": 1
+ },
+ "brayan": {
+  "sk": "man",
+  "street": 1
+ },
+ "tatiana": {
+  "sk": "woman",
+  "street": 1
+ },
+ "kevin": {
+  "sk": "man",
+  "street": 1
+ },
+ "vicenta": {
+  "sk": "woman",
+  "street": 1
+ },
+ "belisario": {
+  "sk": "man",
+  "street": 1
+ },
+ "chiva-driver": {
+  "sk": "man",
+  "street": 1
+ },
+ "guard-a": {
+  "sk": "man",
+  "street": 1
+ },
+ "guard-b": {
+  "sk": "woman",
+  "street": 1
+ },
+ "worker-a": {
+  "sk": "man",
+  "street": 1
+ },
+ "worker-b": {
+  "sk": "woman",
+  "street": 1
+ },
+ "singer": {
+  "sk": "woman",
+  "street": 1
+ },
+ "officer-a": {
+  "sk": "man",
+  "street": 1
+ },
+ "officer-b": {
+  "sk": "woman",
+  "street": 1
+ },
+ "thief-a": {
+  "sk": "man",
+  "street": 1
+ },
+ "thief-b": {
+  "sk": "man",
+  "street": 1
  }
 }

@@ -11,7 +11,7 @@ const tag = (kit, n, t) => { for (let i = n; i < kit.rails.length; i++) kit.rail
 
 export function layScenes(kit, { H }) {
   const was = kit.layer; kit.layer = 'scenes'; let n = kit.rails.length;
-  const [cx, cy, ca] = CAR, F = kit.onStreet(cx, cy, ca, 3.7, 1.6); carBody(F, '#4d7f93', { roof: '#e8dfc4' }); F.solid(0, 0, 3.75, 1.62); tag(kit, n, 'mariposas'); kit.zone(cx, cy, 6.4, 4.4, ca);
+  const [cx, cy, ca] = CAR, F = kit.onStreet(cx, cy, ca, 3.7, 1.6); carBody(F, '#4d7f93', { roof: '#e8dfc4', as: null }); F.solid(0, 0, 3.75, 1.62); tag(kit, n, 'mariposas'); kit.zone(cx, cy, 6.4, 4.4, ca);
   for (const [f, u, r, l, h, w] of [[1.0, 0.8, 0.3, 0.5, 0.02, 0.4], [-1.3, 0.93, -0.72, 0.3, 0.05, 0.1]]) F.box(f, u, r, l, h, w, '#8a5a3c', { grad: 0 });      // rust
   for (const s of [-1, 1]) F.box(-0.68, 0.38, s * 0.803, 0.62, 0.48, 0.01, '#0d0f10', { grad: 0 });
   n = kit.rails.length; const [px, py, pa] = PLANK, L = 6.4; let z = -1e9; for (let f = -L / 2; f <= L / 2; f += 0.8) z = Math.max(z, H(px + Math.cos(pa) * f, py + Math.sin(pa) * f)); const P = kit.frame(px, py, z, pa), T = 0.56;

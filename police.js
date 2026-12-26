@@ -18,7 +18,14 @@ class Car {
   build() {
     const k = new Kit(() => 0, { atlas: 256, local: true }), F = k.frame(0, 0, 0, 0); carBody(F, '#e9ebe6', { roof: '#e9ebe6' }); for (const s of [-1, 1]) { F.box(0, 0.5, s * 0.805, 3.3, 0.24, 0.014, '#1f4f8a', { grad: 0 }); F.box(0, 0.44, s * 0.807, 3.3, 0.05, 0.014, '#c9d62f', { grad: 0 }); }
     const uv = k.art('police', 200, 44, (g, w, h) => paintText(g, w, h, 'POLICÍA', { bg: '#1f4f8a', fg: '#f4f1e6', wear: 0.05 })); for (const s of [-1, 1]) F.art(0, 0.5, s * 0.822, 1.05, 0.23, uv, s > 0 ? 'r' : 'l'); F.box(-0.32, 1.45, 0, 0.26, 0.05, 1.02, '#2b2d31');
-    const g = k.build(); this.group.add(g); const bar = (z, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.44), new THREE.MeshBasicMaterial({ color: 0x222222 })); m.position.set(-0.32, 1.55, z); m.userData.c = new THREE.Color(c); this.group.add(m); return m; }; this.bar = [bar(-0.25, '#ff2a1c'), bar(0.25, '#2a6bff')]; this.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    const g = this.boxes = k.build(); this.group.add(g); const bar = (z, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.44), new THREE.MeshBasicMaterial({ color: 0x222222 })); m.position.set(-0.32, 1.55, z); m.userData.c = new THREE.Color(c); this.group.add(m); return m; }; this.bar = [bar(-0.25, '#ff2a1c'), bar(0.25, '#2a6bff')]; this.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  }
+  dress(o) {
+    const src = o['police-car']; if (!src) return; const g = new THREE.Group(); src.updateMatrixWorld(true);
+    src.traverse(q => { if (!q.isMesh) return; if (q.material.name !== 'glow') { const m = new THREE.Mesh(q.geometry, q.material); m.castShadow = m.receiveShadow = true; g.add(m); return; }
+      const G = q.geometry.index ? q.geometry.toNonIndexed() : q.geometry, P = G.attributes.position, half = [[], []]; for (let i = 0; i < P.count; i += 3) half[P.getX(i) + P.getX(i + 1) + P.getX(i + 2) > 0 ? 1 : 0].push(i, i + 1, i + 2);
+      this.lamps = half.map((I, i) => { const H2 = G.clone(); H2.setIndex(I); const M = q.material.clone(); M.emissive = new THREE.Color(1, 1, 1); M.emissiveMap = M.map; M.emissiveIntensity = 0.1; const m = new THREE.Mesh(H2, M); g.add(m); return M; }); });
+    g.rotation.y = Math.PI / 2; this.group.remove(this.boxes); this.boxes.traverse(q => { if (q.geometry) q.geometry.dispose(); }); for (const m of this.bar) this.group.remove(m); this.bar = []; this.group.add(g); this.body = g;
   }
   P(f, l, u = 0) { const c = Math.cos(this.th), s = Math.sin(this.th); return [this.x + c * f - s * l, this.y + s * f + c * l, this.z + u + f * Math.tan(this.pitch) + l * Math.tan(this.roll)]; }
   local(x, y) { const dx = x - this.x, dy = y - this.y, c = Math.cos(this.th), s = Math.sin(this.th); return [dx * c + dy * s, -dx * s + dy * c]; }
@@ -41,7 +48,7 @@ class Car {
     if (feet > this.z + TOP - 0.2 || feet < this.z - 2) return null; const [f, l] = this.local(s.x, s.y), h = LEN / 2 + rad, w = WID / 2 + rad; if (Math.abs(f) >= h || Math.abs(l) >= w) return null; if (Math.abs(f) > 0.95 && feet > this.z + 0.86) return null;
     const pf = h - Math.abs(f), pl = w - Math.abs(l), c = Math.cos(this.th), q = Math.sin(this.th); let nf = 0, nl = 0; if (pl < pf) nl = Math.sign(l) || 1; else nf = Math.sign(f) || 1; const nx = c * nf - q * nl, ny = q * nf + c * nl, d = Math.min(pf, pl); s.x += nx * d; s.y += ny * d; return { nx, ny };
   }
-  draw(t, on) { const g = this.group; g.position.set(this.x, this.z, -this.y); g.rotation.set(this.roll, this.th, this.pitch, 'YXZ'); this.bar.forEach((m, i) => { const k = on && Math.sin(t * 17 + i * Math.PI) > -0.2 ? 3.2 : 0.35; m.material.color.copy(m.userData.c).multiplyScalar(k); }); }
+  draw(t, on) { const g = this.group; g.position.set(this.x, this.z, -this.y); g.rotation.set(this.roll, this.th, this.pitch, 'YXZ'); this.bar.forEach((m, i) => { const k = on && Math.sin(t * 17 + i * Math.PI) > -0.2 ? 3.2 : 0.35; m.material.color.copy(m.userData.c).multiplyScalar(k); }); if (this.lamps) this.lamps.forEach((M, i) => { M.emissiveIntensity = on && Math.sin(t * 17 + i * Math.PI) > -0.2 ? 3.4 : 0.12; }); }
 }
 
 export class Police {

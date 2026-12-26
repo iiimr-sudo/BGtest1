@@ -1,5 +1,6 @@
 import { PHONE } from './phone.js';
 import * as THREE from 'three';
+import { Fall, RISE } from './fall.js';
 import { STYLE, Body, makeBoard, ik, ARM, LEG } from './body.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q4 = () => new THREE.Quaternion();
@@ -51,7 +52,7 @@ export class Rider {
     this.turn.add(this.board, this.body.root);
     const mk = () => ({ hip: V3(0, 0.9, 0), lean: V3(0, 0.5, 0.05), tw: 0.6, hipTw: 0.3, fF: V3(0.2, 0.145, 0), fB: V3(-0.21, 0.145, 0), yF: 0.35, yB: -0.05, pF: 0, pB: 0, hF: V3(0.4, 0.9, 0), hB: V3(-0.4, 0.9, 0), look: 0.9, nod: 0 });
     this.E = mk(); this.T = mk(); this.t = 0; this.still = 0; this.ph = 0; this.yaw = 0; this.spin = 0;
-    this.sp = 0; this.spV = 0; this.lean = 0; this.tuck = 0; this.wasFoot = false; this.rag = null; this.pop = 0; this.cheer = 0; this.menu = false; this.fw = 0; this.fQ = Q4(); this.fP = V3(); this.hs = 0; this.oF = V3(0.13, 0.07, 0.1); this.oB = V3(-0.1, 0.3, -0.2);
+    this.sp = 0; this.spV = 0; this.lean = 0; this.tuck = 0; this.wasFoot = false; this.rag = null; this.pop = 0; this.cheer = 0; this.menu = false; this.fw = 0; this.fQ = Q4(); this.fP = V3(); this.hs = 0; this.oF = V3(0.13, 0.07, 0.1); this.oB = V3(-0.1, 0.3, -0.2); this.falls = new Fall(this);
   }
   dress(spec, art) { this.body.dress(spec); this.deck.userData.paint(spec, art); }
   kick(v) { this.spV -= v; }             // a jolt through the knees (landings, curbs, steps)
@@ -193,7 +194,7 @@ export class Rider {
     if (!this.body.alive || dt <= 0) return; const v = C.vel, p = this.pv || (this.pv = { x: v.x, y: v.y, z: v.z, a: [0, 0, 0] }), c = Math.cos(S.th), s = Math.sin(S.th), k = 1 - Math.exp(-22 * dt), cl = q => clamp(q, -26, 26);
     const ax = cl((v.x - p.x) / dt), ay = cl((v.y - p.y) / dt), az = cl((v.z - p.z) / dt); p.x = v.x; p.y = v.y; p.z = v.z; p.a[0] += (-ax * s + ay * c - p.a[0]) * k; p.a[1] += (ax * c + ay * s - p.a[1]) * k; p.a[2] += (az - p.a[2]) * k;
     const bail = S.bailT > 0, wob = Math.max(Math.abs(S.grind || S.manual ? S.bal || 0 : 0) - 0.55, 0) * 2.2, air = S.air ? ss(0.12, 0.35, S.airT) : 0, fun = this.cheer > 0 ? 1 : S.flip || S.grab ? 0.9 : S.grind || S.manual ? 0.5 : air * 0.6 + ss(7, 12, C.moving) * 0.4, stride = S.foot ? Math.sin(TAU * 2 * this.ph) * Math.min(6, C.moving * 1.4) : 0, hold = S.grab ? { Indy: 'B', Melon: 'F', Method: 'F', Nosegrab: 'F', Tailgrab: 'B', Stalefish: 'B', 'Crail Grab': 'B', Airwalk: 'F', Benihana: 'B' }[S.grab.name] || 'FB' : '', free = wob > 0.25 ? 'splay' : S.air || S.grind || S.manual || C.moving > 9 ? 'open' : 'relax',
-      hand = n => bail ? 'splay' : S.hook && (n === 'F' || !S.foot) ? 'grab' : hold.includes(n) ? 'grab' : S.foot ? (S.climb > 0 || S.hang || (S.tag && n === 'F') ? 'grab' : S.fair ? 'open' : n === 'B' ? 'hold' : C.moving > 2.5 ? 'fist' : 'relax') : this.toss && n === 'F' ? 'grab' : this.cheer > 0 ? 'fist' : this.menu ? 'relax' : free;
+      hand = n => this.rag ? (this.falls.down < 0 ? 'open' : 'relax') : this.getUp ? (this.getUp.t < 0.5 ? 'flat' : 'relax') : bail ? 'open' : S.hook && (n === 'F' || !S.foot) ? 'grab' : hold.includes(n) ? 'grab' : S.foot ? (S.climb > 0 || S.hang || (S.tag && n === 'F') ? 'grab' : S.fair ? 'open' : n === 'B' ? 'hold' : C.moving > 2.5 ? 'fist' : 'relax') : this.toss && n === 'F' ? 'grab' : this.cheer > 0 ? 'fist' : this.menu ? 'relax' : free;
     STYLE.rag.animateFace(this.body, dt, { happy: this.menu ? 0.22 + 0.2 * Math.max(0, Math.sin(this.t * 0.5)) : bail ? 0 : fun * (1 - Math.min(1, wob)), shout: Math.max(1.2 * (this.voice || 0), bail ? (S.bailT > 0.5 ? 1 : 0.4) : Math.min(0.8, wob)), wide: bail ? 1 : Math.min(1, wob + air * 0.35), squint: S.charge > 0 ? 1 : 0, look: this.menu ? [clamp(-this.E.look * 0.3, -0.35, 0.35), 0.02] : null, ax: p.a[0] - (C.steer || 0) * Math.min(8, C.moving), az: p.a[1], ay: p.a[2] * 0.5 + stride, hF: hand('F'), hB: hand('B') });
   }
 
@@ -264,64 +265,20 @@ export class Rider {
     this.body.root.quaternion.setFromAxisAngle(UP, S.foot ? Math.PI / 2 : 0); this.body.root.position.set(0, 0, 0); this.poseBoard(dt, S, C);
     const up = S.manual && S.manual.flat && S.manual.flat.id === 'hand'; this.hs = clamp(this.hs + (up ? dt / 0.4 : -dt / 0.32)); if (this.hs > 0 && !S.foot && !this.rag) this.turnOver(this.body.root);
     this.face(dt, S, C);
-    if (S.bailT > 0 && !S.foot) { this.body.J.wrF = this.body.J.wrB = null; if (this.clips) this.clips.w = 0; if (!this.rag) { this.fall(S, C); this.hs = 0; this.body.root.position.set(0, 0, 0); this.body.root.quaternion.identity(); } this.tumble(dt, S, C); return; }
-    if (this.rag) { this.getUp = { t: 0, J: snap(this.body.J), b: { p: this.board.position.clone(), q: this.board.quaternion.clone() } }; this.rag = null; this.sp = -0.25; this.spV = 0; this.poseBoard(dt, S, C); }
+    const F = this.falls; if (S.bailT > 0 && !S.foot && (S.bailT > RISE || !F.can || (!this.rag && !this.getUp))) { this.body.J.wrF = this.body.J.wrB = null; if (this.clips) this.clips.w = 0; if (!this.rag) { this.getUp = null; F.start(S, C); this.hs = 0; this.body.root.position.set(0, 0, 0); this.body.root.quaternion.identity(); } F.step(dt, S, C); return; }      // falling: fall.js
+    if (this.rag) { this.getUp = Object.assign(F.rise(), { J: snap(this.body.J) }); this.rag = null; this.sp = this.getUp.clip ? 0 : -0.25; this.spV = 0; this.poseBoard(dt, S, C); }
     this.tilt = !S.foot && !S.flip && (S.grind || S.manual || S.air) && !(S.grab && S.grab.pose === 'airwalk') && !(S.manual && S.manual.flat && S.manual.flat.id !== 'onefoot' && S.manual.flat.id !== 'space');
     if (S.foot) this.run(dt, S, C); else this.ride(dt, S, C);
     this.solve(); if (this.clips) { this.clips.apply(this, dt, S, C); if (S.foot && this.clips.w > 0) { const J = this.body.J; this.carry(J.aB); if (this.back > 0) this.onBack(J.hip, V3().subVectors(J.chest, J.hip)); } }
     if (this.getUp) {
-      const g = this.getUp; g.t += dt / 0.4; const w = 1 - ss(0, 1, g.t); if (g.t >= 1) this.getUp = null;
+      const g = this.getUp, rush = g.clip && S.bailT <= 0 && (S.charge > 0 || S.air || S.grind || S.manual || S.foot); g.t += dt / g.T * (g.clip && C.moving > 4 ? 1.35 : 1); const w = g.clip ? 1 - ss(0.28, 0.72, g.t) : 1 - ss(0, 1, g.t); if (g.t >= 1 || rush) this.getUp = null;
+      else if (g.clip) { this.board.position.lerp(g.b.p, w); this.board.quaternion.slerp(g.b.q, w); }
       else { mix(this.body.J, g.J, w); this.body.write(); this.board.position.lerp(g.b.p, w); this.board.quaternion.slerp(g.b.q, w); }
     }
-  }
-
-  fall(S, C) {
-    this.group.updateMatrixWorld(true); const M = this.body.root.matrixWorld, J = this.body.J, P = {};
-    const vx = C.vel.x, vy = C.vel.y, vz = C.vel.z, sp = Math.hypot(vx, vy);
-    for (const n of RJ) { const p = J[n].clone().applyMatrix4(M), h = (p.y - this.group.position.y) / 1.5; P[n] = { p, v: V3(vx * (0.72 + 0.62 * h), Math.max(vz, 0) * 0.4 + 0.7 + sp * 0.10 * h, -vy * (0.72 + 0.62 * h)) }; }
-    for (const n of ['aF', 'aB', 'eF', 'eB']) P[n].v.add(V3((Math.random() - 0.5) * 2.5, 1.2 + Math.random(), (Math.random() - 0.5) * 2.5));
-    const links = LK.map(([a, b, k]) => [P[a], P[b], P[a].p.distanceTo(P[b].p), k]); for (const l of links) if (l[3] === 2) l[2] *= 1;
-    const B = this.board; B.updateMatrixWorld(true);
-    this.rag = { P, links, b: { p: B.getWorldPosition(V3()), q: B.getWorldQuaternion(Q4()), v: V3(vx * 1.05, 1.6 + Math.random(), -vy * 1.05), w: V3((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 10) }, t: 0 };
-  }
-  tumble(dt, S, C) {
-    const R = this.rag, P = R.P, n = 6, h = dt / n; R.t += dt;
-    const gz = (x, z) => C.ground(x, -z).z;
-    const home = this.group.position, out = (q, r) => {
-      q.p.x = q.o.x; q.p.z = q.o.z; let g = gz(q.p.x, q.p.z) + r;
-      for (let k = 0; k < 6 && g - q.p.y > 0.55; k++) { q.p.x += (home.x - q.p.x) * 0.35; q.p.z += (home.z - q.p.z) * 0.35; g = gz(q.p.x, q.p.z) + r; }
-      if (q.p.y < g) q.p.y = Math.min(g, Math.max(q.p.y, home.y + r));
-    };
-    for (let s = 0; s < n; s++) {
-      for (const k of RJ) { const q = P[k]; q.o = q.o || V3(); q.o.copy(q.p); q.v.y -= 9.81 * h; q.p.addScaledVector(q.v, h); }
-      for (let it = 0; it < 4; it++) {
-        for (const [a, b, L, k] of R.links) { tA.subVectors(b.p, a.p); const d = tA.length() || 1e-4; if (k === 2 && d > L * 0.55) continue; const m = ((k === 2 ? L * 0.55 : L) - d) / d * 0.5 * (k === 1 ? 0.6 : 1); a.p.addScaledVector(tA, -m); b.p.addScaledVector(tA, m); }
-        for (const k of RJ) { const q = P[k], r = RR[k] || 0.05, g = gz(q.p.x, q.p.z) + r; if (q.p.y < g) { if (g - q.p.y > 0.55) out(q, r); else q.p.y = g; q.hit = true; } }
-      }
-      for (const k of RJ) { const q = P[k]; q.v.subVectors(q.p, q.o).divideScalar(h); if (q.hit) { q.v.x *= Math.exp(-7.5 * h); q.v.z *= Math.exp(-7.5 * h); if (q.v.y > 0.6) q.v.y *= 0.8; q.hit = false; } q.v.multiplyScalar(Math.exp(-0.35 * h)); if (q.v.lengthSq() > 200) q.v.setLength(14); }
-    }
-    const w = ss(0.25, 1.0, R.t) * 7 * dt, dx = (this.group.position.x - P.hip.p.x) * w, dz = (this.group.position.z - P.hip.p.z) * w; for (const k of RJ) { P[k].p.x += dx; P[k].p.z += dz; }
-    const b = R.b; b.v.y -= 9.81 * dt; b.p.addScaledVector(b.v, dt); const g = gz(b.p.x, b.p.z) + 0.05;
-    if (b.p.y < g) { if (g - b.p.y > 0.6) { b.p.x -= b.v.x * dt; b.p.z -= b.v.z * dt; b.v.x *= -0.3; b.v.z *= -0.3; b.p.y = Math.max(b.p.y, Math.min(gz(b.p.x, b.p.z), home.y + 0.3) + 0.05); } else { b.p.y = g; b.v.y = Math.abs(b.v.y) > 0.8 ? Math.abs(b.v.y) * 0.35 : 0; b.v.x *= Math.exp(-2.2 * dt); b.v.z *= Math.exp(-2.2 * dt); b.w.multiplyScalar(Math.exp(-7 * dt)); tE.set(0, 1, 0).applyQuaternion(b.q); qA.setFromUnitVectors(tE, tD.set(0, tE.y < 0 ? -1 : 1, 0)); qB.copy(qA).multiply(b.q); b.q.slerp(qB, 1 - Math.exp(-9 * dt)); } }
-    const wl = b.w.length(); if (wl > 0.01) b.q.premultiply(qA.setFromAxisAngle(tA.copy(b.w).divideScalar(wl), wl * dt));
-    this.group.updateMatrixWorld(true); const I = mA.copy(this.body.root.matrixWorld).invert(), J = this.body.J, IT = mB.copy(this.turn.matrixWorld).invert();
-    for (const k of RJ) J[k].copy(P[k].p).applyMatrix4(I);
-    const side = J.sideways.subVectors(J.sF, J.sB).normalize(), up = tA.subVectors(J.chest, J.hip).normalize(), fw = V3().crossVectors(side, up).normalize(), hs = V3().subVectors(J.hF, J.hB).normalize(), hf = V3().crossVectors(hs, up).normalize();
-    J.hipQ.setFromRotationMatrix(mC.makeBasis(hs, V3().crossVectors(hf, hs), hf)); const hu = V3().subVectors(J.head, J.chest).normalize(), hr = V3().crossVectors(hu, fw).normalize(); J.headQ.setFromRotationMatrix(mC.makeBasis(hr, hu, V3().crossVectors(hr, hu)));
-    for (const s of ['F', 'B']) {
-      bend(J['s' + s], J['e' + s], J['a' + s], tB, fw, -1); J['arm' + s].copy(tB); bend(J['h' + s], J['k' + s], J['f' + s], tB, hf, 1); J['leg' + s].copy(tB);
-      const y = V3().subVectors(J['k' + s], J['f' + s]).normalize(), x = V3().crossVectors(y, tB).normalize(); J['ft' + s].setFromRotationMatrix(mC.makeBasis(x, y, V3().crossVectors(x, y))); J['ft' + s].multiply(qA.setFromAxisAngle(FX, 0.5));
-    }
-    this.body.write();
-    this.board.position.copy(b.p).applyMatrix4(IT); this.turn.getWorldQuaternion(qA); this.board.quaternion.copy(qA.invert()).multiply(b.q);
+    if (S.foot) F.ok = 0; else F.watch(dt);
   }
 }
 const tA = V3(), tB = V3(), tC = V3(), tD = V3(), tE = V3(), qA = Q4(), qB = Q4(), mA = new THREE.Matrix4(), mB = new THREE.Matrix4(), mC = new THREE.Matrix4();
-function bend(a, m, b, out, fb, sgn) { const d = V3().subVectors(b, a).normalize(); out.subVectors(m, a); out.addScaledVector(d, -out.dot(d)); if (out.lengthSq() < 4e-4) out.copy(fb); else out.normalize().multiplyScalar(sgn); return out; }
-const RJ = ['hip', 'chest', 'head', 'sF', 'eF', 'aF', 'sB', 'eB', 'aB', 'hF', 'kF', 'fF', 'hB', 'kB', 'fB'];
-const RR = { hip: 0.13, chest: 0.13, head: 0.13, sF: 0.09, sB: 0.09, hF: 0.11, hB: 0.11, kF: 0.075, kB: 0.075, fF: 0.05, fB: 0.05, eF: 0.05, eB: 0.05, aF: 0.03, aB: 0.03 };
-const LK = [['hip', 'chest'], ['chest', 'head'], ['chest', 'sF'], ['chest', 'sB'], ['sF', 'sB'], ['sF', 'eF'], ['eF', 'aF'], ['sB', 'eB'], ['eB', 'aB'], ['hip', 'hF'], ['hip', 'hB'], ['hF', 'hB'], ['hF', 'kF'], ['kF', 'fF'], ['hB', 'kB'], ['kB', 'fB'],
-  ['sF', 'hF', 1], ['sB', 'hB', 1], ['sF', 'hB', 1], ['sB', 'hF', 1], ['head', 'sF', 1], ['head', 'sB', 1], ['chest', 'hF', 1], ['chest', 'hB', 1], ['hF', 'fF', 2], ['hB', 'fB', 2], ['sF', 'aF', 2], ['sB', 'aB', 2], ['chest', 'kF', 2], ['chest', 'kB', 2], ['kF', 'kB', 2]].map(l => [l[0], l[1], l[2] || 0]);
 const JV = ['hip', 'chest', 'head', 'sideways', 'sF', 'eF', 'aF', 'sB', 'eB', 'aB', 'hF', 'kF', 'fF', 'hB', 'kB', 'fB', 'armF', 'armB', 'legF', 'legB'], JQ = ['hipQ', 'headQ', 'ftF', 'ftB'];
 const snap = J => Object.fromEntries([...JV, ...JQ].map(n => [n, J[n].clone()]));
 function mix(J, A, w) { for (const n of JV) J[n].lerp(A[n], w); for (const n of JQ) J[n].slerp(A[n], w); }

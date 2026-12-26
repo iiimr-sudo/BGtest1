@@ -63,7 +63,9 @@
   ]
  ],
  "light": "light.json",
+ "lightCine": "light-cine.json",
  "sky": "sky.jpg",
+ "skyCine": "sky-cine.jpg",
  "horizon": [
   "horizon-far.png",
   "horizon-near.png",

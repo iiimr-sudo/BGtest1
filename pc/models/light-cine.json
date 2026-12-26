@@ -1,0 +1,60 @@
+{
+  "sun": {
+    "from_degrees": 286,
+    "height_degrees": 26,
+    "strength": 12.4,
+    "color": "#ffd09a"
+  },
+  "sky_light": {
+    "above": "#9faeff",
+    "below": "#ad9bc8",
+    "strength": 3.25
+  },
+  "haze": {
+    "color": "#efc4ac",
+    "per_metre": 0.0021
+  },
+  "horizon": {
+    "tint": "#f4dbf5",
+    "haze": 0.27
+  },
+  "bounce": {
+    "color": "#ffcca1",
+    "strength": 3.35
+  },
+  "exposure": 0.6,
+  "saturation": 1.01,
+  "contrast": 0.115,
+  "sharpness": 0.34,
+  "night": {
+    "sky_light": {
+      "above": "#789cff",
+      "below": "#646999",
+      "strength": 2.8
+    },
+    "moon": {
+      "color": "#91aeff",
+      "strength": 0.8
+    },
+    "haze_color": "#203968",
+    "horizon": {
+      "tint": "#829ee5",
+      "haze": 0.34
+    },
+    "exposure": 0.8,
+    "contrast": 0.09,
+    "saturation": 1.06,
+    "lamps": {
+      "color": "#ffc573",
+      "strength": 4.05,
+      "reach": 0.9,
+      "sheen": 2.65
+    },
+    "wet": 0.86,
+    "river": {
+      "color": "#36e9a8",
+      "strength": 1.55
+    },
+    "sky": "sky-cine-night.jpg"
+  }
+}

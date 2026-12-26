@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LAMP, LAMP_GLSL, bakeLamps } from './night.js';
+import { LAMP, LAMP_GLSL, bakeLamps, riverLevel, RIVER } from './night.js';
 import { FX } from './fx.js';
 
 const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -36,7 +36,7 @@ export class Magia {
     for (let i = 0; i <= n; i++) room.push(clamp(Math.min(this.bank(R, i * ds, 1), this.bank(R, i * ds, -1)) - 0.2, 0.25, 2.7)); const most = room.map((w, i) => Math.min(...room.slice(Math.max(0, i - 1), i + 2))); let W = [...most]; for (let k = 0; k < 6; k++) W = W.map((w, i) => Math.min(most[i], (W[Math.max(0, i - 1)] + 2 * w + W[Math.min(n, i + 1)]) / 4));      // smooth, but never wider than the room there is
     this.W = W; this.ds = ds; const P = [], A = [], I = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const s = i * ds, u = j / m * 2 - 1, w = W[i], [x, y] = B.at(R, s, u * w); P.push(x, Math.max(...[-0.3, 0, 0.3].map(d => this.top(...B.at(R, s, clamp(u * w + d, -w, w))))) + 0.06, -y); A.push(s, u, w); if (i < n && j < m) { const a = i * (m + 1) + j, b = a + m + 1; I.push(a, b, a + 1, a + 1, b, b + 1); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(A, 3)); g.setIndex(I); g.computeBoundingSphere();
-    this.U = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: { value: 0 }, uFront: { value: 0 }, uFrom: { value: START }, uBig: { value: 0.38 }, uK: { value: 0 }, uEnd: { value: this.len }, uNight: LAMP.uNight, uPow: LAMP.uPow, uWet: LAMP.uWet, uRain: LAMP.uRain, uWT: LAMP.uWT, uSkyC: LAMP.uSkyC, tLamp: LAMP.tLamp, uLampC: LAMP.uLampC, uLampR: LAMP.uLampR, tRiver: FX.river, uPic: FX.on };
+    this.U = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: { value: 0 }, uFront: { value: 0 }, uFrom: { value: START }, uBig: { value: 0.38 }, uK: { value: 0 }, uEnd: { value: this.len }, uNight: LAMP.uNight, uPow: LAMP.uPow, uWet: LAMP.uWet, uRain: LAMP.uRain, uWT: LAMP.uWT, uSkyC: LAMP.uSkyC, tLamp: LAMP.tLamp, uRiv: LAMP.uRiv, uLampC: LAMP.uLampC, uLampR: LAMP.uLampR, tRiver: FX.river, uPic: FX.on };
     this.water = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.U, transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
       vertexShader: `attribute vec3 aR; varying vec3 vR, vW; uniform float uT, uFront, uBig;
 #include <common>
@@ -58,7 +58,9 @@ void main(){ float s = vR.x, u = vR.y, a = abs(u), L = u * vR.z, wake = s - uFro
     float foam = smoothstep(0.10, 0.62, max(p1.g, p2.g * 0.82)), deep = smoothstep(0.0, 0.16, p1.r + p2.r * 0.5); c = mix(vec3(0.001, 0.012, 0.022), vec3(0.010, 0.085, 0.090), deep) + p1 * vec3(0.05, 0.10, 0.10); c = mix(c, vec3(0.34, 0.80, 0.74), foam * 0.62) + vec3(0.16, 0.86, 0.72) * (ridge * 0.10 + fil * 0.14); ridge = foam; }
   vec2 g = vec2(s * 2.1 - uT * 13.5, L * 4.6), ci = floor(g); float h = wh(ci); vec2 o = fract(g) - 0.5 - (vec2(wh(ci + 3.0), wh(ci + 9.0)) - 0.5) * 0.5; c += vec3(1.0, 0.70, 0.26) * smoothstep(0.15, 0.0, length(o * vec2(0.5, 1.0))) * step(0.80, h) * 2.4;      // the glow of the night: grains of gold light going down with it
   c = mix(c, vec3(0.30, 0.62, 0.60), smoothstep(0.66, 1.0, a + (n2 - 0.5) * 0.9) * 0.45); c += vec3(0.75, 1.0, 0.94) * smoothstep(-8.0, 0.0, wake) * (0.06 + 1.25 * n2 * n2) * (uPic > 0.0 ? 0.22 + 0.9 * ridge : 1.0);
-  vec3 V = normalize(cameraPosition - vW); float f = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.0); c += lampAt(vec2(vW.x, -vW.z) + (vec2(n1, n2) - 0.5) * 2.4) * uPow * (0.04 + 0.34 * f);
+  vec3 V = normalize(cameraPosition - vW); float f = pow(1.0 - clamp(V.y, 0.0, 1.0), 3.0); vec3 lm = lampAt(vec2(vW.x, -vW.z) + (vec2(n1, n2) - 0.5) * 2.4);
+  if (uRiv.w > 0.5) { c *= mix(vec3(0.46, 0.72, 0.52), vec3(0.94, 1.0, 0.90), smoothstep(0.02, 0.5, c.g)); c += vec3(0.0, 0.020, 0.012); vec2 far = normalize(vW.xz - cameraPosition.xz + 1e-4) * vec2(1.0, -1.0), at = vec2(vW.x, -vW.z); lm = dry(lm, 1.0) * 1.5 + (dry(lampAt(at + far * 2.4), 1.0) + dry(lampAt(at + far * 5.5), 1.0)) * smoothstep(0.35, 0.8, n2) * 2.6; }      // Cine: deep green water, and the lamps lie on it as gold
+  c += lm * uPow * (0.04 + 0.34 * f);
   gl_FragColor = vec4(c, edge * uK * mix(0.88, 0.97, f) * smoothstep(uFrom, uFrom + 1.2, s) * smoothstep(uEnd, uEnd - 4.0, s));
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -204,7 +206,8 @@ void main(){ float y = v.y * uH, s = q(vec2(v.x * 3.2, y * 1.4 - uT * 9.0)) * 0.
     if (this.riv && playing) { const q = this.at0; if (q !== null && Math.abs(S.v) > 4) for (const l of [-1, 1]) if (Math.random() < dt * (this.LOW ? 16 : 34)) { const [x, y, th] = [S.x - Math.sin(S.th) * l * 0.16 - Math.cos(S.th) * 0.3, S.y + Math.cos(S.th) * l * 0.16 - Math.sin(S.th) * 0.3, S.th + l * 1.2 + Math.PI], v = 0.8 + Math.random() * 1.6; this.sparks.emit(x, S.z - 0.04, -y, Math.cos(th) * v + Math.cos(S.th) * S.v * 0.5, 0.9 + Math.random() * 1.5, -Math.sin(th) * v - Math.sin(S.th) * S.v * 0.5, 0.45, 0.06, 0.02, 0.4, 1.05, 0.95, 0.65, 0.4); } if (this.riv.m > 200) this.barrio.find('vicacha'); }
   }
   light(on) {
-    if (on === !!this.lit) return; this.lit = on; if (on && !this.lampB) { this.lampA = LAMP.tLamp.value; const r = LAMP.uLampR.value, L = []; for (let s = 4; s < this.len; s += 4.5) { const [x, y] = this.barrio.at(this.R, s); L.push({ x, y, r: 8.5, k: 0.95, c: [0.05, 0.62, 0.58] }); } this.lampB = bakeLamps(this.lights.concat(L), this.rings, [r.x, r.y, r.x + r.z, r.y + r.w], this.LOW ? 1 : 2); }
+    if (on && this.riverC !== RIVER.c) { this.riverC = RIVER.c; if (this.lampB) this.lampB.dispose(); this.lampB = null; this.lit = false; }      // another look has another light in the water
+    if (on === !!this.lit) return; this.lit = on; if (on && !this.lampB) { if (!this.lampA) this.lampA = LAMP.tLamp.value; const c = RIVER.c || [0.05, 0.62, 0.58], R = RIVER.c ? 12 : 8.5, k = RIVER.c ? 0.5 : 0.95, r = LAMP.uLampR.value, L = []; for (let s = 4; s < this.len; s += 4.5) { const [x, y] = this.barrio.at(this.R, s); L.push({ x, y, r: R, k, c }); } this.lampB = bakeLamps(this.lights.concat(L), this.rings, [r.x, r.y, r.x + r.z, r.y + r.w], this.LOW ? 1 : 2); if (RIVER.c) { const P = []; for (let s = 2; s < this.len; s += 2) { const [x, y] = this.barrio.at(this.R, s); P.push([x, y, this.top(x, y)]); } this.lampB = riverLevel(this.lampB, P, R, [r.x, r.y, r.x + r.z, r.y + r.w]); } }
     if (this.lampA) LAMP.tLamp.value = on ? this.lampB : this.lampA;
   }
 }

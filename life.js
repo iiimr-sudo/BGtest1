@@ -14,6 +14,7 @@ const BARE = { quality: 0.12, sheet: 32 };      // what hides under a model
 const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 function rng(s) { let a = (s * 2654435761) >>> 0 || 1; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
+const JOY = ['cheer', 'cheer-2', 'cheer-3', 'cheer-2', 'clap', 'laugh'], FRIGHT = ['startle', 'startle-2'], has = a => PLAY.now ? a.filter(n => PLAY.now.m[n]) : [];
 export class Life {
   constructor({ L, H, ground, insideBuilding, stairInfo, RAILS, LEDGES, FURN, sfx, LOW, avoid = () => false }) {
     Object.assign(this, { H, ground, insideBuilding, stairInfo, sfx }); this.group = new THREE.Group(); this.t = 0; this.r = rng(20261221); const r = this.r, [x0, y0, x1, y1] = L.box, P0 = L.spawns[0];
@@ -61,7 +62,7 @@ export class Life {
       if (this.stairInfo(x, y, 1) && this.r() < 0.6) continue; Object.assign(p, { R, s, lat, l0: lat, dir: this.r() < 0.5 ? 1 : -1, x, y, z: this.H(x, y), th: a, gone: false, off: 0, lost: 0 }); return true;
     } return false;
   }
-  cheer(x, y, rad, k = 1) { let n = 0; for (const p of this.people) if (!p.gone && Math.hypot(p.x - x, p.y - y) < rad) { p.cheer = Math.max(p.cheer, 1.3 + Math.random() * 1.1); n++; } if (n) this.sfx.cheer(Math.min(1, (0.3 + n * 0.12) * k)); return n; }
+  cheer(x, y, rad, k = 1) { let n = 0; for (const p of this.people) if (!p.gone && Math.hypot(p.x - x, p.y - y) < rad) { if (!p.soon) p.soon = { t: Math.random() * 0.5, T: 1.9 + Math.random() * 1.9 }; n++; } if (n) this.sfx.cheer(Math.min(1, (0.3 + n * 0.12) * k)); return n; }
   update(dt, S, moving, camera) {
     this.t += dt; const t = this.t, first = !this.started; this.started = true; let calls = 0;
     const vx = S.air ? S.vx : Math.cos(S.th) * (S.v || 0), vy = S.air ? S.vy : Math.sin(S.th) * (S.v || 0);
@@ -75,9 +76,11 @@ export class Life {
       const dx = p.x - S.x, dy = p.y - S.y, d = Math.hypot(dx, dy), vis = (this.eye ? Math.hypot(p.x - this.eye.x, p.y - this.eye.y) : d) < 80 && !p.out && !(camera && Math.hypot(p.x - camera.position.x, p.y + camera.position.z) < 1.35 && Math.abs(p.z + 1 - camera.position.y) < 1.6); /* nobody's head in the picture */ p.b.root.visible = vis; if (!vis && p.kind === 'chat') continue;
       let v = 0, th = p.th;
       const close = (vx * dx + vy * dy) / (moving + 0.01), miss = Math.abs(-vy * dx + vx * dy) / (moving + 0.01); let dodge = 0;
-      if (Math.abs(p.z + 0.5 - S.z) < 2 && moving > 2 && close > -0.3 && close < 1 + moving * 0.7 && miss < 1.0) dodge = Math.sign(-vy * dx + vx * dy) || 1; if (dodge && !p.scare) { p.scare = 1; p.jump = 0.45; } p.scare = Math.max(0, (p.scare || 0) - dt * 0.8);
+      if (Math.abs(p.z + 0.5 - S.z) < 2 && moving > 2 && close > -0.3 && close < 1 + moving * 0.7 && miss < 1.0) dodge = Math.sign(-vy * dx + vx * dy) || 1; if (dodge && !p.scare) { p.scare = 1; p.jump = 0.45; const R = has(FRIGHT); if (R.length && p.kind !== 'run' && !p.fr) p.fr = { n: R[(Math.random() * R.length) | 0], t: 0 }; }
+      if (p.fr && (p.fr.t += dt) >= PLAY.now.m[p.fr.n].T) p.fr = null; if (p.soon && (p.soon.t -= dt) <= 0) { const R = has(JOY); if (!(p.cheer > 0) && R.length) p.joy = R[(Math.random() * R.length) | 0]; p.cheer = Math.max(p.cheer, p.soon.T); p.soon = null; }      // nobody answers at the same moment as his neighbour, nor in the same way
+      p.scare = Math.max(0, (p.scare || 0) - dt * 0.8);
       if (p.kind === 'walk') {
-        const R = p.R, look = p.s + p.dir * 1.1; v = p.sp * (p.cheer > 0 ? 0 : 1) * (dodge ? 0.3 : 1) * (1 + 0.85 * (this.wet || 0));
+        const R = p.R, look = p.s + p.dir * 1.1; v = p.sp * (p.cheer > 0 || (p.fr && p.fr.t < 1.35) ? 0 : 1) * (dodge ? 0.3 : 1) * (1 + 0.85 * (this.wet || 0));
         if (look < 0.3 || look > R.len - 0.3) { const [ex, ey] = p.dir > 0 ? R.pts[R.pts.length - 1] : R.pts[0], opt = this.roads.filter(q => q !== R && (Math.hypot(q.pts[0][0] - ex, q.pts[0][1] - ey) < 4 || Math.hypot(q.pts[q.pts.length - 1][0] - ex, q.pts[q.pts.length - 1][1] - ey) < 4)); if (opt.length && Math.random() < 0.85) { const q = opt[(Math.random() * opt.length) | 0], st = Math.hypot(q.pts[0][0] - ex, q.pts[0][1] - ey) < 4; p.R = q; p.s = st ? 0.4 : q.len - 0.4; p.dir = st ? 1 : -1; p.l0 = q.road ? this.walkLat(q, p.s, Math.sign(p.lat || 1)) : Math.sign(p.lat || 1) * q.w * 0.25; } else p.dir = -p.dir; }
         if (this.shut) { const [ax, ay] = this.at(p.R, p.s + p.dir * 1.7, p.lat); if (this.shut(p.x, p.y, ax, ay)) p.dir = -p.dir; }      // a shut gate ahead (gate.js): turn round
         p.s += p.dir * v * dt; if (R.road) p.l0 = this.walkLat(R, p.s, Math.sign(p.l0 || 1)); let want = p.l0; const [tx, ty] = this.at(p.R, p.s + p.dir * 1.4, want + Math.sign(want) * 0.35); if (this.insideBuilding(tx, ty)) want *= 0.35; else { const [qx, qy] = this.at(p.R, p.s + p.dir * 1.3, want), g = this.ground(qx, qy); if (g.z - this.H(qx, qy) > 0.32 && !this.stairInfo(qx, qy, 0.2)) want *= 0.2; }
@@ -89,7 +92,7 @@ export class Life {
       if (busy) dodge = 0; else if (dodge) { p.offA = Math.atan2(vy, vx) + dodge * Math.PI / 2; p.off = Math.min(1.5, p.off + dt * 5); } else p.off *= Math.exp(-dt * 0.9);
       if (p.kind !== 'run' && Math.abs(p.z + 0.5 - S.z) < 1.8 && d < 0.6 && d > 0.01) { p.off = Math.min(1.6, p.off + (0.6 - d)); p.offA = Math.atan2(dy, dx); }
       let px = p.bx + Math.cos(p.offA || 0) * p.off, py = p.by + Math.sin(p.offA || 0) * p.off; if (this.insideBuilding(px, py)) { px = p.bx; py = p.by; } p.x = px; p.y = py;
-      const watch = p.kind !== 'run' && (p.cheer > 0 || (p.npc && d < 9) || (d < 13 && (moving > 3 || p.scare > 0))); if (p.cheer > 0) { p.cheer -= dt; th = Math.atan2(-dy, -dx); } else if (p.scare > 0.4) th = Math.atan2(-dy, -dx);
+      const watch = p.kind !== 'run' && (p.cheer > 0 || (p.npc && d < 9) || (d < 13 && (moving > 3 || p.scare > 0))); if (p.cheer > 0) { p.cheer -= dt; th = Math.atan2(-dy, -dx); } else if (p.scare > 0.4 || p.fr) th = Math.atan2(-dy, -dx);
       p.th += wrap(th - p.th) * Math.min(1, dt * 7); p.v += (v - p.v) * Math.min(1, dt * 6);
       const g = this.ground(p.x, p.y), hz = this.H(p.x, p.y), gz = !p.up && (g.roof >= 0 || g.z - hz > 1.2) ? hz : g.z; /* up: they stand on a roof (stories.js) */ p.z += (gz - p.z) * Math.min(1, dt * 12);
       if (!vis) continue; p.skip = ((p.skip || 0) + 1) % (d > 45 ? 4 : d > 25 ? 2 : 1); p.since = (p.since || 0) + dt; p.far = d > 45; p.ph += (PLAY.now ? PLAY.now.paceOf(p, p.v) : p.v * 0.74) * dt; if (p.jump > 0) p.jump -= dt;
@@ -106,9 +109,9 @@ export class Life {
     else if (p.scare > 0.35) { this.hand(p, 1, 0.1, 0.02, 0.3); this.hand(p, -1, 0.1, 0.05, 0.28); }
     else if (p.kind === 'chat') { const g = Math.max(0, Math.sin(q * 0.55 + p.seed)); this.hand(p, 1, 0.05, -0.46 + 0.24 * g, 0.06 + 0.22 * g + 0.05 * Math.sin(q * 4) * g); this.hand(p, -1, 0.04, -0.46, 0.05); }
     else { this.hand(p, 1, 0.045, -0.47, 0.05 - sw * 0.2 * a); this.hand(p, -1, 0.045, -0.47, 0.05 + sw * 0.2 * a); }
-    if (p.umb && this.wet > 0.05 && p.scare <= 0.35 && p.cheer <= 0) this.hand(p, 1, -0.05, -0.10, 0.16);      // holding an umbrella
+    if (p.umb && this.wet > 0.05 && p.scare <= 0.35 && p.cheer <= 0) this.hand(p, 1, -0.05, 0.05, 0.2);      // holding an umbrella
     const C = PLAY.now, h = Math.min(0.1, p.since || dt); p.since = 0; if (p.b.alive) this.face(p, dt, look, t); if (!C) return solvePose(p.b, E);
-    solvePose(p.b, E, 0, null, true); if (!C.street(p, p.v, h, !p.far && p.cheer <= 0 && p.scare <= 0.35 && !(p.umb && this.wet > 0.05), p.cheer > 0 ? 'cheer' : p.act ? p.act : p.kind !== 'chat' ? '' : p.talk ? (p.seed % 2 < 1 ? 'talk-big' : 'talk') : !p.npc && Math.sin((t + p.seed) * 0.55 + p.seed) > 0.1 ? 'talk' : 'listen')) p.b.write();
+    solvePose(p.b, E, 0, null, true); if (!C.street(p, p.v, h, !p.far && p.cheer <= 0 && p.scare <= 0.35 && !(p.umb && this.wet > 0.05), p.fr ? p.fr.n : p.cheer > 0 ? p.joy || 'cheer' : p.act ? p.act : p.kind !== 'chat' ? '' : p.talk ? (p.seed % 2 < 1 ? 'talk-big' : 'talk') : !p.npc && Math.sin((t + p.seed) * 0.55 + p.seed) > 0.1 ? 'talk' : 'listen')) p.b.write();
   }
   drive(p, dt, S, t) {                    // knees up, rope in both hands, leaning into the bend
     const q = p.seat, d = q ? Math.hypot(q.x - S.x, q.y - S.y) : 1e9; p.b.root.visible = p.on && !!q && d < 110; if (!p.b.root.visible) return; const E = p.E, w = Math.min(1, q.v / 9), b = 0.012 * Math.sin(t * 31 + p.seed) * w; p.x = q.x; p.y = q.y; p.z = q.z; p.th = q.th; E.hip.set(0, 0.27 + b, -0.24); E.hipTw = 0; E.tw = -q.turn * 0.4; E.lean.set(q.turn * 0.16, 0.5, 0.02 + 0.13 * w); E.fF.set(0.17, 0.19, 0.50); E.fB.set(-0.17, 0.19, 0.50); E.pF = E.pB = -0.5; E.yF = 0.1; E.yB = -0.1; E.look += (clamp(wrap(Math.atan2(S.y - q.y, S.x - q.x) - q.th), -0.9, 0.9) * (d < 7 ? 1 : 0) - E.look) * 0.08; E.nod = 0.02; this.hand(p, 1, -0.10, -0.30 - q.turn * 0.12, 0.36 + q.turn * 0.1); this.hand(p, -1, -0.10, -0.30 + q.turn * 0.12, 0.36 - q.turn * 0.1);

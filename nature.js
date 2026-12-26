@@ -39,7 +39,7 @@ float hn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return m
 }
 
 import { nearFade } from './fx.js';
-function leafy(m, sway, key) {
+export function leafy(m, sway, key) {
   m.onBeforeCompile = s => {
     s.uniforms.uWind = WIND; nearFade(s, 0.9, 3.4);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -151,6 +151,7 @@ export function bigTree(x, y, z, R, top) {
   const w = new THREE.Mesh(mergeGeometries(wood), new THREE.MeshStandardMaterial({ color: 0x5b4a3b, roughness: 1 })), l = new THREE.InstancedMesh(g, leafy(new THREE.MeshStandardMaterial({ map: leafT, color: 0x6f8f55, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85 }), '0.03', 'leaf'), 1); l.setMatrixAt(0, new THREE.Matrix4()); l.computeBoundingSphere();
   for (const o of [w, l]) { o.castShadow = o.receiveShadow = true; group.add(o); } group.position.set(x, z, -y); return group;
 }
+export const TREES = ['tree-round', 'tree-tall', 'tree-wide'];
 export function palmTree(x, y, z, hT, R) {
   const r = (s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; })(4411), group = new THREE.Group(), [fc, fg] = canvasOf(256, 64);
   fg.clearRect(0, 0, 256, 64); fg.lineCap = 'round'; for (let i = 0; i < 120; i++) { const t = i / 120, X = 6 + t * 244, l = 30 * Math.min(1, 6 * t + 0.25) * Math.sqrt(1 - t * t * 0.9); for (const s of [-1, 1]) { const k = 0.7 + r() * 0.6; fg.strokeStyle = `rgb(${(74 * k) | 0},${(98 * k) | 0},${(44 * k) | 0})`; fg.lineWidth = 2.4; fg.beginPath(); fg.moveTo(X, 32); fg.lineTo(X + 10 + r() * 5, 32 + s * l); fg.stroke(); } } fg.strokeStyle = '#8b8a4c'; fg.lineWidth = 3.4; fg.beginPath(); fg.moveTo(0, 32); fg.lineTo(250, 32); fg.stroke();
