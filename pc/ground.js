@@ -94,7 +94,7 @@ export function arcadeShape(AH, floor, cx, cy, R) {
 }
 export function touchHouses(AH, M, floor, street) {
   const out = new Map(), join = T => { const P = new Float32Array(T.reduce((n, a) => n + a.length, 0)); let k = 0; for (const a of T) { P.set(a, k); k += a.length; } return P; };
-  AH.group.updateMatrixWorld(true); for (const g of AH.group.children) { const parts = g.children.some(o => /^h\d+/.test(o.name)) ? g.children : [g]; for (const o of parts) { const m = /^h(\d+)/.exec(o.name || ''), place = Object.keys(M.places || {}).find(k => k === o.name), lot = m ? +m[1] : place ? M.places[place].lots[0] : M.lot && o.name in M.lot ? M.lot[o.name] : -1; if (['tree', 'arcade', 'lines', 'bulbs'].includes(o.name)) continue; if (lot < 0) { console.warn('no lot for', o.name); continue; } out.set(lot, building(join(flat(o)), floor, { street })); } }
+  AH.group.updateMatrixWorld(true); for (const g of AH.group.children) { const parts = g.children.some(o => /^h\d+/.test(o.name)) ? g.children : [g]; for (const o of parts) { const m = /^h(\d+)/.exec(o.name || ''), place = Object.keys(M.places || {}).find(k => k === o.name), lot = m ? +m[1] : place ? M.places[place].lots[0] : M.lot && o.name in M.lot ? M.lot[o.name] : -1; if (['tree', 'arcade', 'lines', 'bulbs'].includes(o.name)) continue; if (lot < 0) { console.warn('no lot for', o.name); continue; } out.set(lot, building(join(flat(o)), floor, { street, thin: (M.thin || []).includes(o.name) })); } }
   return out;
 }
 export function joinStreets(AG, ground, solid) {

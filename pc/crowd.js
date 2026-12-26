@@ -98,6 +98,12 @@ export class Crowd {
     if (this.inside) for (const p of L) { if (p.own || !LOOSE.has(p.pose) && p.pose !== 'carry') continue; const x0 = p.x, y0 = p.y; let n = 0, at = [p.x, p.y], few = 99; for (; n < 8; n++) { let X = 0, Y = 0, c = 0; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; if (this.inside(p.x + Math.cos(a) * 0.45, p.y + Math.sin(a) * 0.45)) { X -= Math.cos(a); Y -= Math.sin(a); c++; } } if (c < few) { few = c; at = [p.x, p.y]; } const d = Math.hypot(X, Y); if (!c || d < 0.3) break; p.x += X / d * 0.1; p.y += Y / d * 0.1; } [p.x, p.y] = at; if (Math.hypot(p.x - x0, p.y - y0) > 0.75) { p.x = x0; p.y = y0; } }
     for (const p of L) if (!p.own && (p.x !== p.ox || p.y !== p.oy)) p.z = this.H(p.x, p.y);
   }
+  outOfWalls() {
+    let moved = 0, gone = 0; const free = (x, y) => { for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (this.inside(x + Math.cos(a) * 0.3, y + Math.sin(a) * 0.3)) return false; } return !this.inside(x, y); };
+    for (const p of this.list) { if (p.own || !p.m || !this.inside(p.x, p.y)) continue; let at = null; for (let d = 0.2; d < 2.1 && !at; d += 0.2) for (let k = 0; k < 16 && !at; k++) { const a = p.th + k * Math.PI / 8, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; if (free(x, y) && !this.list.some(q => q !== p && Math.abs(q.x - x) < 0.6 && Math.abs(q.y - y) < 0.6)) at = [x, y]; }
+      if (at) { [p.x, p.y] = at; p.z = this.H(p.x, p.y); p.m.setPosition(p.x, p.z, -p.y); moved++; } else { p.m.makeScale(0, 0, 0); gone++; } }
+    for (const l of this.lods || []) l.k = null; return [moved, gone];
+  }
   build() {
     if (!this.still) this.spread(); const out = new THREE.Group(); this.lods = []; this.group = out; this.count = this.list.length; const code = [], hers = new Map(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = V3(), V = V3(), UP = V3(0, 1, 0);
     this.list.map((p, i) => [p, i]).sort((a, b) => a[0].rank - b[0].rank).forEach(([p, i]) => { const id = who(p.pool || p.type, (p.ox ?? p.x) * 7.3 + (p.oy ?? p.y) * 3.7 + i, p.part || p.pose, [p.x, p.y]); p.id = id; if (!id) { code.push(p); return; } const k = id + '|' + p.pose + '|' + Math.floor(p.x / 56) + '|' + Math.floor(p.y / 56); if (!hers.has(k)) hers.set(k, []); p.m = M.compose(V.set(p.x, p.z, -p.y), Q.setFromAxisAngle(UP, p.th + Math.PI / 2), S.setScalar(p.s)).clone(); hers.get(k).push(p); });
