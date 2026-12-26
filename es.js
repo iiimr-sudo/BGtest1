@@ -776,6 +776,7 @@ export const T = {
   "Paste the code first.": "Primero pegue el código.",
   "Type the code of your friend first.": "Primero escriba el código de su amigo.",
   "Copied. Paste it into a message to your friend.": "Copiado. Péguelo en un mensaje a su amigo.",
+  "Copied, and the songs come with it. Paste it into a message to your friend.": "Copiado, y las canciones van incluidas. Péguelo en un mensaje a su amigo.",
   "One moment…": "Un momentico…",
   "No contact right now. I keep trying.": "Ahora no hay contacto. Sigo intentando.",
   "Whoever types this comes to you, as long as your game is open.": "Quien escriba esto llega a donde usted, mientras tenga el juego abierto.",
