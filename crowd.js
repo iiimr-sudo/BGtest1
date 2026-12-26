@@ -88,13 +88,14 @@ const depths = new Map(), depthOf = f => { if (!depths.has(f)) { const m = new T
 const TYPES = { riot: { top: 0x20262b, pant: 0x1d2226, shoe: 0x111214, sole: 0x111214, longSleeve: true, zip: true, hat: 'beanie', hatC: 0x15181b, hairStyle: 'short', bag: 1.1, waist: 1.06, pack: null, beard: 0, print: null, glasses: false, age: false, fem: false, shoulder: 1.08, uniform: true }, worker: { top: 0xd86a1c, pant: 0x3b4657, shoe: 0x4a3222, longSleeve: true, zip: true, hat: 'cap', hatC: 0xe8c21c, hat2: 0xe8c21c, fem: false, age: false }, band: { top: 0x1c1c1e, pant: 0x1c1c1e, hat: 'sombrero', hatC: 0xe4d6b0, hat2: 0x2a2018, longSleeve: true, zip: false, print: null, uniform: true } };
 const LOOSE = new Set(['arms', 'fist', 'clap', 'phone', 'idle', 'cross', 'hips']);
 export class Crowd {
-  constructor({ H, LOW, still = false }) { this.H = H; this.LOW = LOW; this.still = still; this.list = []; this.vars = new Map(); this.r = krng(77); }
+  constructor({ H, LOW, still = false, inside = null }) { this.inside = inside; this.H = H; this.LOW = LOW; this.still = still; this.list = []; this.vars = new Map(); this.r = krng(77); }
   add(x, y, th, pose = 'idle', o = {}) { this.list.push({ x, y, th, pose, part: o.part, type: o.type, pool: o.pool, rank: o.rank || 0, v: Math.floor(this.r() * (o.v || 3)), amp: o.amp === undefined ? 0 : o.amp, z: o.z === undefined ? this.H(x, y) : o.z, own: o.z !== undefined, s: (0.9 + this.r() * 0.1) * (o.s || 1), f: o.f || 2.1 }); return this; }
   spread(gap = 0.7) {
     const L = this.list, loose = L.map(p => LOOSE.has(p.pose)); for (const p of L) { p.ox = p.x; p.oy = p.y; }
     for (let n = 0, more = true; more && n < 24; n++) { more = false; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (!loose[i] && !loose[j] || Math.abs(a.x - b.x) > gap || Math.abs(a.y - b.y) > gap || Math.abs(a.z - b.z) > 1.2) continue;
       let x = b.x - a.x, y = b.y - a.y; const d = Math.hypot(x, y); if (d >= gap) continue; if (d < 0.02) { x = Math.sin(a.th); y = -Math.cos(a.th); } else { x /= d; y /= d; } const w = (gap + 0.01 - d) / (loose[i] && loose[j] ? 2 : 1); more = true;
       for (const [p, k, on] of [[a, -w, loose[i]], [b, w, loose[j]]]) if (on) { p.x += x * k; p.y += y * k; const X = p.x - p.ox, Y = p.y - p.oy, D = Math.hypot(X, Y); if (D > 0.6) { p.x = p.ox + X / D * 0.6; p.y = p.oy + Y / D * 0.6; } } } }
+    if (this.inside) for (const p of L) { if (p.own || !LOOSE.has(p.pose) && p.pose !== 'carry') continue; const x0 = p.x, y0 = p.y; let n = 0, at = [p.x, p.y], few = 99; for (; n < 8; n++) { let X = 0, Y = 0, c = 0; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; if (this.inside(p.x + Math.cos(a) * 0.45, p.y + Math.sin(a) * 0.45)) { X -= Math.cos(a); Y -= Math.sin(a); c++; } } if (c < few) { few = c; at = [p.x, p.y]; } const d = Math.hypot(X, Y); if (!c || d < 0.3) break; p.x += X / d * 0.1; p.y += Y / d * 0.1; } [p.x, p.y] = at; if (Math.hypot(p.x - x0, p.y - y0) > 0.75) { p.x = x0; p.y = y0; } }
     for (const p of L) if (!p.own && (p.x !== p.ox || p.y !== p.oy)) p.z = this.H(p.x, p.y);
   }
   build() {

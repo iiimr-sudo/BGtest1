@@ -50,7 +50,7 @@ export class Flow {
   }
 
   dress(r) {
-    if (!this.on && !this.cloth) return this.undress(); const names = r.body.bones.map(b => b.name), W = names.map(n => ({ chest: 1, spine: 1, hip: 0.75, thF: 0.55, thB: 0.55, shF: 0.7, shB: 0.7, uaF: 0.4, uaB: 0.4, faF: 0.22, faB: 0.22 })[n] || 0);
+    if (!this.on && !this.cloth) return this.undress(); const names = r.body.bones.map(b => b.name), W = names.map(n => ({ chest: 1, spine: 1, hip: 0.75, thF: 0.55, thB: 0.55, shF: 0.7, shB: 0.7, uaF: 0.4, uaB: 0.4, faF: 0.22, faB: 0.22, clF: 0.7, clB: 0.7, axF: 0.7, axB: 0.7 })[n] || 0);
     r.group.traverse(o => {
       if (!o.isMesh || !o.material || Array.isArray(o.material) || o.material.userData.flow || o.material.transparent) return; const src = o.material, cloth = o.isSkinnedMesh && o !== r.body.mesh, m = src.clone(), u = this.wind;
       if (cloth && !o.geometry.attributes.aCloth) { const I = o.geometry.attributes.skinIndex, K = o.geometry.attributes.skinWeight, n = I.count, a = new Float32Array(n); for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < 4; k++) s += W[I.getComponent(i, k)] * K.getComponent(i, k); a[i] = s; } o.geometry.setAttribute('aCloth', new THREE.BufferAttribute(a, 1)); }

@@ -180,7 +180,7 @@ body.menu .hud{visibility:hidden}body.menu #prompt,body.menu #talk{display:none}
 <div class="hud" id="plate"><div id="street">Bogotá</div><div id="elev">– m above sea level</div></div>
 <div class="hud" id="edges"></div>
 <canvas class="hud" id="map" width="440" height="300"></canvas><i class="hud tape" id="tape-a"></i><i class="hud tape" id="tape-b"></i>
-<div id="beta"><b>BETA</b> <span>(not finished)</span> <i>45</i></div>
+<div id="beta"><b>BETA</b> <span>(not finished)</span> <i>46</i></div>
 <div class="hud" id="timer">2:00</div>
 <div class="hud" id="flowbox">Flow<div class="bar"><i id="flowfill"></i></div></div>
 <div class="hud" id="speed">0<small>km/h</small></div>
@@ -2186,7 +2186,7 @@ async function boot() {
     try { await Promise.all(['800 30px "Barlow Condensed"', '400 30px "Bowlby One"', '400 30px "Permanent Marker"', '400 30px "Rubik Spray Paint"', '400 30px Letters'].map(f => document.fonts.load(f, 'ÁRok'))); } catch (e) { /* fallback fonts */ }
     if (AG) { const was = L.shape; L.shape = (x, y, z, raw, far) => { const q = was ? was(x, y, z, raw, far) : z; return x > 676 && x < 694 && y > -72 && y < -56 ? q - 0.74 * Math.min(1, (-56 - y) / 9.5) * Math.min(1, (x - 676) / 8) : q; }; }      // the lane below the wide steps: they end 70 cm lower than the coarse grid says, and it was a step in your way
     GR = layGround({ D, L, PATCHES, STAIRS, H0, houseAt: insideBuilding, stairInfo }); addSidewalks();
-    kit = new Kit(HS); scene.add(extra); crowd = new Crowd({ H: HS, LOW });
+    kit = new Kit(HS); scene.add(extra); crowd = new Crowd({ H: HS, LOW, inside: insideBuilding });
     { const r = D.buildings[L.chapel], gs = []; for (let i = 0; i < r.length; i += 2) gs.push(H(r[i], r[i + 1])); kit.chapelZt = Math.max(gs.reduce((a, b) => a + b, 0) / gs.length + L.rise[L.chapel], Math.max(...gs) + 2.2); }
     plaza = buildPlaza(kit, { H: HS, group: extra, colliders: kit.cols, LOW, ring: !!(AG && AG.by(...BIGTREE, 0)), has: AH ? { chapel: AH.own.has(L.chapel), wall: 'garden' in AH.map.lot, tree: 'tree' in AH.map.lot, arcade: arcadeShape(AH, HS, 697.2, -104, 23.9) } : {} });
     edgeS = buildEdges(kit, { L, H: HS, insideB: insideBuilding, crowd });

@@ -3,6 +3,7 @@ import { ARM, LEG, ik } from './body.js';
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q4 = () => new THREE.Quaternion(), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
 const P = ['hip', 'chest', 'head', 'sideways', 'sF', 'eF', 'aF', 'hF', 'kF', 'fF', 'armF', 'legF', 'sB', 'eB', 'aB', 'hB', 'kB', 'fB', 'armB', 'legB'], Q = ['hipQ', 'headQ', 'ftF', 'ftB', 'wrF', 'wrB', 'chR'], TW = ['twF', 'twB', 'tkF', 'tkB'];      // TW: the twist of forearms and shins, in radians
 const near = (a, b) => b + Math.round((a - b) / (2 * Math.PI)) * 2 * Math.PI;      // the same angle as b, on a's side of the circle
+const HANGS = new Set(['stand', 'listen', 'talk', 'talk-big', 'point', 'laugh', 'chant', 'cheer', 'cheer-2', 'cheer-3']);      // movements in which arms may hang down (tuck)
 const TOP = ['hip', 'chest', 'head', 'sF', 'eF', 'aF', 'sB', 'eB', 'aB', 'hF', 'hB'], DECK = { F: V3(0.2, 0.145, 0), B: V3(-0.215, 0.145, 0) }, SX = 0.182, SCALE = 0.86, LOW = 0.76, UP = V3(0, 1, 0), FX = V3(1, 0, 0), ONE = Q4();
 const blank = () => { const o = {}; for (const n of P) o[n] = V3(); for (const n of Q) o[n] = Q4(); for (const n of TW) o[n] = 0; return o; };
 const WHOLE = { F: 1, B: 1 }, tA = V3(), tB = V3(), tC = V3(), tG = V3(), qA = Q4(), qB = Q4(), qC = Q4();
@@ -157,6 +158,7 @@ export class Clips {
     if (!o) return false;
     const old = p.spec.age ? 0.13 : 0; if (old) { tC.copy(o.hip); qA.setFromAxisAngle(FX, old); for (const n of TOP) if (n !== 'hip' && n !== 'hF' && n !== 'hB') o[n].sub(tC).applyQuaternion(qA).add(tC); o.sideways.applyQuaternion(qA); }      // the old ones stoop
     qA.setFromAxisAngle(UP, p.E.look); o.headQ.premultiply(qA); const wide = b.shoulder - SX; if (Math.abs(wide) > 1e-4) for (const [s, i] of [['F', 1], ['B', -1]]) for (const n of ['s', 'e', 'a']) o[n + s].addScaledVector(o.sideways, i * wide);
+    if (act !== 'startle' && act !== 'startle-2') this.tuck(b, o, 1 - 0.5 * walk);
     this.settle(b, o, q.w, q.arm, true, null, 0, p.far ? null : q, dt); return true;
   }
   hang(q, s, J, dt) {
@@ -165,9 +167,17 @@ export class Clips {
     tC.subVectors(h.x, T); if (tC.length() > 0.17) { tC.setLength(0.17); h.x.copy(T).add(tC); h.v.multiplyScalar(0.8); } J['a' + s].copy(J['s' + s]).add(h.x);
   }
   lie(o, g) { const k = 1 - ss(0.1, 0.8, g.t); if (k <= 0) return; qA.setFromAxisAngle(UP, g.yaw * k); tC.copy(o.hip); for (const n of P) { const v = o[n]; if (n === 'sideways' || n.startsWith('arm') || n.startsWith('leg')) v.applyQuaternion(qA); else v.sub(tC).applyQuaternion(qA).add(tC).addScaledVector(g.off, k); } for (const n of ['hipQ', 'headQ', 'ftF', 'ftB']) o[n].premultiply(qA); }
+  tuck(b, o, k) {
+    const M = b.model && b.model.info, at = Math.max(0.215, Math.min(0.27, (M && M.side) || 0.17) + 0.045), X = o.sideways, F = tG.crossVectors(X, UP); if (F.lengthSq() < 0.2) return; F.normalize();
+    for (const [s, i] of [['F', 1], ['B', -1]]) {
+      const S = o['s' + s], A = o['a' + s], E = o['e' + s], w = k * ss(0.35, 0.47, S.y - A.y); if (w < 0.01) continue; tA.subVectors(A, o.hip); const gap = tA.dot(X) * i - at, z = Math.abs(tA.dot(F)), l = S.distanceTo(A);
+      A.addScaledVector(X, i * w * (gap > 0 ? -0.8 * gap : -gap * ss(0.2, 0.08, z))); A.sub(S).setLength(l).add(S); const out = (tA.subVectors(E, S).dot(X) - 0.52 * tB.subVectors(A, S).dot(X)) * i; E.addScaledVector(X, -i * w * 0.75 * Math.max(0, out)).addScaledVector(F, -0.035 * w);
+    }
+  }
   stage(b, n, p, { arms = false, hold = false, age = false, head = false } = {}) {
     const J = b.J, o = this.sample(n, p, this.A), wide = b.shoulder - SX; if (age) { tC.copy(o.hip); qA.setFromAxisAngle(FX, 0.13); for (const k of TOP) if (k !== 'hip' && k !== 'hF' && k !== 'hB') o[k].sub(tC).applyQuaternion(qA).add(tC); o.sideways.applyQuaternion(qA); }
     for (const [s, i] of [['F', 1], ['B', -1]]) for (const k of ['s', 'e', 'a']) if (k !== 'a' || !hold) o[k + s].addScaledVector(o.sideways, i * wide);
+    if (HANGS.has(n) && !hold) this.tuck(b, o, 1);
     if (arms) { qA.setFromUnitVectors(tC.copy(J.sideways).normalize(), tB.copy(o.sideways).normalize()); for (const s of 'FB') { for (const k of ['a', 'e']) { const at = head && k === 'a' ? 'head' : 's' + s; o[k + s].copy(J[k + s]).sub(J[at]).applyQuaternion(qA).add(o[at]); } o['arm' + s].copy(J['arm' + s]).applyQuaternion(qA); o['wr' + s].identity(); o['tw' + s] = 0; } if (head) o.headQ.copy(J.headQ).premultiply(qA); }
     this.settle(b, o, 1, WHOLE, true);
   }

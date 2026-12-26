@@ -43,6 +43,8 @@ export function wear(body, gltf, share = false) {
     g.setAttribute('position', new THREE.BufferAttribute(p2, 3)); if (N) g.setAttribute('normal', new THREE.BufferAttribute(n2, 3)); else g.computeVertexNormals(); g.setAttribute('skinIndex', new THREE.BufferAttribute(s2, 4)); g.deleteAttribute('tangent');
     if (!parts.has(o.material)) parts.set(o.material, []); parts.get(o.material).push(g); info.pieces++; info.triangles += (g.index ? g.index.count : n) / 3;
   });
+  const own = new Set(['chest', 'spine', 'hip', 'thF', 'thB'].map(n => at[n])), wide = []; for (const gs of parts.values()) for (const g of gs) { const P = g.attributes.position.array, I = g.attributes.skinIndex.array, W = g.attributes.skinWeight, n = P.length / 3; for (let i = 0; i < n; i++) { const y = P[i * 3 + 1]; if (y < 0.78 || y > 1.0 || Math.abs(P[i * 3 + 2]) > 0.12) continue; let w = 0; for (let k = 0; k < 4; k++) if (own.has(I[i * 4 + k])) w += W.getComponent(i, k); if (w > 0.9) wide.push(Math.abs(P[i * 3])); } }
+  if (wide.length) info.side = wide.sort((a, b) => a - b)[Math.floor(wide.length * 0.94)];
   const made = []; for (const [src, gs] of parts) {
     const g = gs.length > 1 ? join(gs) : gs[0]; if (gs.length > 1) gs.forEach(q => q.dispose());
     const m = skinOf(src); made.push([g, m]);

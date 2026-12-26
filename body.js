@@ -3,7 +3,8 @@ import * as THREE from 'three';
 export const ARM = [0.29, 0.265], LEG = [0.45, 0.45];
 const BN = ['hip', 'spine', 'chest', 'neck', 'head', 'uaF', 'faF', 'hdF', 'uaB', 'faB', 'hdB', 'thF', 'shF', 'ftF', 'thB', 'shB', 'ftB',
   'jaw', 'eyeF', 'eyeB', 'lidF', 'lidB', 'brow', 'tuft',      // from here on: only in the felt style (ragdoll.js, tailor.js)
-  ...['F', 'B'].flatMap(s => [0, 1, 2, 3, 4].flatMap(i => ['k' + i + s, 'm' + i + s]))];      // two joints for each of four fingers and the thumb
+  ...['F', 'B'].flatMap(s => [0, 1, 2, 3, 4].flatMap(i => ['k' + i + s, 'm' + i + s])),      // two joints for each of four fingers and the thumb
+  'clF', 'clB', 'axF', 'axB'];      // cl: the shoulders (scripts/shoulders.py), they rise and go along with the arm and take half of its turn, so chest, shoulder and sleeve bend as one; ax: the armpits, a raised arm pulls the shirt up
 export const STYLE = { rag: null, on: false };      // ragdoll.js plugs itself in here; on: build new bodies out of felt
 const BI = Object.fromEntries(BN.map((n, i) => [n, i]));
 export const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -334,6 +335,16 @@ function onward(m, up, pos, y, tw) {
 function hinge(m, up, pos, y, tw) {
   const e = up.elements; cU.copy(y).normalize(); cR.set(e[0], e[1], e[2]).addScaledVector(cU, -(e[0] * cU.x + e[1] * cU.y + e[2] * cU.z)).normalize(); cF.crossVectors(cR, cU); m.makeBasis(cR, cU, cF); if (tw) m.multiply(lM.makeRotationY(tw)); return m.setPosition(pos);
 }
+const DN = { F: V3(Math.sin(0.42), -Math.cos(0.42), 0), B: V3(-Math.sin(0.42), -Math.cos(0.42), 0) }, IQ = new THREE.Quaternion(), RA = {}, qC = new THREE.Quaternion(), qT = new THREE.Quaternion(), qS = new THREE.Quaternion(), sP = V3(), sE = V3(), sU = V3(), sH = V3(), sX = V3();
+export const SHOULDER = { on: true, up: 0.05, in: 0.026, fw: 0.034, bk: 0.02, pull: 0.1, pullOut: 0.012, pullFw: 0.03 };
+for (const n of ['F', 'B']) RA[n] = new THREE.Quaternion().setFromRotationMatrix(basis(new THREE.Matrix4(), V3(), DN[n], V3(0, 0, 1))).invert();
+function shoulder(J, n, side, sx, chest) {      // sP: where the joint is now, sE: the elbow
+  qC.copy(chest).invert(); sP.copy(J['s' + n]); sE.copy(J['e' + n]); if (!SHOULDER.on) return; const S = SHOULDER, o = sX.subVectors(sP, J.chest).applyQuaternion(qC), u = sU.subVectors(sE, sP).normalize().applyQuaternion(qC), a = Math.acos(clamp(-u.y, -1, 1));
+  const up = Math.max(0, S.up * ss(0.85, 2.5, a) - Math.max(0, o.y + 0.098)), inn = Math.max(0, S.in * ss(1.3, 2.6, a) - Math.max(0, sx - side * o.x)), f = u.z > 0 ? S.fw * u.z * u.z : -S.bk * u.z * u.z, fw = Math.abs(o.z) > Math.abs(f) ? 0 : f - o.z; if (up + inn + Math.abs(fw) < 1e-5) return;
+  sX.set(-side * inn, up, fw).applyQuaternion(chest); sH.copy(J['a' + n]); const l1 = sE.distanceTo(sP), l2 = sE.distanceTo(sH), k = sU.subVectors(sH, sP).normalize(), h = sE.clone().sub(sP); h.addScaledVector(k, -h.dot(k)); const w = ss(0.006, 0.035, h.length());
+  sP.add(sX); sE.addScaledVector(sX, 0.5); if (w > 0) { ik(sP, sH, l1, l2, h.normalize(), kM); sE.lerp(kM, w); }
+}
+const kM = V3();
 export class Body {
   constructor(spec, { quality = 1, sheet = 1024, height = 1, shells = 0 } = {}) {
     this.o = makeSpec(spec); this.root = new THREE.Group(); this.quality = quality; this.sheet = sheet;
@@ -382,7 +393,9 @@ export class Body {
     tA.subVectors(J.head, J.chest); const hz = V3(0, 0, 1).applyQuaternion(J.headQ).add(f); basis(m('neck'), J.chest, tA, hz);
     m('head').compose((this.headK || 1) !== 1 ? tA.set(0, -0.020, 0.004).applyQuaternion(J.headQ).add(J.head) : J.head, J.headQ, tB.setScalar(this.headK || 1));
     for (const n of ['F', 'B']) {
-      const z = J['arm' + n], own = J['wr' + n]; basis(m('ua' + n), J['s' + n], tA.subVectors(J['e' + n], J['s' + n]), z); onward(m('fa' + n), m('ua' + n), J['e' + n], tA.subVectors(J['a' + n], J['e' + n]), own ? J['tw' + n] : 0);
+      const z = J['arm' + n], own = J['wr' + n]; shoulder(J, n, n === 'F' ? 1 : -1, this.shoulder, QQ); basis(m('ua' + n), sP, tA.subVectors(sE, sP), z);
+      qT.setFromRotationMatrix(m('ua' + n)).multiply(RA[n]).premultiply(qC); qS.setFromUnitVectors(DN[n], tB.subVectors(sE, sP).normalize().applyQuaternion(qC)); qT.premultiply(QH.copy(qS).invert()); qS.slerp(IQ, 0.5); qS.multiply(qT.slerp(IQ, 0.75)).premultiply(QQ); m('cl' + n).compose(sP, qS, tB.set(1, 1, 1)); { const u = tB.subVectors(sE, sP).normalize().applyQuaternion(qC), w = SHOULDER.on ? ss(0.6, 2.2, Math.acos(clamp(-u.y, -1, 1))) : 0, sd = n === 'F' ? 1 : -1; m('ax' + n).compose(tA.set(sd * (this.shoulder + SHOULDER.pullOut * w), -0.098 + SHOULDER.pull * w, SHOULDER.on ? SHOULDER.pullFw * u.z * Math.abs(u.z) : 0).applyQuaternion(QQ).add(J.chest), QQ, tB.set(1, 1, 1)); }
+      onward(m('fa' + n), m('ua' + n), sE, tA.subVectors(J['a' + n], sE), own ? J['tw' + n] : 0);
       const hd = m('hd' + n); hd.copy(m('fa' + n)); const pw = J['palm' + n]; if (pw) hd.multiply(MM.makeRotationY(pw)); if (J['wr' + n]) hd.multiply(MM.makeRotationFromQuaternion(J['wr' + n])); hd.setPosition(J['a' + n]);
       const lz = J['leg' + n]; basis(m('th' + n), J['h' + n], tA.subVectors(J['k' + n], J['h' + n]), lz); hinge(m('sh' + n), m('th' + n), J['k' + n], tA.subVectors(J['f' + n], J['k' + n]), own ? J['tk' + n] : 0);
       m('ft' + n).compose(J['f' + n], J['ft' + n], tB.set(1, 1, 1));
