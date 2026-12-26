@@ -328,8 +328,10 @@ export async function buildLevel(ctx) {
     const [pbx0, pby0, pbx1, pby1] = L.box;
     const inBox = (x, y, m = 3) => x > pbx0 + m && x < pbx1 - m && y > pby0 + m && y < pby1 - m;
     const spawnD = (x, y) => Math.min(...L.spawns.map(s => Math.hypot(s.x - x, s.y - y)));
+    const bySquare = (list, far) => { const M = new Map(), k = (i, j) => (i + 4096) * 8192 + j + 4096; for (const l of list) { const d = far(l); if (!(d > 0)) continue; for (let i = Math.floor((Math.min(l.ax, l.bx) - d) / 4); i <= Math.floor((Math.max(l.ax, l.bx) + d) / 4); i++) for (let j = Math.floor((Math.min(l.ay, l.by) - d) / 4); j <= Math.floor((Math.max(l.ay, l.by) + d) / 4); j++) { const q = M.get(k(i, j)); if (q) q.push(l); else M.set(k(i, j), [l]); } } return (x, y) => M.get(k(Math.floor(x / 4), Math.floor(y / 4))) || []; };
+    let nL = -1, nR = -1, ledgesBy = null, railsBy = null; const ledgesAt = (x, y) => { if (nL !== LEDGES.length) { nL = LEDGES.length; ledgesBy = bySquare(LEDGES, l => l.w / 2 + 0.6); } return ledgesBy(x, y); }, railsAt = (x, y) => { if (nR !== RAILS.length) { nR = RAILS.length; railsBy = bySquare(RAILS, r => r.kind !== 3 ? 0.8 : 0); } return railsBy(x, y); };
     const freeAt = (x, y) => inBox(x, y, 1.5) && buildingAt(x, y) < 0 && !(ctx.solidAt && ctx.solidAt(x, y)) && !stairInfo(x, y, 0.8)
-      && !LEDGES.some(l => segDist(x, y, l.ax, l.ay, l.bx, l.by) < l.w / 2 + 0.6) && !RAILS.some(r => r.kind !== 3 && segDist(x, y, r.ax, r.ay, r.bx, r.by) < 0.8)
+      && !ledgesAt(x, y).some(l => segDist(x, y, l.ax, l.ay, l.bx, l.by) < l.w / 2 + 0.6) && !railsAt(x, y).some(r => segDist(x, y, r.ax, r.ay, r.bx, r.by) < 0.8)
       && !FURN.benches.some(b => Math.hypot(b.x - x, b.y - y) < 2.2) && !FURN.bollards.some(o => Math.hypot(o.x - x, o.y - y) < 0.7);
     const openSquare = (x, y) => L.real && Math.hypot(x - L.fountain[0], y - L.fountain[1]) < 34;      // nothing invented is bolted on round the plazoleta
     const used = [], apart = (x, y, d) => used.every(([ux, uy]) => Math.hypot(ux - x, uy - y) > d);
