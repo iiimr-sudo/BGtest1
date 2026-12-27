@@ -8,7 +8,7 @@
   "ground-g06.glb",
   "ground-g07.glb",
   "ground-g08.glb", "ground-g09.glb", "ground-g10.glb", "ground-g11.glb",
-  "ground-g10b.glb"
+  "ground-g10b.glb", "ground-g12.glb"
  ],
  "cut": {"ground-g02.glb": [[-32.6, -75.4], [-27.9, -75.4], [-27.9, -81.8], [-32.6, -81.8]]},
  "houses": [

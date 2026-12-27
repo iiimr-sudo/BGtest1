@@ -64,7 +64,8 @@ uniform vec4 uLook; float ph(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += 
       else if (J && d < 11) this.tell('Too early', 'Wait until the ground comes up');
       else if (h > 0.4 && (this.pw > 0.3 || this.ring > 0)) { this.air = 0.8; S.vz += 3.4 * Math.min(1, h); this.comboAdd('Ola de tierra', 300); this.dirt(12, S.x, S.y, 1.5, 1.6); }
     }
-    if (e.t === 'bank' && this.keep.on && !this.job && e.total >= 5000 && this.ring < 0) { this.wave(S.x, S.y, clamp(0.7 + e.total / 40000, 0.8, 1.5)); if (this.t - this.told > 120) { this.told = this.t; this.tell('She felt that', 'The wave runs outwards from under you. Ride it'); } }
+    if (e.t === 'bank' && this.keep.on && !this.job && e.total >= 5000 && this.ring < 0 && (this.t - (this.felt ?? -1e9) > 180 || e.total > (this.top || 0) * 1.5)) { this.felt = this.t; this.top = Math.max(this.top || 0, e.total);
+      this.wave(S.x, S.y, clamp(0.7 + e.total / 40000, 0.8, 1.5)); if (this.t - this.told > 120) { this.told = this.t; this.tell('She felt that', 'The wave runs outwards from under you. Ride it'); } }
   }
   update(dt, playing) {
     this.t += dt; this.gz = 1 - Math.exp(-dt * 3.2); const S = this.S, t = this.t, d = Math.hypot(S.x - LOT[0], S.y - LOT[1]), J = this.job, W = SWELL; this.air = Math.max(0, this.air - dt); this.sigh = Math.max(0, this.sigh - dt * 0.25);

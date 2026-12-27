@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Body, STYLE } from './body.js';
 import { gait, solvePose } from './rider.js';
 import { PLAY } from './clips.js';
-import { passerby } from './cast.js';
+import { passerby, DOCTORS } from './cast.js';
 import { who, build, FOLK, TALL } from './folk.js';
 const PACE = { old: 0.6, heavy: 0.85, hurry: 1.3 };      // old people take their time, some are late (folk.js, build)
 import { wearBoth, bare, detail } from './model.js';
@@ -23,7 +23,7 @@ export class Life {
     this.roads = L.roads.filter(o => o.c !== 'steps').map(o => { const pts = [], d = [0]; for (let i = 0; i < o.p.length; i += 2) pts.push([o.p[i], o.p[i + 1]]); for (let i = 1; i < pts.length; i++) d.push(d[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, d, len: d[d.length - 1], w: o.w || 4, road: o.c === 'road', lane: FURN.lanes ? FURN.lanes[L.roads.indexOf(o)] : null }; }).filter(o => o.len > 12);
     this.clear = (x, y, m) => !insideBuilding(x, y) && !stairInfo(x, y, 0.6) && !RAILS.some(q => q.kind !== 3 && q.kind !== 5 && q.kind !== 7 && seg(x, y, q.ax, q.ay, q.bx, q.by) < m) && !LEDGES.some(q => seg(x, y, q.ax, q.ay, q.bx, q.by) < q.w / 2 + m) && [0, 1, 2, 3, 4, 5].every(k => !insideBuilding(x + Math.cos(k * 1.05) * m, y + Math.sin(k * 1.05) * m));
     this.people = []; const nW = LOW ? 7 : 17, nP = LOW ? 4 : 8, opt = { quality: LOW ? 0.42 : 0.5, sheet: LOW ? 256 : 512, shells: 0 };
-    this.opt = opt; const mk = (type, o) => { const spec = passerby(r, type), id = who(type, this.people.length, o.part, stand(o)), b = new Body(id ? { ...spec, ...build(id) } : spec, { ...opt, ...(id ? BARE : null), height: (spec.fem ? 0.90 : 0.96) + r() * 0.09 }); if (TALL[id]) b.root.scale.setScalar(TALL[id]); if (id) wearBoth(b, FOLK.now[id].near, FOLK.now[id].far); return add(b, spec, type, id, o); }; const add = (b, spec, type, id, o) => { this.group.add(b.root); const p = { b, spec, type, id, own: id ? build(id) : spec, n: this.people.length, E: { hip: V3(0, 0.93, 0), lean: V3(0, 0.5, 0.03), tw: 0, hipTw: 0, fF: V3(0.09, 0.05, 0), fB: V3(-0.09, 0.05, 0), yF: 0.15, yB: -0.15, pF: 0, pB: 0, hF: V3(), hB: V3(), look: 0, nod: 0 }, ph: r() * 3, sp: 1.05 + r() * 0.5, cheer: 0, jump: 0, x: 0, y: 0, z: 0, th: 0, off: 0, seed: r() * 100, v: 0, ...o }; this.people.push(p); return p; };
+    this.opt = opt; const mk = (type, o) => { const spec = DOCTORS[o.part] || passerby(r, type), id = who(type, this.people.length, o.part, stand(o)), b = new Body(id ? { ...spec, ...build(id) } : spec, { ...opt, ...(id ? BARE : null), height: (spec.fem ? 0.90 : 0.96) + r() * 0.09 }); if (TALL[id]) b.root.scale.setScalar(TALL[id]); if (id) wearBoth(b, FOLK.now[id].near, FOLK.now[id].far); return add(b, spec, type, id, o); }; const add = (b, spec, type, id, o) => { this.group.add(b.root); const p = { b, spec, type, id, own: id ? build(id) : spec, n: this.people.length, E: { hip: V3(0, 0.93, 0), lean: V3(0, 0.5, 0.03), tw: 0, hipTw: 0, fF: V3(0.09, 0.05, 0), fB: V3(-0.09, 0.05, 0), yF: 0.15, yB: -0.15, pF: 0, pB: 0, hF: V3(), hB: V3(), look: 0, nod: 0 }, ph: r() * 3, sp: 1.05 + r() * 0.5, cheer: 0, jump: 0, x: 0, y: 0, z: 0, th: 0, off: 0, seed: r() * 100, v: 0, ...o }; this.people.push(p); return p; };
     this.npc = (type, x, y, th, part) => mk(type, { part, kind: 'chat', npc: true, hx: x, hy: y, hth: th, x, y, th, bx: x, by: y, z: H(x, y) });      // someone who gives you a job (jobs.js)
     this.hero = (b, spec, x, y, th) => add(b, spec, 'hero', null, { kind: 'chat', npc: true, hx: x, hy: y, hth: th, x, y, th, bx: x, by: y, z: H(x, y), ph: 0, sp: 1, seed: 3 });      // the skater you were before (swap.js)
     this.driver = (type, part) => { const p = mk(type, { part, kind: 'cart', on: false }); p.b.root.visible = false; return p; };      // sits in a cart (events.js) and is moved from there
@@ -81,7 +81,7 @@ export class Life {
       if (p.fr && (p.fr.t += dt) >= PLAY.now.m[p.fr.n].T) p.fr = null; if (p.soon && (p.soon.t -= dt) <= 0) { const R = has(JOY); if (!(p.cheer > 0) && R.length) p.joy = R[(Math.random() * R.length) | 0]; p.cheer = Math.max(p.cheer, p.soon.T); p.soon = null; }      // nobody answers at the same moment as his neighbour, nor in the same way
       p.scare = Math.max(0, (p.scare || 0) - dt * 0.8);
       if (p.kind === 'walk') {
-        const R = p.R, look = p.s + p.dir * 1.1; v = p.sp * (PACE[p.own && p.own.pace] || 1) * (p.cheer > 0 || (p.fr && p.fr.t < 1.35) ? 0 : 1) * (dodge ? 0.3 : 1) * (1 + 0.85 * (this.wet || 0));
+        const R = p.R, look = p.s + p.dir * 1.1; v = p.sp * (PACE[p.own && p.own.pace] || 1) * (p.cheer > 0 || (p.fr && p.fr.t < 1.35) ? 0 : 1) * (dodge ? 0.3 : 1) * (p.cam > 0 ? 0 : 1) * (1 + 0.85 * (this.wet || 0));
         if (look < 0.3 || look > R.len - 0.3) { const [ex, ey] = p.dir > 0 ? R.pts[R.pts.length - 1] : R.pts[0], opt = this.roads.filter(q => q !== R && (Math.hypot(q.pts[0][0] - ex, q.pts[0][1] - ey) < 4 || Math.hypot(q.pts[q.pts.length - 1][0] - ex, q.pts[q.pts.length - 1][1] - ey) < 4)); if (opt.length && Math.random() < 0.85) { const q = opt[(Math.random() * opt.length) | 0], st = Math.hypot(q.pts[0][0] - ex, q.pts[0][1] - ey) < 4; p.R = q; p.s = st ? 0.4 : q.len - 0.4; p.dir = st ? 1 : -1; p.l0 = q.road ? this.walkLat(q, p.s, Math.sign(p.lat || 1)) : Math.sign(p.lat || 1) * q.w * 0.25; } else p.dir = -p.dir; }
         if (this.shut) { const [ax, ay] = this.at(p.R, p.s + p.dir * 1.7, p.lat); if (this.shut(p.x, p.y, ax, ay)) p.dir = -p.dir; }      // a shut gate ahead (gate.js): turn round
         p.s += p.dir * v * dt; if (R.road) p.l0 = this.walkLat(R, p.s, Math.sign(p.l0 || 1)); let want = p.l0; const [tx, ty] = this.at(p.R, p.s + p.dir * 1.4, want + Math.sign(want) * 0.35); if (this.insideBuilding(tx, ty)) want *= 0.35; else { const [qx, qy] = this.at(p.R, p.s + p.dir * 1.3, want), g = this.ground(qx, qy); if (g.z - this.H(qx, qy) > 0.32 && !this.stairInfo(qx, qy, 0.2)) want *= 0.2; }
@@ -93,14 +93,23 @@ export class Life {
       if (busy) dodge = 0; else if (dodge) { p.offA = Math.atan2(vy, vx) + dodge * Math.PI / 2; p.off = Math.min(1.5, p.off + dt * 5); } else p.off *= Math.exp(-dt * 0.9);
       if (p.kind !== 'run' && Math.abs(p.z + 0.5 - S.z) < 1.8 && d < 0.6 && d > 0.01) { p.off = Math.min(1.6, p.off + (0.6 - d)); p.offA = Math.atan2(dy, dx); }
       let px = p.bx + Math.cos(p.offA || 0) * p.off, py = p.by + Math.sin(p.offA || 0) * p.off; if (this.insideBuilding(px, py)) { px = p.bx; py = p.by; } p.x = px; p.y = py;
-      const watch = p.kind !== 'run' && (p.cheer > 0 || (p.npc && d < 9) || (d < 13 && (moving > 3 || p.scare > 0))); if (p.cheer > 0) { p.cheer -= dt; th = Math.atan2(-dy, -dx); } else if (p.scare > 0.4 || p.fr) th = Math.atan2(-dy, -dx);
+      const watch = p.kind !== 'run' && (p.cheer > 0 || (p.npc && d < 9) || (d < 13 && (moving > 3 || p.scare > 0))); if (p.cheer > 0) { p.cheer -= dt; th = Math.atan2(-dy, -dx); } else if (p.scare > 0.4 || p.fr) th = Math.atan2(-dy, -dx); else if (p.cam > 0) { p.cam -= dt; if (p.cam < 4) th = Math.atan2(-dy, -dx); if (d > 24) p.cam = 0; }
       p.th += wrap(th - p.th) * Math.min(1, dt * 7); p.v += (v - p.v) * Math.min(1, dt * 6);
       const g = this.ground(p.x, p.y), hz = this.H(p.x, p.y), gz = !p.up && (g.roof >= 0 || g.z - hz > 1.2) ? hz : g.z; /* up: they stand on a roof (stories.js) */ if (p.lift !== undefined) p.z = p.lift; else p.z += (gz - p.z) * Math.min(1, dt * 12);
       if (!vis) continue; p.skip = ((p.skip || 0) + 1) % (d > 45 ? 4 : d > 25 ? 2 : 1); p.since = (p.since || 0) + dt; p.far = d > 45; p.ph += (PLAY.now ? PLAY.now.paceOf(p, p.v) : p.v * 0.74) * dt; if (p.jump > 0) p.jump -= dt;
       p.b.root.position.set(p.x, p.z + (p.jump > 0 ? 0.16 * Math.sin(Math.PI * p.jump / 0.45) : 0), -p.y); p.b.root.rotation.y = p.th + Math.PI / 2; p.b.mesh.castShadow = d < 40; if (p.b.model) detail(p.b, d); else if (p.b.fuzz) p.b.fuzz.visible = d < 9;
       if (p.skip === 0) { this.pose(p, dt, watch ? wrap(Math.atan2(-dy, -dx) - p.th) : null, t); calls++; }
     }
-    this.pigeons(dt, S, moving); this.dogStep(dt, S, moving); this.near = calls;
+    this.pigeons(dt, S, moving); this.dogStep(dt, S, moving); this.near = calls; if (this.phones) this.inHands();
+  }
+  filming(S, n) {
+    if (!this.phones || n < 2) return; const free = this.phones.filter(o => !o.p); if (!free.length) return; const L = this.people.filter(p => !p.gone && !p.far && p.kind !== 'run' && !p.act && !p.fr && !p.umb && !p.sal && !(p.cam > 0) && !(p.scare > 0) && !(p.cheer > 0) && Math.abs(p.z - S.z) < 4).map(p => [Math.hypot(p.x - S.x, p.y - S.y), p]).filter(q => q[0] > 2.5 && q[0] < 13).sort((a, b) => a[0] - b[0]).slice(0, Math.min(free.length, n - 1)); L.forEach(([, p], i) => { free[i].p = p; p.cam = 4.2 + i * 0.35; });
+  }
+  inHands() {
+    const put = (m, p, s, up, turn) => { const J = p.b.J['a' + s]; m.position.copy(J); p.b.root.localToWorld(m.position); m.position.y += up; m.rotation.y = p.b.root.rotation.y + turn; };
+    for (const o of this.phones) { const p = o.p; if (p && (p.gone || !(p.cam > 0) || p.cheer > 0)) { p.cam = 0; o.p = null; } o.m.visible = !!o.p && o.p.cam < 3.8; if (o.m.visible) put(o.m, o.p, 'F', -0.01, Math.PI); }
+    if (!this.cups) return; if ((this.cupT = (this.cupT || 0) - 1) <= 0) { this.cupT = 90; const L = this.people.filter(p => !p.gone && !p.far && !p.act && p.kind === 'chat' && p.seed % 3 < 1).slice(0, this.cups.length); this.cups.forEach((m, i) => { m.userData.p = L[i] || null; }); }
+    for (const m of this.cups) { const p = m.userData.p; m.visible = !!p && !p.gone && !p.far && !(p.cheer > 0) && !(p.scare > 0.35); if (m.visible) put(m, p, 'B', -0.07, 0); }
   }
   hand(p, side, out, up, fwd) { const E = p.E, v = side > 0 ? E.hF : E.hB, sx = p.b.shoulder, k = 0.28, c = Math.cos(E.tw), s = Math.sin(E.tw), o = side * (sx + out); v.x += (E.hip.x + E.lean.x + c * o + s * fwd - v.x) * k; v.y += (E.hip.y + E.lean.y + up - 0.098 - v.y) * k; v.z += (E.hip.z + E.lean.z - s * o + c * fwd - v.z) * k; }
   pose(p, dt, look, t) {
@@ -111,8 +120,10 @@ export class Life {
     else if (p.kind === 'chat') { const g = Math.max(0, Math.sin(q * 0.55 + p.seed)); this.hand(p, 1, 0.05, -0.46 + 0.24 * g, 0.06 + 0.22 * g + 0.05 * Math.sin(q * 4) * g); this.hand(p, -1, 0.04, -0.46, 0.05); }
     else { this.hand(p, 1, 0.045, -0.47, 0.05 - sw * 0.2 * a); this.hand(p, -1, 0.045, -0.47, 0.05 + sw * 0.2 * a); }
     if (p.umb && this.wet > 0.05 && p.scare <= 0.35 && p.cheer <= 0) this.hand(p, 1, -0.05, 0.05, 0.2);      // holding an umbrella
+    if (p.sal && p.scare <= 0.35 && p.cheer <= 0) for (let i = 0; i < 9; i++) this.hand(p, -1, -0.05, 0.27, 0.15);      // saluting (frente.js)
+    const film = p.cam > 0 && p.cam < 4 && p.scare <= 0.35 && p.cheer <= 0; if (film) for (let i = 0; i < 9; i++) this.hand(p, 1, -0.13, 0.1, 0.33);
     const C = PLAY.now, h = Math.min(0.1, p.since || dt); p.since = 0; if (p.b.alive) this.face(p, dt, look, t); if (!C) return solvePose(p.b, E);
-    solvePose(p.b, E, 0, null, true); if (!C.street(p, p.v, h, !p.far && p.cheer <= 0 && p.scare <= 0.35 && !(p.umb && this.wet > 0.05), p.fr ? p.fr.n : p.cheer > 0 ? p.joy || 'cheer' : p.act ? p.act : p.kind !== 'chat' ? '' : p.talk ? (p.seed % 2 < 1 ? 'talk-big' : 'talk') : !p.npc && Math.sin((t + p.seed) * 0.55 + p.seed) > 0.1 ? 'talk' : 'listen')) p.b.write();
+    solvePose(p.b, E, 0, null, true); if (!C.street(p, p.v, h, !p.far && p.cheer <= 0 && p.scare <= 0.35 && !(p.umb && this.wet > 0.05) && !p.sal && !film, p.fr ? p.fr.n : p.cheer > 0 ? p.joy || 'cheer' : p.act ? p.act : p.kind !== 'chat' ? '' : p.talk ? (p.seed % 2 < 1 ? 'talk-big' : 'talk') : !p.npc && Math.sin((t + p.seed) * 0.55 + p.seed) > 0.1 ? 'talk' : 'listen')) p.b.write();
   }
   drive(p, dt, S, t) {                    // knees up, rope in both hands, leaning into the bend
     const q = p.seat, d = q ? Math.hypot(q.x - S.x, q.y - S.y) : 1e9; p.b.root.visible = p.on && !!q && d < 110; if (!p.b.root.visible) return; const E = p.E, w = Math.min(1, q.v / 9), b = 0.012 * Math.sin(t * 31 + p.seed) * w; p.x = q.x; p.y = q.y; p.z = q.z; p.th = q.th; E.hip.set(0, 0.27 + b, -0.24); E.hipTw = 0; E.tw = -q.turn * 0.4; E.lean.set(q.turn * 0.16, 0.5, 0.02 + 0.13 * w); E.fF.set(0.17, 0.19, 0.50); E.fB.set(-0.17, 0.19, 0.50); E.pF = E.pB = -0.5; E.yF = 0.1; E.yB = -0.1; E.look += (clamp(wrap(Math.atan2(S.y - q.y, S.x - q.x) - q.th), -0.9, 0.9) * (d < 7 ? 1 : 0) - E.look) * 0.08; E.nod = 0.02; this.hand(p, 1, -0.10, -0.30 - q.turn * 0.12, 0.36 + q.turn * 0.1); this.hand(p, -1, -0.10, -0.30 + q.turn * 0.12, 0.36 - q.turn * 0.1);
@@ -124,7 +135,7 @@ export class Life {
     STYLE.rag.animateFace(p.b, h, { talk: p.talk || turn ? 1 : 0, happy: p.cheer > 0 ? 0.7 + 0.5 * Math.abs(Math.sin(q * 7)) : p.npc ? 0.25 : 0, shout: p.scare > 0.35 ? 0.7 : 0, wide: p.scare > 0.35 ? 1 : p.cheer > 0 ? 0.4 : 0, look: look === null ? null : [clamp(look - p.E.look, -0.5, 0.5), 0], az: 6 * Math.sin(TAU * 2 * p.ph) * clamp(p.v), ax: 3 * Math.sin(TAU * p.ph) * clamp(p.v), ay: p.cheer > 0 ? 9 * Math.sin(q * 15) : 0, ...this.hands(p, q, turn) });
   }
   hands(p, q, turn) {
-    const J = p.b.J, act = p.fr ? p.fr.n : p.act, up = s => J['a' + s].y > J['e' + s].y - 0.06; if (p.scare > 0.35) return { hF: 'splay', hB: 'splay' }; if (act === 'point') return { hF: 'point', hB: 'relax' }; if (act === 'clap') return { hF: 'flat', hB: 'flat' };
+    const J = p.b.J, act = p.fr ? p.fr.n : p.act, up = s => J['a' + s].y > J['e' + s].y - 0.06; if (p.scare > 0.35) return { hF: 'splay', hB: 'splay' }; if (act === 'point') return { hF: 'point', hB: 'relax' }; if (act === 'clap') return { hF: 'flat', hB: 'flat' }; if (p.sal) return { hF: 'relax', hB: 'flat' };
     if (p.cheer > 0) { const [f, b] = [['fist', 'fist'], ['flat', 'flat'], ['open', 'fist'], ['fist', 'open'], ['victory', 'open'], ['splay', 'splay']][Math.floor(Math.abs(p.seed * 7.31)) % 6]; return { hF: f, hB: b }; }
     if (p.talk || turn || act === 'sell') { const w = (s, o) => up(s) ? ['tell', 'open', 'pinch', 'tell'][Math.floor(q * 0.9 + o) % 4] || 'tell' : 'relax'; return { hF: w('F', 0), hB: w('B', 1.6) }; }
     const v = clamp(p.v), sw = 0.16 * Math.sin(TAU * p.ph) * v; return p.v > 2.2 ? { hF: 'run', hB: 'run', cF: -sw, cB: sw } : p.v > 0.3 ? { hF: 'walk', hB: 'walk', cF: -sw, cB: sw } : {};

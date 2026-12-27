@@ -185,6 +185,7 @@ export function buildClutter({ D, L, level, ground, insideBuilding, stairInfo, r
     keepOut(o.ax - ux * 9, o.ay - uy * 9, o.ex, o.ey, o.w / 2 + 1.4);
   }
   for (const p of level.plan.sweeps) for (const q of [-0.33, 0, 0.33]) { const x = p.ax - p.uy * p.w * q, y = p.ay + p.ux * p.w * q; keepOut(x - p.ux * 5.5, y - p.uy * 5.5, x + p.ux * 2, y + p.uy * 2, p.w * 0.2 + 0.6); }      // walls you can ride up
+  keepOut(828.2, 15.7, 836.7, 30.4, 4.4); keepOut(837.4, 16.2, 840.4, 21.4, 3.2);      // the run-up to the endless forehead, and whoever has his picture taken there (frente.js)
   for (const o of level.plan.benches) keepOut(o.P[0][0], o.P[0][1], o.P[3][0], o.P[3][1], 2.2);
   for (const o of [...FURN.benches, ...FURN.bollards, ...(FURN.lamps || [])]) keepOut(o.x, o.y, o.x, o.y, 1.4);
   for (const c of level.colliders || []) { const x = (c[0] + c[4]) / 2, y = (c[1] + c[5]) / 2; keepOut(x, y, x, y, 1.2); }   // tree trunks

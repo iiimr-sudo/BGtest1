@@ -345,6 +345,11 @@ function shoulder(J, n, side, sx, chest) {      // sP: where the joint is now, s
   sP.add(sX); sE.addScaledVector(sX, 0.5); if (w > 0) { ik(sP, sH, l1, l2, h.normalize(), kM); sE.lerp(kM, w); }
 }
 const kM = V3();
+function longHead(o) {
+  const g = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color: o.skin, roughness: 0.62 }), hair = new THREE.MeshStandardMaterial({ color: o.hair, roughness: 0.7 }); g.position.set(0, 0.118, 0.004);
+  const top = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14).scale(0.08, 0.262, 0.094), skin); top.castShadow = true; g.add(top); for (let i = 0; i < 5; i++) { const c = new THREE.CatmullRomCurve3([[0, 0, 0], [0.004, 0.05, 0.01], [0.02, 0.07, 0.035], [0.05, 0.066, 0.05]].map(v => new THREE.Vector3(...v))), m = new THREE.Mesh(new THREE.TubeGeometry(c, 8, 0.0035, 5), hair); m.position.set((i - 2) * 0.022, 0.246 - Math.abs(i - 2) * 0.008, 0.01 - i % 2 * 0.02); m.rotation.y = i * 0.3; g.add(m); }
+  return g;
+}
 export class Body {
   constructor(spec, { quality = 1, sheet = 1024, height = 1, shells = 0 } = {}) {
     this.o = makeSpec(spec); this.root = new THREE.Group(); this.quality = quality; this.sheet = sheet;
@@ -371,6 +376,7 @@ export class Body {
     const rag = STYLE.on && STYLE.rag; this.rag = !!rag; if (rag) { rag.prep(this.o); this.F.hF = rag.GRIP.relax.slice(); this.F.hB = rag.GRIP.relax.slice(); this.headK = rag.HEAD; } if (rag && !this.felt) this.felt = rag.material(this.shells); this.mat = this.mesh.material = rag ? this.felt.skin : this.plain;
     const g = this.mesh.geometry = buildGeometry(this.o, this.quality); this.mesh.boundingSphere = g.boundingSphere.clone(); this.mesh.boundingBox = g.boundingBox.clone();
     this.mat.map = paintSheet(this.o, this.sheet); this.mat.needsUpdate = true;
+    if (this.long) { this.long.parent.remove(this.long); this.long = null; } if (spec.forehead) { this.long = longHead(this.o); this.bones[BI.head].add(this.long); }
     if (this.fuzz) { this.root.remove(this.fuzz); this.fuzz.geometry.dispose(); this.fuzz = null; }
     if (rag && this.shells) { const f = this.fuzz = new THREE.SkinnedMesh(rag.shellGeometry(g, this.shells), this.felt.fuzz); this.felt.fuzz.map = this.mat.map; this.felt.fuzz.needsUpdate = true; f.receiveShadow = true; f.boundingSphere = this.mesh.boundingSphere; f.boundingBox = this.mesh.boundingBox; f.bind(this.skel, new THREE.Matrix4()); this.root.add(f); }
   }

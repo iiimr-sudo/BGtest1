@@ -210,14 +210,14 @@ float ln(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); 
     m.customProgramCacheKey = () => 'dapple'; m.userData.still = true; o.customDepthMaterial = m; }); return n;
 }
 export function litWindows(root, glow) {
-  const mats = new Map(), c = new THREE.Vector3(); let n = 0, on = 0; root.updateMatrixWorld(true);
+  const mats = new Map(), c = new THREE.Vector3(), list = []; let n = 0, on = 0; root.updateMatrixWorld(true);
   root.traverse(o => { if (!o.isMesh || !o.material.userData.glass) return; const g = o.geometry, p = g.attributes.position, ix = g.index, up = [], key = new Map(), find = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
     for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v * 200)).join(); if (!key.has(k)) key.set(k, i); up[i] = key.get(k); }
     const m = ix ? ix.count : p.count, at = i => ix ? ix.getX(i) : i; for (let i = 0; i < m; i += 3) { const a = find(at(i)); up[find(at(i + 1))] = a; up[find(at(i + 2))] = a; }
     const W = new Map(); for (let i = 0; i < p.count; i++) { const r = find(i); if (!W.has(r)) W.set(r, [0, 0, 0, 0, 0, 1e9, -1e9]); const q = W.get(r); c.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); q[5] = Math.min(q[5], p.getY(i)); q[6] = Math.max(q[6], p.getY(i)); q[0] += c.x; q[1] += c.y; q[2] += c.z; q[3]++; }
-    for (const q of W.values()) { const h = Math.abs(Math.sin(Math.round(q[0] / q[3] * 2) * 12.9898 + Math.round(q[1] / q[3] * 2) * 37.719 + Math.round(q[2] / q[3] * 2) * 78.233) * 43758.5453) % 1; q[4] = h < 0.4 ? 0.55 + h : 0; n++; on += q[4] > 0; }
+    for (const q of W.values()) { const h = Math.abs(Math.sin(Math.round(q[0] / q[3] * 2) * 12.9898 + Math.round(q[1] / q[3] * 2) * 37.719 + Math.round(q[2] / q[3] * 2) * 78.233) * 43758.5453) % 1; q[4] = h < 0.4 ? 0.55 + h : 0; n++; on += q[4] > 0; list.push([q[0] / q[3], -q[2] / q[3], q[1] / q[3], q[6] - q[5]]); }
     const A = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { const q = W.get(find(i)); A[i] = q[4] * (0.4 + 0.75 * (p.getY(i) - q[5]) / Math.max(0.1, q[6] - q[5])); } g.setAttribute('aLit', new THREE.BufferAttribute(A, 1));      // the lamp hangs from the ceiling: brighter at the top
     if (!mats.has(o.material)) { const q = o.material.clone(); q.emissive.set(0xff9030); q.emissiveIntensity = 0; q.userData.key = 'lit windows'; q.onBeforeCompile = s => { nearFade(s, 0.35, 1.0); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLit; varying float vLit;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = aLit;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLit;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vLit;'); }; mats.set(o.material, q); glow.push([q, 0, 1.15]); }
     o.material = mats.get(o.material); });
-  return [n, on];
+  return [n, on, list];      // list: where each window is (x, y, height, how tall), for the pots (olla.js)
 }

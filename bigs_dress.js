@@ -40,3 +40,47 @@ export function flowers(F, o, lampify) {
     p.g.deleteAttribute('color'); const M = F.M[i]; M.geometry.dispose(); M.geometry = p.g; M.material = mat; });
   lampify(F.group);
 }
+
+export function monserrate(H, o, lampify, plants) {
+  if (o.church && o.terrace) {
+    const g = new THREE.Group(); g.applyMatrix4(H.base); H.top.remove(H.built); H.built.geometry.dispose(); H.built = g; H.top.add(g); wear(g, o.church); wear(g, o.terrace);
+    if (plants && plants.bush) { const P = parts(plants.bush), n = 34, M = new THREE.Matrix4(), q = new THREE.Quaternion(), rnd = s => { const x = Math.sin(s * 91.7) * 43758.5; return x - Math.floor(x); }; for (const p of P) { const im = new THREE.InstancedMesh(p.g, p.m, n); im.frustumCulled = false; im.castShadow = im.receiveShadow = true; for (let i = 0; i < n; i++) { const s = i % 2 ? 1 : -1, f = -6.4 + (i >> 1) * 1.56, k = 1.1 + 0.8 * rnd(i); im.setMatrixAt(i, M.compose(new THREE.Vector3(f, (f < 2 ? 0.35 : f > 7 ? -0.75 : 0.35 - (f - 2) * 0.22) - 0.2, s * (14.4 + 0.7 * rnd(i * 3))), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 2.4), new THREE.Vector3(k, k, k))); } g.add(im); } }
+  }
+  if (o.cabin) { const c = new THREE.Group(); H.group.remove(H.car); H.car.geometry.dispose(); wear(c, o.cabin, m => m.name === 'glass' ? glass(m) : m); for (const m of c.children) m.frustumCulled = true; H.car = c; H.group.add(c); }
+  lampify(H.group);
+}
+const glass = m => { const q = m.clone(); q.userData = { ...m.userData }; q.transparent = true; q.depthWrite = false; if (q.opacity > 0.6) q.opacity = 0.35; return q; };
+
+export function yard(Y, o, lampify) {
+  if (o.pan) {
+    const p = Y.panG; empty(p); for (const m of wear(p, o.pan)) { m.rotation.y = 0.25; if (m.material.name === 'glow') { m.material = Y.ember; m.castShadow = false; } if (m.material.name === 'glass') { Y.oilM = m; Y.oil = m.material; m.castShadow = false; } }
+  }
+  if (o.bowl) { empty(Y.cupG); wear(Y.cupG, o.bowl); }
+  lampify(Y.group);
+}
+export function bunuelo(B, o, lampify) {
+  if (!o.bunuelo) return; const p = parts(o.bunuelo)[0], m = p.m.clone(), u = B.brown; m.userData = { ...p.m.userData }; delete m.userData.lamp;
+  m.onBeforeCompile = s => { s.uniforms.uBrown = u; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uBrown;').replace('#include <color_fragment>', '#include <color_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(0.4, 0.5, 0.1)); diffuseColor.rgb = mix(vec3(0.80, 0.64, 0.38) * (0.75 + 0.6 * l), diffuseColor.rgb, uBrown); }'); }; m.customProgramCacheKey = () => 'bunuelo-hers';
+  B.m.geometry.dispose(); B.m.geometry = p.g; B.m.material = m; lampify(B.group);
+}
+export function arepa(L, o, lampify) {
+  if (!o.arepa) return; const p = parts(o.arepa)[0], m = p.m.clone(), k = L.k; m.userData = { ...p.m.userData }; delete m.userData.lamp;
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { uTa: k.a, uTb: k.b, uHot: k.hot }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSide;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSide = position.y;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSide; uniform float uTa, uTb, uHot;').replace('#include <color_fragment>', '#include <color_fragment>\n{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)), k = mix(uTb, uTa, smoothstep(-0.3, 0.3, vSide)); diffuseColor.rgb = mix(mix(vec3(0.62, 0.45, 0.20), vec3(0.85, 0.72, 0.42), smoothstep(0.05, 0.6, l)), diffuseColor.rgb, k); }').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.75, 0.45) * uHot;');
+  }; m.customProgramCacheKey = () => 'arepa-hers'; L.m.geometry.dispose(); L.m.geometry = p.g; L.m.material = m; lampify(L.group);
+}
+
+export function odds({ jobs, stories, solar, life, tags }, o, lampify) {
+  const one = n => o[n] && parts(o[n])[0], all = (n, to, f) => { const g = new THREE.Group(); wear(g, o[n], f); to.add(g); return g; };
+  if (o.aerial && jobs) for (const M of jobs.masts) { const n = M.o.children[0], p = one('aerial'); n.geometry = p.g; n.material = p.m; }
+  if (o.balloon && stories && stories.balloonM) { const p = one('balloon'); stories.balloonG = p.g; stories.balloonM = stories.balloonM.map(c => { const m = p.m.clone(); m.userData = { ...p.m.userData }; m.color = c.color.clone().lerp(new THREE.Color(1, 1, 1), 0.12); return m; }); }
+  if (o.spray && tags && tags.can) { const p = one('spray'); p.g.translate(0, -0.085, 0); empty(tags.can); tags.can.add(solidMesh(p.g, p.m)); }
+  if (o.letter && stories && stories.letter) { const p = one('letter'); p.g.rotateX(Math.PI / 2); stories.letter.geometry = p.g; stories.letter.material = p.m; }
+  if (o.mast && solar && solar.mastM) { const [x, y, z, h] = solar.mastAt, g = all('mast', solar.group); solar.group.remove(solar.mastM); g.position.set(x, z, -y); g.scale.set(1.15, (h + 0.1) / 5.5, 1.15); }
+  if (o.arrow && solar && solar.arrow && solar.arrowM) {      // it points down into the Embudo; her bulbs instead of the row of single ones
+    const { c, z, a } = solar.arrow, g = all('arrow', solar.group); solar.group.remove(solar.arrowM); const k = 0.62, M = new THREE.Matrix4(); for (const q of g.children) q.geometry.translate(-0.05, -0.54, 0).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2); g.scale.setScalar(k); g.position.set(c[0], z + 0.72, -c[1]); g.rotation.y = a; solar.B.forEach((b, i) => { if (b.s.zone === 'arrow') solar.bulbs.setMatrixAt(i, M.makeScale(0, 0, 0)); }); solar.bulbs.instanceMatrix.needsUpdate = true;
+  }
+  if (life) { const mk = n => { const g = all(n, life.group); g.visible = false; return g; }; if (o.phone) life.phones = [0, 1, 2].map(() => ({ m: mk('phone'), p: null })); if (o.cup) life.cups = [0, 1, 2, 3].map(() => mk('cup')); }
+  for (const g of [jobs && jobs.group, solar && solar.group, life && life.group]) if (g) lampify(g);
+}

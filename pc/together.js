@@ -56,6 +56,9 @@ export class Together {
     }
     const E = this.bigs && this.bigs.pacha, F = this.bigs && this.bigs.niebla; this.watch(E, 'wake', 'pacha-wake'); this.watch(E, 'wave', 'pacha-wave', { data: (_, x, y, a) => ({ x: r2(x), y: r2(y), a: r2(a) }) });
     this.watch(F, 'blow', 'fog-horn', { data: (_, i) => ({ i, to: r2(F.job ? F.to : 0), tide: !F.job && F.tide > 0 ? 1 : 0 }) }); this.watch(F, 'flood', 'fog-flood'); this.watch(F, 'leap', 'fog-leap'); this.watch(F, 'stop', 'fog-stop', { when: won => !!F.job && !won });
+    { const D = this.bigs && this.bigs.discurso, A = this.bigs && this.bigs.frente, O = this.bigs && this.bigs.olla, his = o => ({ when: () => !!o.job }), off = o => ({ when: won => !!o.job && !won });      // the two doctors and the pots
+    if (D) { this.watch(D, 'intro', 'speech-go', his(D)); this.watch(D, 'finale', 'speech-end', his(D)); this.watch(D, 'stop', 'speech-stop', off(D)); } if (A) { this.watch(A, 'intro', 'head-go', his(A)); this.watch(A, 'grow', 'head-grow', { when: () => !!A.job && !A.film, data: () => ({ n: A.n }) }); this.watch(A, 'finale', 'head-end', his(A)); this.watch(A, 'stop', 'head-stop', off(A)); }
+    if (O) { this.watch(O, 'intro', 'pots-go', his(O)); this.watch(O, 'wake', 'pots-wake', { when: () => !O.film, data: (_, x, y, R) => ({ x: r2(x), y: r2(y), R: r2(R) }) }); this.watch(O, 'noise', 'pots-loud', his(O)); this.watch(O, 'finale', 'pots-end', his(O)); this.watch(O, 'stop', 'pots-stop', off(O)); } }
     const V = this.bigs && this.bigs.tranvia, on = { when: () => !!V.job, data: () => ({ n: V.step }) }; this.watch(V, 'intro', 'tram-go', on); this.watch(V, 'beat', 'tram-at', { data: () => ({ s: r2(V.T.s), v: r2(V.T.v), n: V.job ? V.step : 0 }) }); this.watch(V, 'getOff', 'tram-off', on); this.watch(V, 'finale', 'tram-home', on); this.watch(V, 'stop', 'tram-stop', { when: won => !!V.job && !won });
     this.watch(B, 'light', 'fuse', { when: () => { this.far = null; return true; }, did: r => r === true, data: () => ({ at: B.cart ? [r2(B.cart.x), r2(B.cart.y), r2(B.cart.th)] : null }) }); this.watch(B, 'spill', 'fruit'); this.watch(B, 'bang', 'bang', { data: (_, p, up) => ({ x: r2(p.x), y: r2(p.y), up: up ? 1 : 0 }) });
     { const f = B.boom.bind(B); B.boom = () => { const far = this.far; this.far = null; f(); const on = B.pads.filter(p => p.st === 1); if (far) { for (const p of on) p.st = 0; B.stay = 95; this.pads = this.pads || { wait: true }; this.lay(); } else if (this.many) this.tell({ t: 'see', k: 'pads', i: ++this.id, f: 0, fr: {}, s: this.snap(), d: { L: on.map(p => [p.x, p.y, p.D, p.T, p.h].map(r2)) } }); }; }
@@ -64,7 +67,7 @@ export class Together {
 
   as(o, X, by, f) { const was = {}, had = {}, b = this.by; for (const k in X) { had[k] = own(o, k); was[k] = o[k]; o[k] = X[k]; } this.by = by; try { return f(); } finally { this.by = b; for (const k in X) { if (had[k]) o[k] = was[k]; else delete o[k]; } } }
   lend(o, by, more = {}) {
-    const X = { S: by.G }, quiet = !this.playing(); if ('first' in o) X.first = id => !!by.fr[id]; for (const k of ['comboAdd', 'addScore', 'place', 'launch', 'throwUp', 'bail']) if (k in o) X[k] = NO; if (own(o, 'store')) X.store = DUMB; if (o.flash) X.flash = a => { if (this.playing() && !HIS.has(a)) this.flash(a, false, by.name); }; if (o.sfx) X.sfx = quiet ? MUTE : this.ear(by.G); if (o.shake) X.shake = v => { if (this.playing() && (this.filming() || this.off(by.G) < 40)) this.shake(v); };
+    const X = { S: by.G }, quiet = !this.playing(); if ('first' in o) X.first = id => !!by.fr[id]; for (const k of ['comboAdd', 'addScore', 'place', 'move', 'launch', 'throwUp', 'bail']) if (k in o) X[k] = NO; if (own(o, 'store')) X.store = DUMB; if (o.flash) X.flash = a => { if (this.playing() && !HIS.has(a)) this.flash(a, false, by.name); }; if (o.sfx) X.sfx = quiet ? MUTE : this.ear(by.G); if (o.shake) X.shake = v => { if (this.playing() && (this.filming() || this.off(by.G) < 40)) this.shake(v); };
     if (o.jet) X.jet = v => { if (v !== undefined) this.know.jet = this.alive.jet = v; return this.alive.jet; };
     if (o.EV) X.EV = { push: e => { if (e && (e.t === 'thud' || e.t === 'boom')) this.barrio.EV.push(e); } }; if (o.show) X.show = (shots, end) => this.play(o, X, by, shots, end); return Object.assign(X, more);
   }
@@ -203,6 +206,18 @@ const DO = {
   'fog-flood'(T, by) { const o = T.bigs && T.bigs.niebla; if (o && !o.job && !o.film) T.as(o, T.lend(o, by), by, () => o.flood()); },
   'fog-leap'(T, by) { const o = T.bigs && T.bigs.niebla; if (o && !o.job && !o.film) T.as(o, T.lend(o, by), by, () => o.leap()); },
   'fog-stop'(T) { const o = T.bigs && T.bigs.niebla; if (o) o.guest = 0; },
+  'speech-go'(T, by) { const o = T.bigs && T.bigs.discurso, j = T.jobs.list.find(j => j.id === 'discurso'); if (o && j && !o.job && !o.film) { T.as(o, T.lend(o, by), by, () => o.intro()); } },
+  'speech-end'(T, by) { const o = T.bigs && T.bigs.discurso; if (o && !o.job && !o.film) T.as(o, T.lend(o, by), by, () => o.finale()); },
+  'speech-stop'(T) { const o = T.bigs && T.bigs.discurso; if (o && !o.job && !o.film) o.stop(false); },
+  'head-go'(T, by) { const o = T.bigs && T.bigs.frente, j = T.jobs.list.find(j => j.id === 'frente'); if (o && j && !o.job && !o.film) { T.as(o, T.lend(o, by), by, () => o.intro()); } },
+  'head-grow'(T, by, d) { const o = T.bigs && T.bigs.frente; if (o && !o.job && !o.film) { o.n = num(d.n, 1, 5) | 0; o.wob = 1; } },
+  'head-end'(T, by) { const o = T.bigs && T.bigs.frente; if (o && !o.job && !o.film) T.as(o, T.lend(o, by), by, () => o.finale()); },
+  'head-stop'(T) { const o = T.bigs && T.bigs.frente; if (o && !o.job && !o.film) o.stop(false); },
+  'pots-go'(T, by) { const o = T.bigs && T.bigs.olla, j = T.jobs.list.find(j => j.id === 'olla'); if (o && j && !o.job && !o.film) { T.as(o, T.lend(o, by), by, () => o.intro()); } },
+  'pots-wake'(T, by, d) { const o = T.bigs && T.bigs.olla; if (o && !o.film) o.waves.push({ x: num(d.x, -5000, 5000), y: num(d.y, -5000, 5000), R: num(d.R, 1, 30), r: 0 }); },
+  'pots-loud'(T, by) { const o = T.bigs && T.bigs.olla, j = T.jobs.list.find(j => j.id === 'olla'); if (o && j && !o.job && !o.film) { T.as(o, T.lend(o, by), by, () => o.noise()); } },
+  'pots-end'(T, by) { const o = T.bigs && T.bigs.olla; if (o && !o.job && !o.film) T.as(o, T.lend(o, by), by, () => o.finale()); },
+  'pots-stop'(T) { const o = T.bigs && T.bigs.olla; if (o && !o.job && !o.film) o.stop(false); },
   'tram-go'(T, by) { const o = T.bigs && T.bigs.tranvia, j = T.jobs.list.find(j => j.id === 'tranvia'); if (o && j && !o.job && !o.film) T.as(o, T.lend(o, by), by, () => o.intro(j)); },
   'tram-at'(T, by, d) { const o = T.bigs && T.bigs.tranvia; if (o) o.follow(num(d.s, 0, 2000), num(d.v, 0, 20), num(d.n, 0, 5) | 0); },
   'tram-off'(T, by, d) { const o = T.bigs && T.bigs.tranvia, n = num(d.n, 1, 4) | 0; if (o && n && !o.job && !o.film) { o.guest = 8; T.as(o, T.lend(o, by, { step: n }), by, () => o.getOff()); } },

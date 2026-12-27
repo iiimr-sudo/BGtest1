@@ -8,9 +8,9 @@ const TAU = Math.PI * 2, R = 0.36, YAW = 0.85, UP = new THREE.Vector3(0, 1, 0), 
 const WHEEL = { Kickflip: 'Unispin', Heelflip: 'Other Way Round', 'Pop Shove-it': 'Half Unispin', Impossible: 'Hands Free', '360 Flip': 'Double Unispin', Indy: 'Wheel Out', Melon: 'Wheel Behind', Method: 'Long Legs', Nosegrab: 'Bow', Tailgrab: 'Backward Bow', Manual: 'Standing Still', 'Nose Manual': 'Tiptoe' };
 
 export class Swap {
-  constructor(o) { Object.assign(this, o); this.JUG = this.heroes.length - 1; this.p = null; this.big = 0; this.v = 0; this.tip = 0; this.q = new THREE.Quaternion(); this.bd = null; }
+  constructor(o) { Object.assign(this, o); this.JUG = this.heroes.findIndex(h => h.bronze); this.p = null; this.big = 0; this.v = 0; this.tip = 0; this.q = new THREE.Quaternion(); this.bd = null; }
   get him() { return this.now() === this.JUG && !!this.scenes.jug && this.scenes.awake; }
-  get last() { const i = this.store.get(LAST); return i > 0 && i < this.JUG ? i : 0; }
+  get last() { const i = this.store.get(LAST); return i > 0 && i !== this.JUG && this.heroes[i] ? i : 0; }
   trick(n) { return this.him ? WHEEL[n] || n : n; }
   pick(i) { this.become(i, SPOT); }
   become(i, spot = SPOT) { const was = this.now(); this.scenes.spot = [...spot]; if (i === this.JUG && was !== this.JUG) this.store.set(LAST, was); this.wear(i); this.refresh(); }
