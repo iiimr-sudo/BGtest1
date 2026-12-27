@@ -66,7 +66,7 @@ export function apart(root, step = 0.004) {
 const load = u => once().loadAsync((LIGHT ? 'models/light/' : 'models/') + u).then(g => crisp(g.scene));
 export async function loadHouses(M, AG) {
   const group = new THREE.Group(), own = new Set(M.gone || []), P = M.places || {}, taken = new Set(Object.values(P).flatMap(p => p.lots));
-  for (const u of M.houses) { const g = await load(u), out = []; g.traverse(o => { const m = /^h(\d+)/.exec(o.name || ''); if (m) { own.add(+m[1]); if (taken.has(+m[1])) out.push(o); } else if (o.name && o.parent && o.parent.parent === null && !(M.lot && o.name in M.lot)) out.push(o); });
+  const by = new Map(); for (const u of M.houses) { const g = await load(u), out = []; g.traverse(o => { const m = /^h(\d+)/.exec(o.name || ''); if (m) { own.add(+m[1]); if (by.has(o.name)) by.get(o.name).removeFromParent(); by.set(o.name, o); /* a house she built again: the newer one stays */ if (taken.has(+m[1])) out.push(o); } else if (o.name && o.parent && o.parent.parent === null && !(M.lot && o.name in M.lot)) out.push(o); });
     for (const n in M.move || {}) { const o = g.getObjectByName(n), d = M.move[n]; if (o) o.position.set(o.position.x + d[0], o.position.y + d[2], o.position.z - d[1]); }
     out.forEach(o => o.removeFromParent()); for (const n in M.lot || {}) { own.add(M.lot[n]); for (const i of M.free[n][2] || []) own.add(i); } await skin(g, AG); g.position.set(O[0], O[2], -O[1]); group.add(g); }
   if (Object.keys(P).length) { const g = await load('places.glb'); for (const k in P) { const o = g.getObjectByName(k); if (!o) continue; o.position.set(P[k].at[0], P[k].at[2], -P[k].at[1]); group.add(o); P[k].lots.forEach(i => own.add(i)); } }
@@ -96,7 +96,7 @@ export function arcadeShape(AH, floor, cx, cy, R) {
 }
 export function touchHouses(AH, M, floor, street) {
   const out = new Map(), join = T => { const P = new Float32Array(T.reduce((n, a) => n + a.length, 0)); let k = 0; for (const a of T) { P.set(a, k); k += a.length; } return P; };
-  AH.group.updateMatrixWorld(true); for (const g of AH.group.children) { const parts = g.children.some(o => /^h[\da-z]/.test(o.name)) ? g.children : [g]; for (const o of parts) { const m = /^h(\d+)/.exec(o.name || ''), place = Object.keys(M.places || {}).find(k => k === o.name), lot = m ? +m[1] : place ? M.places[place].lots[0] : M.lot && o.name in M.lot ? M.lot[o.name] : -1; if (['tree', 'arcade', 'lines', 'bulbs'].includes(o.name)) continue; if (lot < 0) { console.warn('no lot for', o.name); continue; } out.set(lot, building(join(flat(o)), floor, { street, thin: (M.thin || []).includes(o.name) })); } }
+  AH.group.updateMatrixWorld(true); for (const g of AH.group.children) { const parts = g.children.some(o => /^h[\da-z]/.test(o.name)) ? g.children : [g]; for (const o of parts) { const m = /^h(\d+)/.exec(o.name || ''), place = Object.keys(M.places || {}).find(k => k === o.name), lot = m ? +m[1] : place ? M.places[place].lots[0] : M.lot && o.name in M.lot ? M.lot[o.name] : -1; if (['tree', 'arcade', 'lines', 'bulbs'].includes(o.name)) continue; if (lot < 0) { console.warn('no lot for', o.name); continue; } out.set(lot, building(join(flat(o)), floor, { street, thin: (M.thin || []).includes(o.name), full: (M.full || []).includes(o.name) })); } }
   return out;
 }
 export function joinStreets(AG, ground, solid) {

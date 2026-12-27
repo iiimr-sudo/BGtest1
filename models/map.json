@@ -7,7 +7,8 @@
   "ground-g05.glb",
   "ground-g06.glb",
   "ground-g07.glb",
-  "ground-g08.glb", "ground-g09.glb", "ground-g10.glb", "ground-g11.glb"
+  "ground-g08.glb", "ground-g09.glb", "ground-g10.glb", "ground-g11.glb",
+  "ground-g10b.glb"
  ],
  "cut": {"ground-g02.glb": [[-32.6, -75.4], [-27.9, -75.4], [-27.9, -81.8], [-32.6, -81.8]]},
  "houses": [
@@ -20,23 +21,10 @@
   "houses-f.glb",
   "houses-g.glb",
   "houses-h.glb",
-  "houses-j.glb", "houses-k.glb", "houses-l.glb", "houses-m.glb", "houses-n.glb", "houses-p.glb", "houses-q.glb"
+  "houses-j.glb", "houses-k.glb", "houses-l.glb", "houses-m.glb", "houses-n.glb", "houses-p.glb", "houses-q.glb",
+  "houses-r.glb"
  ],
- "places": {
-  "gallery": {
-   "at": [
-    773,
-    59,
-    11.906
-   ],
-   "lots": [
-    1912,
-    1913,
-    3389,
-    3629
-   ]
-  }
- },
+ "places": {},
  "things": [
   [
    "board-sign",
@@ -62,6 +50,7 @@
   "horizon-near-night.png"
  ],
  "thin": ["hg1", "hg2", "hg3"],
+ "full": ["h3389"],
  "gone": [
   741,
   1795,
@@ -82,7 +71,7 @@
   2514,
   2634,
   2820, 48, 1845, 3673],
- "lanterns": [
+ "lanterns": [[720.2, 39.52, 19.45, -0.516], 
   [826.77, -32.31, 31.6, 1.19],
   [817.87, -30.24, 30.5, 1.435],
   [807.53, -28.07, 29.61, 1.268],

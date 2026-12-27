@@ -54,7 +54,7 @@ export class Church {
   }
   turn() { const on = !this.isNight(); this.setNight(on); this.barrio.dark = 0; if (on) this.barrio.find('noche'); setTimeout(() => this.flash(on ? 'Night falls' : 'Morning', false, on ? 'Other people are out now' : 'As if nothing had happened'), 600); }
   onWall() { const S = this.S; if (!S.wall) return false; const [s, o] = along(S.x, S.y); return s > -2.5 && s < 10 && o > -0.6 && o < 1.4; }
-  way() { const a = front(1.2, 0.8, 0), d = front(DOOR.mid, 0.8, 0); return this.want ? { goal: { x: d[0], y: d[1] }, k: 0.6, sub: 'In through the doors, before they close' } : { goal: { x: a[0], y: a[1] }, k: 0, sub: this.pad() ? 'Ride along the church wall, then up on the stick and jump: touch the bell' : 'Ride along the church wall (L), then W and Space on the wall: touch the bell' }; }
+  way() { const a = front(1.2, 0.8, 0), d = front(DOOR.mid, 0.8, 0); return this.want ? { goal: { x: d[0], y: d[1] }, k: 0.6, sub: 'Now!' } : { goal: { x: a[0], y: a[1] }, k: 0, sub: '' }; }
   event(e) { if (e.t === 'bell') this.ring('orange', 0.6); if (e.t === 'wallend' && this.near && this.T <= 0) this.miss = 1.3; }
   update(dt, playing) {
     const S = this.S; this.t += dt; this.T = Math.max(0, this.T - dt); this.cool = Math.max(0, this.cool - dt); this.hint = Math.max(0, this.hint - dt); const film = this.busyFilm();

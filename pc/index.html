@@ -29,7 +29,10 @@ canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-ac
 #wall{top:88px;left:14px;display:flex;align-items:center;gap:11px;background:var(--ink);padding:8px 16px 9px 11px;min-width:226px;max-width:320px;box-shadow:5px 5px 0 rgba(0,0,0,.35)}
 #wall svg{width:26px;height:26px;flex:none}
 #wname{display:block;font:400 17px/1.15 var(--wood);color:#fff}#wall.job{box-shadow:5px 5px 0 var(--pink)}#wall.job #wname{color:var(--yel)}
-#wsub{display:block;font:600 14px/1.3 Barlow,sans-serif;color:#d8d0bf;margin-top:2px}
+#wsub{display:block;font:600 14px/1.3 Barlow,sans-serif;color:#d8d0bf;margin-top:2px}#wsub:empty{display:none}#whow{display:block;font:600 14px/1.35 Barlow,sans-serif;color:#fff;margin-top:3px;text-wrap:pretty}#whow kbd,#steps kbd,#talkhow kbd{display:inline-block;border-radius:4px;background:var(--yel);color:var(--ink);font:400 .84em/1.25 var(--wood);padding:.06em .4em .1em;border:0;white-space:nowrap}#whow.new{animation:whow 2.4s ease-out}@keyframes whow{0%,55%{color:var(--yel)}}
+#joblist .how{margin:0;padding:2px 0 10px;list-style:none;font:600 15px/1.4 Barlow,sans-serif}#joblist .how li{border:0;padding:2px 0 2px 12px;border-left:3px solid var(--pink)}#joblist .how kbd{background:var(--ink);color:var(--paper)}
+#talkhow,#stepslist{margin:12px 0 0;padding:0;list-style:none;counter-reset:st}#talkhow li,#stepslist li{counter-increment:st;position:relative;padding:3px 0 3px 30px;font:700 16px/1.35 Barlow,sans-serif}#talkhow li:before,#stepslist li:before{content:counter(st);position:absolute;left:0;top:3px;width:21px;height:21px;border-radius:50%;background:var(--ink);color:var(--yel);font:400 13px/21px var(--wood);text-align:center}#talkhow .note:before,#stepslist .note:before{content:'!';background:var(--pink);color:var(--ink)}#talkhow kbd{background:var(--ink);color:var(--paper)}
+#steps{position:fixed;left:50%;top:16vh;transform:translateX(-50%);width:min(560px,92vw);background:var(--ink);color:#fff;padding:16px 20px 14px;z-index:3;box-shadow:6px 6px 0 var(--pink)}#stepsname{display:block;font:400 21px/1.1 var(--wood);color:var(--yel)}#stepslist li:before{background:var(--yel);color:var(--ink)}#stepslist .past{opacity:.45}#stepslist .now{color:var(--yel)}
 #wbar{height:7px;min-width:150px;margin-top:5px;background:#3b352d;overflow:hidden}#wbar i{display:block;height:100%;width:0;background:var(--roll)}
 #beta{position:fixed;z-index:30;pointer-events:none;top:172px;right:16px;background:var(--ink);color:#f3ead4;padding:3px 9px;font:italic 800 13px/1.2 'Barlow Condensed',Barlow,sans-serif;text-transform:uppercase;transform:rotate(-1.5deg)}#beta b{color:#ffd20a}.phone #beta{z-index:2;top:auto;bottom:var(--sb);left:calc(var(--sl) + 146px);right:auto;font-size:10px}.phone .menu #beta{left:auto;right:var(--sr)}
 #map{top:16px;right:16px;width:216px;height:147px;border:4px solid var(--ink);outline:3px solid #efe4bd;background:#3a3d42;transform:rotate(1deg)}
@@ -180,12 +183,12 @@ body.menu .hud{visibility:hidden}body.menu #prompt,body.menu #talk{display:none}
 <div class="hud" id="plate"><div id="street">Bogotá</div><div id="elev">– m above sea level</div></div>
 <div class="hud" id="edges"></div>
 <canvas class="hud" id="map" width="440" height="300"></canvas><i class="hud tape" id="tape-a"></i><i class="hud tape" id="tape-b"></i>
-<div id="beta"><b>BETA</b> <span>(not finished)</span> <i>51</i></div>
+<div id="beta"><b>BETA</b> <span>(not finished)</span> <i>52</i></div>
 <div class="hud" id="timer">2:00</div>
 <div class="hud" id="flowbox">Flow<div class="bar"><i id="flowfill"></i></div></div>
 <div class="hud" id="speed">0<small>km/h</small></div>
 <div class="hud" id="can" role="img" aria-label="Paint can"><svg viewBox="0 0 44 92"><defs><clipPath id="cc"><rect x="4" y="24" width="36" height="64" rx="5"/></clipPath></defs><rect x="17" y="2" width="10" height="9" rx="2" fill="#f3f1ec" stroke="#161412" stroke-width="2.5"/><path d="M9 24c0-9 5-13 13-13s13 4 13 13z" fill="#c9ced3" stroke="#161412" stroke-width="2.5"/><g clip-path="url(#cc)"><rect x="4" y="24" width="36" height="64" fill="#2a2622"/><rect id="canfill" x="4" y="88" width="36" height="64" fill="#f4c20d"/><path d="M10 24v64" stroke="#fff" stroke-opacity=".28" stroke-width="4"/></g><rect x="4" y="24" width="36" height="64" rx="5" fill="none" stroke="#fff" stroke-width="2.5"/></svg></div>
-<div class="hud" id="wall"><svg viewBox="0 0 26 26" id="warrow" aria-hidden="true"><path d="M13 2l8 20-8-5-8 5z" fill="#f4ef2a" stroke="#15120f" stroke-width="1.5" stroke-linejoin="round"/></svg><div><span id="wname"></span><span id="wsub"></span><div id="wbar"><i></i></div></div></div>
+<div class="hud" id="wall"><svg viewBox="0 0 26 26" id="warrow" aria-hidden="true"><path d="M13 2l8 20-8-5-8 5z" fill="#f4ef2a" stroke="#15120f" stroke-width="1.5" stroke-linejoin="round"/></svg><div><span id="wname"></span><span id="whow" data-raw></span><span id="wsub"></span><div id="wbar"><i></i></div></div></div>
 <div class="hud" id="lesson" role="status"></div>
 <div class="hud" id="stamp" role="status"></div>
 <div class="hud" id="score">Score<b id="pts">0</b><span id="best"></span></div>
@@ -198,8 +201,9 @@ body.menu .hud{visibility:hidden}body.menu #prompt,body.menu #talk{display:none}
 <div class="hud" id="credit">Buildings &amp; terrain: Catastro Bogotá / Datos Abiertos Bogotá (CC BY 4.0) · Streets: © OpenStreetMap contributors (ODbL)</div>
 <div id="mic" hidden></div>
 <button type="button" id="prompt" hidden><kbd>E</kbd><span><span id="pverb">Talk to</span> <span id="pwho"></span><small id="pjob"></small></span></button>
-<div id="talk" role="dialog" aria-labelledby="talkwho" hidden><div id="talkwho"></div><p id="talksay"></p>
+<div id="talk" role="dialog" aria-labelledby="talkwho" hidden><div id="talkwho"></div><p id="talksay"></p><ol id="talkhow" data-raw hidden></ol>
   <div id="talkend"><p><span id="talktitle"></span><span id="talktime"></span></p><button type="button" id="talkno">Not now<kbd>Q</kbd></button><button type="button" id="talkyes">I’m in<kbd>E</kbd></button></div></div>
+<div id="steps" role="status" hidden><b id="stepsname"></b><ol id="stepslist" data-raw></ol></div>
 <div id="snap"></div>
 <div id="sewing" role="status" hidden></div>
 <div id="touch"><div id="stickzone"><div id="stick"><i></i></div></div>
@@ -301,7 +305,7 @@ body.menu .hud{visibility:hidden}body.menu #prompt,body.menu #talk{display:none}
   </dl>
   <h3>The barrio</h3>
   <dl class="only-keys">
-    <dt><kbd>E</kbd></dt><dd>Talk to anyone with a yellow ! over their head. They give you a job; every job done fills your paint can and pays 5,000 points. Do nine and someone new joins the crew. Do all twenty-five and see who stays with you. <kbd>Q</kbd> says no, or drops the job you are on.</dd>
+    <dt><kbd>E</kbd></dt><dd>Talk to anyone with a yellow ! over their head. They give you a job; every job done fills your paint can and pays 5,000 points. Do nine and someone new joins the crew. Do all of them and see who stays with you. While you are on one, <kbd>E</kbd> shows you all its steps again. <kbd>Q</kbd> says no, or drops the job you are on.</dd>
     <dt>Tags</dt><dd>On foot, <kbd>L</kbd> in front of a wall sprays a tag on it, standing or hanging from an edge. It adds to your combo and gives you new time to run on. The bigger your combo, the bigger the tag. One a spot, then on to the next wall. The walls of the murals stay free. The church you can spray too, but then somebody calls the police.</dd>
     <dt>Paint</dt><dd>Every combo you land fills the can. Within about nine metres of an unfinished wall your skater throws it on by itself, on the board or on foot. The arrow at the top left points to the next wall, or to your job.</dd>
     <dt>The chiva</dt><dd>The painted bus drives round the block. Roll up close behind it and you grab the bumper by yourself. <kbd>Space</kbd> climbs onto the roof rack, <kbd>S</kbd> lets go. Up there keep your balance with <kbd>A</kbd> <kbd>D</kbd>; <kbd>Space</kbd> or a trick key jumps off.</dd>
@@ -427,9 +431,16 @@ import { Barrio } from './events.js';
 import { Magia } from './magia.js';
 import { Scenes, layScenes } from './scenes.js';
 import { Luna } from './luna.js';
+import { DECKS } from './decks.js';
+import { swellAt } from './swell.js';
+import { build as buildBigs } from './bigs.js';
+import { device } from './howto.js';
+import { planAzotea, Azotea } from './azotea.js';
+import { funnelX } from './solar.js';
 import { planSolar, Solar } from './solar.js';
 import { Bunuelo } from './bunuelo.js';
 import { Alive } from './alive.js';
+import { Flores } from './flores.js';
 import { Church, front, OUT } from './church.js';
 import { Gate } from './gate.js';
 import { Hill } from './hill.js';
@@ -541,7 +552,7 @@ let ledgeHit = -1;                   // which ledge ledgeTop last found
 function ledgeTop(x, y) {
   let top = -Infinity; ledgeHit = -1;
   for (const i of ledgeGrid.get(key(Math.floor(x / 16), Math.floor(y / 16))) || []) {
-    const l = LEDGES[i]; if (l.high && S.z < l.za - 0.35) continue;      // the top of a wall with openings: you skate through underneath
+    const l = LEDGES[i]; if (l.high && S.z < (l.hz === undefined ? l.za : l.hz) - 0.35) continue;      // the top of a wall with openings: you skate through underneath
     const px = x - l.ax, py = y - l.ay, t = px * l.ux + py * l.uy, lat = -px * l.uy + py * l.ux;
     if (t >= 0 && t <= l.L && Math.abs(lat) <= l.w / 2) { const z = l.sweep ? sweepZ(l.sweep, t, lat) : l.za + (l.zb - l.za) * t / l.L; if (z > top) { top = z; ledgeHit = i; } }
   }
@@ -577,7 +588,10 @@ function swAt(x, y) {              // on a raised sidewalk?
   }
   return false;
 }
-function ground(x, y) {            // hard surfaces (steps, curbs, ledges, roofs) can block you; terrain never does
+function ground(x, y) {            // what lies under you: the map, or something you ride above it (decks.js)
+  const g = groundMap(x, y); if (!DECKS.any) return g; const z = DECKS.at(x, y, S.z - RIDE); return z > g.z ? { z, hard: false, curb: false, slope: true, roof: -1, li: -1, deck: DECKS.hit } : g;
+}
+function groundMap(x, y) {         // hard surfaces (steps, curbs, ledges, roofs) can block you; terrain never does
   if (ROOFS.length) { const ri = roofAt(x, y); if (ri >= 0) {
     const R = ROOFS[ri], rz = roofZ(R, x, y), lt = ledgeTop(x, y);
     if (lt > rz) return { z: lt, hard: true, curb: false, slope: LEDGES[ledgeHit].ramp, roof: -1, li: ledgeHit };   // the end of a ramp resting on the eave
@@ -592,6 +606,7 @@ function ground(x, y) {            // hard surfaces (steps, curbs, ledges, roofs
 }
 function surfaceFn(g) {             // the plane you are riding on, to work out which way is downhill
   if (g.own) return AG.plane(g.own[0], g.own[1], g.z);
+  if (g.deck) { const d = g.deck; return (x, y) => { const z = d.z(x, y); return z === z ? z : g.z; }; }
   if (g.roof >= 0) { const R = ROOFS[g.roof]; return (x, y) => roofZ(R, x, y); }
   if (g.li >= 0 && LEDGES[g.li].sweep) { const l = LEDGES[g.li]; return (x, y) => sweepZ(l.sweep, (x - l.ax) * l.ux + (y - l.ay) * l.uy, -(x - l.ax) * l.uy + (y - l.ay) * l.ux); }
   if (g.li >= 0 && LEDGES[g.li].flat) { const z = LEDGES[g.li].za; return () => z; }      // level paving: the hill below it does not count
@@ -738,13 +753,14 @@ function insideBuilding(x, y) {
   }
   return false;
 }
-const props = new Map(), extra = new THREE.Group(); let kit = null, plaza = null, crowd = null, edgeS = null, market = null, bus = null, jobs = null, barrio = null, magia = null, hooks = null, mercado = null, places = null, smokes = []; let alive = null, church = null, gate = null, police = null, thieves = null, stories = null, scenes = null, luna = null, yard = null, solar = null, bun = null, laid = null, tossT = 0; const zones = new Map();      // hand-built things (kit.js): their outlines, by 8 m cell
+const props = new Map(), extra = new THREE.Group(); let kit = null, plaza = null, crowd = null, edgeS = null, market = null, bus = null, jobs = null, barrio = null, magia = null, hooks = null, mercado = null, places = null, smokes = []; let alive = null, flores = null, bigs = {}, azotea = null, church = null, gate = null, police = null, thieves = null, stories = null, scenes = null, luna = null, yard = null, solar = null, bun = null, laid = null, tossT = 0; const zones = new Map();      // hand-built things (kit.js): their outlines, by 8 m cell
 function addProp(r, g = props) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]); c = Math.max(c, r[i]); b = Math.min(b, r[i + 1]); d = Math.max(d, r[i + 1]); } addTo(g, 8, a, b, c, d, r); }
 function propAt(x, y, g = props) { for (const r of g.get(key(Math.floor(x / 8), Math.floor(y / 8))) || []) { let ins = false; const n = r.length / 2; for (let i = 0, j = n - 1; i < n; j = i++) { const xi = r[2 * i], yi = r[2 * i + 1], xj = r[2 * j], yj = r[2 * j + 1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins; } if (ins) return true; } return false; }
 const solidAt = (x, y) => insideBuilding(x, y) || propAt(x, y);                                  // where people can't stand
 const taken = (x, y) => solidAt(x, y) || propAt(x, y, zones);                                      // where the street clutter may not go
 function pushOut(s) {             // circle vs building edges; returns the strongest wall normal hit
   let hit = null; const feet = s.z - RIDE;
+  if (bigs && bigs.tranvia && bigs.tranvia.aboard && s === S) return null;      // the last tram goes through walls, and so does whoever stands on it
   for (let it = 0; it < 3; it++) {
     let moved = false; const seen = new Set();
     for (let i = Math.floor((s.x - RADIUS) / 16); i <= Math.floor((s.x + RADIUS) / 16); i++)
@@ -823,6 +839,7 @@ function findRail(x, y, feet, tolD, lo, hi) {   // nearest grindable edge with t
   return best;
 }
 
+const peepCam = new THREE.PerspectiveCamera(60, 1, 0.3, 1200);      // what you see through a door that leads somewhere else (tranvia.js)
 let DYN = [];                         // rails that move: the chiva's roof rack
 const DBG = { cam: null };            // debug only: a fixed camera { p: [x, y, z], l: [x, y, z] } in three.js coordinates
 const canvas = $('view');
@@ -977,7 +994,8 @@ addEventListener('resize', () => { resFresh(); resize(); }); applyLook();
 const GHOST = /[?&]ghost\b/.test(location.search);
 if (GHOST) { renderer.render = () => {}; renderer.initTexture = () => {}; }
 let sight = null, STILL = [];      // what can be seen from here (sight.js), phones only
-const render = () => (sight && sight.look(camera), 0) || GHOST ? (scene.updateMatrixWorld(), camera.updateMatrixWorld()) : composer ? composer.render() : phoneLens && !LOOK.pixel ? phoneLens.draw() : renderer.render(scene, camera);
+const draw = () => (sight && sight.look(camera), 0) || GHOST ? (scene.updateMatrixWorld(), camera.updateMatrixWorld()) : composer ? composer.render() : phoneLens && !LOOK.pixel ? phoneLens.draw() : renderer.render(scene, camera);
+const render = () => { const c = camera.position, y = c.y; if (bigs.niebla) bigs.niebla.over(c); c.y += swellAt(c.x, -c.z); draw(); c.y = y; };      // when the ground swells (swell.js), the camera stands on it too
 
 const suits = { list: {}, got: new Map(), m: null, url: (i, felt = trapo) => { const f = (suits.list[OUTFITS[i].name] || {})[felt ? 'felt' : 'street']; return f && PHONE && !/^(folk)?\//.test(f) ? 'light/' + f : f; },
   get(url) { if (!url) return Promise.resolve(null); let g = suits.got.get(url); if (!g) { g = { p: null, v: null }; suits.got.set(url, g); const own = /^folk\/(?:light\/)?([\w-]+)\.glb$/.exec(url); g.p = (own ? folk.then(() => FOLK.now[own[1]] ? FOLK.now[own[1]].near : suits.m.loadModel('models/' + url)) : suits.m.loadModel(url[0] === '/' ? url : 'models/' + url)).then(v => g.v = v).catch(e => (console.error('model', url, e), null)); } return g.p; },
@@ -1337,7 +1355,7 @@ function sweepFrame(p, d, a, out) {      // the board on the curve: a is the way
   const q = Math.asin(Math.max(0, Math.min(p.D, d)) / p.R), c = Math.cos(q), sn = Math.sin(q), ca = Math.cos(a), sa = Math.sin(a), f = [p.ux * c * ca - p.uy * sa, p.uy * c * ca + p.ux * sa, sn * ca], n = [-p.ux * sn, -p.uy * sn, c];
   VX.set(f[0], f[2], -f[1]); VY.set(n[0], n[2], -n[1]); VZ.crossVectors(VX, VY); return out.setFromRotationMatrix(VM.makeBasis(VX, VY, VZ));
 }
-const VX = new THREE.Vector3(), VY = new THREE.Vector3(), VZ = new THREE.Vector3(), VM = new THREE.Matrix4();
+const UPY = new THREE.Vector3(0, 1, 0), VX = new THREE.Vector3(), VY = new THREE.Vector3(), VZ = new THREE.Vector3(), VM = new THREE.Matrix4();
 function sweepLand(p, vu, vl, vz) {      // speed along the curve from a fall onto it
   const [d] = sweepAt(p, S.x, S.y), q = Math.asin(Math.max(0, Math.min(p.D, d)) / p.R), su = vu * Math.cos(q) + vz * Math.sin(q); S.v = Math.min(VMAX, Math.hypot(su, vl)); if (S.v > 0.05) S.th = Math.atan2(p.uy, p.ux) + Math.atan2(vl, su);
 }
@@ -1613,7 +1631,7 @@ function grindStep(dt) {
   }
   const t = Math.min(1, Math.max(0, g.t));
   S.x = r.ax + r.ux * r.L * t; S.y = r.ay + r.uy * r.L * t; S.z = r.az + (r.bz - r.az) * t + RIDE; S.v = g.v;
-  if (!r.tele && balStep(dt, (input('right') ? 1 : 0) - (input('left') ? 1 : 0))) {       // fell off the side
+  if (!r.tele && balStep(dt, (input('right') ? 1 : 0) - (input('left') ? 1 : 0), r.calm)) {       // fell off the side
     const side = S.bal > 0 ? 1 : -1; S.grind = null; S.air = true; S.airT = 0; S.spin = 0;
     S.vx = r.ux * g.dir * g.v * 0.5 + r.uy * side * 1.2; S.vy = r.uy * g.dir * g.v * 0.5 - r.ux * side * 1.2; S.vz = 0;
     S.noRail = { i: g.i, T: 0.6 };
@@ -1793,6 +1811,17 @@ function poseSkater(dt, moving) {
   const iv = S.grind && S.grind.pose.inv && S.grind, mn = S.manual; if (iv) { S.manual = { nose: false, T: iv.T, flat: iv.fl || (iv.fl = { id: 'hand', T: 0 }) }; S.grind = null; } rider.menu = !playing; const wl = S.wall, ps = S.post; if (wl) S.air = false; else if (ps) { S.air = false; S.grind = SPINPOSE; }      // on a wall it stands on the board, on a post it balances
   rider.update(playing || !ready ? dt : dt, S, POSE); flow.body(dt, rider, S, playing); rider.board.visible = !S.noBoard; if (iv) { S.grind = iv; S.manual = mn; } if (wl) S.air = true; else if (ps) { S.air = true; S.grind = null; }
 }
+let boardK = 0, boardV = 0, boardF = 0, boardT = 0, boardA = 0, boardS = 0, boardW = 0, boardD = 1; const bO = new THREE.Vector3(), bP = new THREE.Vector3();
+function boardCam(dt) {
+  const up = S.air && !S.foot && !S.hook, high = up ? S.z - RIDE - ground(S.x, S.y).z : 0, g = S.gA === 1 ? DOWN_G : S.gA === 2 ? FALL_G : G * AIR_G, rem = up ? (S.vz + Math.sqrt(Math.max(0, S.vz * S.vz + 2 * g * Math.max(0, high)))) / g : 9;
+  boardT = S.grind || S.manual ? boardT + dt : 0; const late = Math.min(1, Math.max(0, (rem - 0.12) / 0.2)), hold = 0.6 + 0.4 * Math.exp(-Math.max(0, boardT - 0.8));
+  boardA = !up ? 0 : S.flip ? 1 : S.grab ? Math.max(boardA, 0.85) : boardA; const want = DBG.far || S.bailT > 0 || S.foot || S.hook || calmK < 0.5 && !up ? 0 : S.body ? 0.25 * late : up ? boardA * late : S.grind ? 0.62 * hold : S.manual ? 0.5 * hold : 0;
+  { const w = want > boardK ? 22 : 6.5, n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n; for (let i = 0; i < n; i++) { boardV += (w * w * (want - boardK) - 2 * w * boardV) * h; boardK += boardV * h; const y = S.bailT > 0 ? 0 : up ? 0.62 * boardK * Math.max(0, 1 - 1.3 * Math.abs(flow.on ? flow.cam.side : 0)) : S.grind ? 0.34 * boardK : 0; boardW += (110 * (boardD * y - boardS) - 21 * boardW) * h; boardS += boardW * h; } } camera.fov += boardF; boardF = 0; if (boardK < 0.004 && Math.abs(boardS) < 0.004) { boardS = boardW = 0; boardD = 0; camera.updateProjectionMatrix(); return; }
+  const k = boardK; bO.set(S.x + S.snap.x, S.z + S.snap.z + 0.2, -(S.y + S.snap.y)); const P = camera.position, free = q => { const e = ground(q.x, -q.z); return !camBlocked(q.x, -q.z, q.y) && q.y > (e.own || e.roof >= 0 ? e.z : H(q.x, -q.z)) + 0.25; }; bP.copy(P).sub(bO); const d = bP.length(), to = Math.max(1.8, d * (1 - 0.49 * k)); bP.y *= 1 - 0.3 * k; bP.setLength(Math.min(d, to));
+  if (!boardD) { const c = S.sw ? -1 : 1; boardD = c; for (const q of [c, -c]) { VX.copy(bP).applyAxisAngle(UPY, 0.62 * q).multiplyScalar(1.25).add(bO); if (free(VX)) { boardD = q; break; } } }      // the side you see him from the front, if there is room
+  for (const q of [1, 0.6, 0.25, 0]) { VX.copy(bP).applyAxisAngle(UPY, boardS * q).add(bO); if (free(VX)) { P.copy(VX); break; } }
+  look.lerp(bO.setY(bO.y + 0.26), 0.9 * k); bP.set(0, 1, 0).applyQuaternion(camera.quaternion); const c = Math.abs(bP.y) > 0.2 ? Math.atan2(VX.set(1, 0, 0).applyQuaternion(camera.quaternion).y, bP.y) : 0; camera.lookAt(look); camera.rotateZ(c * (1 - 0.3 * k)); boardF = 14 * k; camera.fov -= boardF; camera.updateProjectionMatrix();
+}
 function updateVisuals(dt) {
   const ks = Math.exp(-dt * 13); S.snap.x *= ks; S.snap.y *= ks; S.snap.z *= Math.exp(-dt * (S.grind ? 15 : 22));
   skater.position.set(S.x + S.snap.x, S.z - RIDE + S.snap.z, -(S.y + S.snap.y));
@@ -1848,8 +1877,9 @@ function updateVisuals(dt) {
     const ahead = (2.5 + Math.min(1.8, moving * 0.17)) * (1 - vertK) * (1 - 0.45 * wallK) + 0.7 * vertK;      // up a wall it looks at the skater, not past them
     look.set(X0 + cx * ahead + camOX * 0.62, camG + CAM.look + BIG * 0.1 - vertK * 0.5 - wallK * 0.62 + camDip * 0.6 + camLift * 0.35, -(Y0 + cy * ahead + camOY * 0.62)); if (rampK > 0.004) look.lerp(rLook, rampK); if (pad.on && Math.abs(pad.lookX) + Math.abs(pad.lookY) > 0.01) lookRound(X0, Y0); camera.lookAt(look); if (Math.abs(camR + rampR) > 0.001) camera.rotateZ(camR + rampR);
     const fov = CAM.fov + Math.max(0, Math.min(14, (moving - 3) * 1.6)) + fovK - 13 * (1 - calmK) + (flow.on ? Math.min(9, Math.max(0, moving - 4) * 1.1) - 3 : 0);
-    if (Math.abs(camera.fov - fov) > 0.02) { camera.fov += (fov - camera.fov) * Math.min(1, (camera.fov < CAM.fov - 4 ? 9 : 6) * dt); camera.updateProjectionMatrix(); }
+    { const q = camera.fov + boardF; if (Math.abs(q - fov) > 0.02) camera.fov = q + (fov - q) * Math.min(1, (q < CAM.fov - 4 ? 9 : 6) * dt) - boardF; }
     if (flow.on) flow.camera(dt, camera, S, { yaw: camYaw, moving, look, high: S.air ? S.z - RIDE - ground(S.x, S.y).z : 0, fall: S.gA === 1 ? DOWN_G : S.gA === 2 ? FALL_G : G * AIR_G, clear: P => { const g = ground(P.x, -P.z); return !camBlocked(P.x, -P.z, P.y) && P.y > (g.own || g.roof >= 0 ? g.z : H(P.x, -P.z)) + 0.3; }, tilt: camR + rampR });
+    boardCam(dt);
   } else {                           // the menu: a slow look at whoever you picked
     menuT += dt; const a = menuA + 0.42 * Math.sin(menuT * 0.23), gz = S.z - RIDE; let d = 3.7;
     for (let s = 0.8; s <= 3.9; s += 0.3) if (camBlocked(S.x + Math.cos(a) * s, S.y + Math.sin(a) * s, gz + 1.3)) { d = Math.max(1.5, s - 0.4); break; }
@@ -1890,7 +1920,10 @@ function updateVisuals(dt) {
   if (magia) magia.update(dt, playing, jobs && jobs.on && jobs.on.id === 'vicacha' && !jobs.on.up ? jobs.on.set : null);
   if (scenes) { for (const e of [...EV]) scenes.event(e); scenes.update(dt, playing); }      // the big moments (scenes.js)
   if (solar) solar.tick(dt, playing); if (bun) bun.update(dt, playing);      // the yard below the wide steps (solar.js)
+  if (azotea) azotea.update(dt, playing && !filming());      // the city on the roofs (azotea.js)
   if (luna) { for (const e of [...EV]) luna.event(e); luna.update(dt, playing); }      // Rosa's moon (luna.js)
+  for (const k in bigs) { for (const e of [...EV]) bigs[k].event(e); bigs[k].update(dt, playing); }      // the big favours (bigs.js)
+  if (flores) { for (const e of [...EV]) flores.event(e); flores.update(dt, playing); }      // flowers in your track on the hills (flores.js)
   if (alive) { for (const e of [...EV]) alive.event(e); alive.update(dt, playing); }      // what the city does back (alive.js)
   if (church) { for (const e of [...EV]) church.event(e); church.update(dt, playing); HILL.update(dt, playing); }
   if (gate) { for (const e of [...EV]) gate.event(e); gate.update(dt, playing); }      // the black gate on Calle 12 (gate.js)
@@ -1918,7 +1951,7 @@ function updateVisuals(dt) {
   }
   if (S.hook) for (let i = 0; i < 2; i++) if (Math.random() < dt * 40) { const p = hooks.at(S.hook.l, S.hook.s); sparks.emit(p[0], p[2], -p[1], (Math.random() - 0.5) * 1.6, 0.4 + Math.random(), (Math.random() - 0.5) * 1.6, 0.25, 0.028, 0.012, 3.2, 1.9, 0.6, 1, 0.5); }
   if (hooks) hooks.update(dt, S, playing, !!(jobs && (jobs.talk || (jobs.on && !jobs.high()))));
-  if (jobs) { for (const e of EV) jobs.event(e); jobs.update(dt, playing, camera); for (const e of jobs.EV) if (e.t === 'photo') { const q = $('snap'); q.className = ''; void q.offsetWidth; q.className = 'on'; sfx.clack(4); } jobs.EV.length = 0; }
+  if (jobs) { for (const e of EV) jobs.event(e); jobs.update(dt, playing, camera); jobs.ptr.layers.mask = jobs.ring.layers.mask = filming() ? 0 : 1; for (const e of jobs.EV) if (e.t === 'photo') { const q = $('snap'); q.className = ''; void q.offsetWidth; q.className = 'on'; sfx.clack(4); } jobs.EV.length = 0; }
   if (menu && playing) { for (const e of EV) { if (e.t === 'link') menu.did(e.name); menu.event(e); } menu.update(dt, !!(jobs && (jobs.on || jobs.talk)) || S.run === 'running' || !!cine); }
   for (const e of EV) {
     if (e.t === 'land') { rider.kick(Math.min(4.2, 1.2 + e.k * 0.42)); emitDust(Math.min(9, 2 + e.k * 0.8), 1.3 + e.k * 0.12, 0.13, 0.32, 0.32); shake = Math.max(shake, Math.min(0.5, (e.k - 8) * 0.07)); dipV -= Math.min(2.2, e.k * 0.22); sfx.land(e.k); }
@@ -2001,11 +2034,12 @@ function hud(dt, moving) {
 let goal = null;                       // the wall the arrow points to
 function wallHud() {
   const job = jobs && jobs.status() || thieves && thieves.status() || police && police.status(); $('wall').classList.toggle('job', !!job);
+  if (!job && $('whow').h) { $('whow').h = ''; $('whow').innerHTML = ''; $('whow').hidden = true; }
   const f = murals.tank / TANK, all = murals.doneCount, n = murals.list.length, nr = murals.near;
   $('canfill').setAttribute('y', 88 - 64 * f); $('can').classList.toggle('full', f >= 0.999); $('can').setAttribute('aria-label', `Paint can ${Math.round(f * 100)} percent full`);
   goal = null; let bd = 1e9; for (const o of murals.list) if (!o.done) { const d = Math.hypot(o.x - S.x, o.y - S.y); if (d < bd) { bd = d; goal = o; } }
   const o = nr && (!nr.done || nr.fin > 0) ? nr : goal; if (o) $('canfill').setAttribute('fill', o.paint[0]);
-  if (job) { setText($('wname'), job.title); setText($('wsub'), job.sub); goal = null; $('warrow').style.display = job.goal ? '' : 'none'; if (job.goal) $('warrow').style.transform = `rotate(${(camYaw - Math.atan2(job.goal.y - S.y, job.goal.x - S.x)).toFixed(3)}rad)`; $('wbar').style.display = ''; $('wbar').firstChild.style.width = (100 * Math.min(1, job.k)).toFixed(1) + '%'; return; }
+  if (job) { setText($('wname'), job.title); setText($('wsub'), job.sub || ''); const h = job.how || '', w = $('whow'); if (w.h !== h) { w.h = h; w.innerHTML = h; w.hidden = !h; w.classList.remove('new'); if (h) { void w.offsetWidth; w.classList.add('new'); } } if (jobs) jobs.point(job.goal); goal = null; $('warrow').style.display = job.goal ? '' : 'none'; if (job.goal) $('warrow').style.transform = `rotate(${(camYaw - Math.atan2(job.goal.y - S.y, job.goal.x - S.x)).toFixed(3)}rad)`; $('wbar').style.display = ''; $('wbar').firstChild.style.width = (100 * Math.min(1, job.k)).toFixed(1) + '%'; return; }
   const w = jobs && jobs.wish; if (w) { const p = jobs.asker(w), d = Math.hypot(p.x - S.x, p.y - S.y); goal = null; $('wall').classList.add('job'); setText($('wname'), w.title); setText($('wsub'), w.night && !nightOn ? `${w.who}, after dark (T)` : `${w.who} · ${Math.round(d)} m away`); $('warrow').style.display = ''; $('wbar').style.display = 'none'; $('warrow').style.transform = `rotate(${(camYaw - Math.atan2(p.y - S.y, p.x - S.x)).toFixed(3)}rad)`; return; }
   if (!o) { setText($('wname'), 'Every wall painted'); setText($('wsub'), 'Your wheels leave paint now'); $('warrow').style.display = 'none'; $('wbar').style.display = 'none'; return; }
   setText($('wname'), o.name); $('warrow').style.display = ''; $('wbar').style.display = '';
@@ -2138,7 +2172,7 @@ function crewMenu() {
 { const c = $('can').querySelector('svg'); c.setAttribute('viewBox', '4 24 36 64'); c.setAttribute('preserveAspectRatio', 'none'); for (const e of [...c.children]) if (!e.querySelector('#canfill') && e.tagName !== 'defs') e.remove(); }
 const menu = new Menu({ store, phone: PHONE, S, sfx }), saves = new Saves({ store, say: t => { $('newnow').textContent = t; } });
 const pad = new Pad({ S, EV, acid: () => acidDrop(), pivot: () => pivot(), rage: () => rage(), say: t => flash(t, false, 'Special'), touch, press, ollieDown, ollieUp, toggleFoot, calma: () => calma(), store, jobs: () => jobs, menu: () => menu, playing: () => playing, cine: () => cine, skip: () => { skipFilm = true; }, pause: () => setPlaying(false), go: () => go(), home: () => respawn(S.spawn),
-  drop: () => { const j = jobs.on; jobs.stop(null); flash('Dropped it', false, j.who + ' is still around if you change your mind'); } }); menu.pad = pad;
+  drop: () => { const j = jobs.on; jobs.stop(null); flash('Dropped it', false, j.who + ' is still around if you change your mind'); } }); menu.pad = pad; device(pad, PHONE);
 let tags = null, PUT = null;
 const hang = makeHang({ S, RIDE, G, ground, roofAt, ROOFS: () => ROOFS, input, press: P, jump: () => pressed.has('ollie'), pad, EV, comboAdd, flash, tell: (k, p) => pad.on ? pad.tell(p) : k });
 const PADAIR = { P, has: k => pressed.has(k), startFlip, startGrab, flash }, tell = (k, p) => pad.on ? pad.tell(p) : k;
@@ -2252,12 +2286,20 @@ async function boot() {
     scene.add(clutter.group);                   // invented street clutter: solid boxes you can ollie onto; barriers grind
     for (const o of clutter.solids) addLedge(o.ax, o.ay, o.bx, o.by, o.w, o.z, o.z);
     for (const g of clutter.grinds) addRail(g.ax, g.ay, g.z, g.bx, g.by, g.z, 4);
+    if (!location.search.includes('fewer')) {      // the second city, up on the roofs (azotea.js)
+      const keep = [...level.cables.flatMap(c => [[...c.pts[0], 2.5], [...c.pts[c.pts.length - 1], 2.5]].map(q => [q[0], q[1], 2.5])), ...hooks.lines.map(l => [l.top[0], l.top[1], 2]), ...level.ramps.map(o => [o.ax, o.ay, 2.5]), ...D.spawns.map(p => [p.x, p.y, 3]), ...[[700.85, -147.95], [691.05, -166.05], [680.05, -132.55], [737.05, -167.35], [745.2, -154.35], [710.85, -126.1]].map(q => [...q, 1.5])];
+      const plan = planAzotea({ ROOFS, roofAt, roofZ, edges, own: segOwn, low: ledgeTop, keep, box: L.box, wallTop: e => segTop.has(e) ? segTop.get(e) : segOwn[e] >= 0 && ROOFS[segOwn[e]] ? ROOFS[segOwn[e]].top - 0.25 : -1e9, LOW, funnel: (x, y) => y > -80 && y < 14 && Math.abs(x - funnelX(y)) < 5.5 }), tall = n => { for (; n < LEDGES.length; n++) { const l = LEDGES[n]; l.high = l.kit = true; l.hz = Math.min(l.za, l.zb); } }; let n = LEDGES.length;
+      for (const p of plan.sweeps) { addLedge(p.ax, p.ay, p.ax + p.ux * (p.D + p.shelf + 0.1), p.ay + p.uy * (p.D + p.shelf + 0.1), p.w, p.z0, p.z0 + p.h); Object.assign(LEDGES[LEDGES.length - 1], { sweep: p, ramp: true }); const q = p.w / 2 - p.end, P = l => [p.ax + p.ux * p.D - p.uy * l, p.ay + p.uy * p.D + p.ux * l, p.z0 + p.h + 0.045]; addRail(...P(-q), ...P(q), 0); RAILS[RAILS.length - 1].lip = true; }
+      for (const o of plan.kicks) { addLedge(o.ax, o.ay, o.bx, o.by, o.w, o.za, o.zb, true); addLedge(o.bx, o.by, o.ex, o.ey, o.w, o.zb, o.zb); }
+      for (const o of plan.planks) addLedge(o.ax, o.ay, o.bx, o.by, o.w, o.az, o.bz); for (const o of plan.solids) addLedge(o[0], o[1], o[2], o[3], o[4], o[5], o[5]); tall(n); for (const o of plan.rails) addRail(...o);
+      azotea = new Azotea({ plan, S, H: floorH, sfx, flash, comboAdd, launch, shake: jolt, rider, LOW, lampify, camera, drops, dust, roofAt, tanks: clutter.roofSpots.filter(q => q[0] === 'tank').map(q => q.slice(1)) }); scene.add(azotea.group); await azotea.dress();
+    }
     barEl.style.width = '100%';
-    life = new Life({ L, H: floorH, ground, insideBuilding: solidAt, stairInfo, RAILS, LEDGES, FURN, sfx, LOW, avoid: taken }); scene.add(life.group); life.bus = bus;
+    life = new Life({ L, H: floorH, ground, insideBuilding: solidAt, stairInfo, RAILS, LEDGES, FURN, sfx, LOW, avoid: taken }); scene.add(life.group); life.bus = bus; if (azotea) azotea.life = life;
     barrio = new Barrio({ sky: hooks, S, H, ground, L, LEDGES, RAILS, solid: solidAt, taken, stairInfo, edgeS, bus, life, murals, sfx, store, flash, addScore, comboAdd, EV, dust, sparks, LOW, launch, night: () => nightK > 0.5, place: (x, y, th) => { Object.assign(S, { x, y, z: ground(x, y).z + RIDE, th, v: 0, vx: 0, vy: 0, vz: 0, air: false, foot: false, grind: null, manual: null, skitch: null, hook: null, wall: null, post: null, vert: null, yo: 0, lean: 0, snap: { x: 0, y: 0, z: 0 } }); camYaw = th; } }); scene.add(barrio.group); stalls = new Street(kit.places.filter(p => p.set === 'market'), tents, { LOW }); scene.add(stalls.group); square = new Street(kit.places.filter(p => p.set === 'square'), stones, { LOW }); scene.add(square.group); street = new Street([...level.places, ...kit.places.filter(p => !p.set), ...clutter.places], [...level.stand, ...globes, ...clutter.stand], { LOW, glow: level.glow }); scene.add(street.group); held = new Street(kit.places.filter(p => p.set === 'hands'), [], { LOW }); scene.add(held.group); cars = new Street(kit.places.filter(p => p.set === 'vehicles'), boxes4, { LOW }); scene.add(cars.group); for (const b in bitsOld) { bits[b] = new Street(kit.places.filter(p => p.set === b), bitsOld[b], { LOW, glow: level.glow }); scene.add(bits[b].group); } if (FOLK.hands && FOLK.hands.drum) held.dress(FOLK.hands); await dressThings(level, trapo, THINGS, barrio, street, stalls, life, bus, square, hooks, jobs);
     barrio.H = floorH;
     magia = new Magia({ bus, dust: drops, shake: jolt, show: film, seen: () => !!store.get('bogota-skate-river'), saw: () => store.set('bogota-skate-river', 1), asked: () => !!(jobs && jobs.on && jobs.on.id === 'vicacha' && jobs.on.up), gate: plaza && plaza.gate, S, H: floorH, ground, barrio, life, sfx, flash, comboAdd, EV, sparks, LOW, launch, lights: level.lights, rings: level.rings, night: () => nightK > 0.5, free: id => (id === 'mula' && !(jobs && jobs.on && jobs.on.id === 'luna')) || id !== 'mula' && (!!jobs && jobs.done.has(id)), busy: () => !jobs || !!(jobs.on || jobs.talk) }); scene.add(magia.group);
-    jobs = new Jobs({ magia, chased: () => !!(police && police.on && !(together && together.shown.police)) || !!(thieves && thieves.lost && !(together && together.shown.thieves)), isNight: () => nightOn, hooks, cables: level.kites, look: showPlace, yard, inPatio: (x, y) => roofAt(x, y) < 0 && insideBuilding(x, y), barrio, setNight, S, H: floorH, ground, solidAt: (x, y) => taken(x, y) || solidAt(x, y), roadFar: GR.roadFar, RAILS, L, kit, life, edgeS, market, plaza, bus, store, sfx, murals, flash, addScore, LOW, onPick: () => go(), onDone: o => { $('trick').style.opacity = 0; menu.stamp(o); }, onAll: () => { party = 9; crewMenu(); flash('Mariposas', false, 'Everybody’s favour is done. The butterflies have decided to stay.'); } }); scene.add(jobs.group); crewMenu(); await dressThings(level, trapo, THINGS, barrio, street, stalls, life, bus, square, hooks, jobs);
+    jobs = new Jobs({ bigger: !location.search.includes('fewer'), magia, chased: () => !!(police && police.on && !(together && together.shown.police)) || !!(thieves && thieves.lost && !(together && together.shown.thieves)), isNight: () => nightOn, hooks, cables: level.kites, look: showPlace, yard, inPatio: (x, y) => roofAt(x, y) < 0 && insideBuilding(x, y), barrio, setNight, S, H: floorH, ground, solidAt: (x, y) => taken(x, y) || solidAt(x, y), roadFar: GR.roadFar, RAILS, L, kit, life, edgeS, market, plaza, bus, store, sfx, murals, flash, addScore, LOW, onPick: () => go(), onDone: o => { $('trick').style.opacity = 0; menu.stamp(o); }, onAll: () => { party = 9; crewMenu(); flash('Mariposas', false, 'Everybody’s favour is done. The butterflies have decided to stay.'); } }); scene.add(jobs.group); crewMenu(); await dressThings(level, trapo, THINGS, barrio, street, stalls, life, bus, square, hooks, jobs);
     alive = new Alive({ S, barrio, magia, jobs, life, bus, murals, launch, sparks: glow, H: floorH, trees: [...(L.trees || []), ...(yard ? yard.trees.map(t => [t.x, t.y, t.r, t.h]) : []), [...BIGTREE, 3.2, 7]], ground, solid: solidAt, sfx, flash, comboAdd, dust: drops, LOW, lights: level.lights, fountain: FOUNTAIN, night: () => nightK > 0.5 });
     scenes = new Scenes({ S, H: floorH, ground, solid: solidAt, lay: laid, barrio, square, arc: plaza && plaza.arc, fountain: FOUNTAIN, POSTS, RAILS, store, sfx, flash, dust: drops, LOW, lampify, show: film, busyFilm: filming, jet: v => { if (v !== undefined) alive.jet = v; return alive ? alive.jet : 0; }, shake: jolt, spot: [...SPOT], onSwap: q => { if (swap) swap.first(q); }, place: (x, y, th) => { barrio.place(x, y, th); rider.cheer = 3; }, woke: () => jobs.done.has('juglar') || store.get('bogota-skate-juggler') === 1, onWake: () => { party = 6; if (jobs.on && jobs.on.id === 'juglar') jobs.stop(true); else { jobs.done.add('juglar'); jobs.count(); store.setJSON('bogota-skate-plaza-jobs', [...jobs.done]); addScore(5000); flash('El Malabarista', false, 'The bronze fellow wants to skate with you. He is in the menu'); } crewMenu(); }, done: id => { if (jobs.on && jobs.on.id === id) jobs.stop(true); } }); scene.add(scenes.group); await dressThings(level, trapo, THINGS, barrio, street, stalls, life, bus, square, hooks, jobs, [scenes, magia], [cars], bits); swap = new Swap({ S, ground, solid: solidAt, life, scenes, rider, skater, suits, heroes: OUTFITS, store, sfx, flash, camera, fountain: FOUNTAIN, show: film, busyFilm: filming, now: () => outfit, wear: i => { applyOutfit(i); store.set('bogota-skate-outfit', outfit); }, place: (x, y, th) => barrio.place(x, y, th), fit: () => { if (ready) sewn(); } }); if (outfit === OUTFITS.length - 1 && !scenes.awake) applyOutfit(0); swap.refresh(); jobs.other = () => swap.near(); jobs.arch = () => scenes.way(); jobs.intro = j => scenes.intro(j); alive.up = F => scenes.throwUp(F); luna = new Luna({ S, H: floorH, ground, solid: solidAt, fountain: FOUNTAIN, arc: plaza && plaza.arc, store, sfx, flash, dust: drops, glow, LOW, lampify, life, camera, sky, launch, comboAdd, show: film, busyFilm: filming, shake: jolt, setNight, night: () => nightK > 0.5, first: id => scenes.first(id), throwUp: () => scenes.throwUp(), place: (x, y, th) => { barrio.place(x, y, th); rider.cheer = 3; }, end: () => { party = 5; if (jobs.on && jobs.on.id === 'luna') jobs.stop(true); } }); scene.add(luna.group); jobs.luna = luna;
     const bushes = SETS.plants ? [] : null; if (yard) try { solar = new Solar({ plants: bushes, plan: yard, S, H: floorH, ground, inside: insideBuilding, busy: taken, roofTop: (x, y) => { const i = roofAt(x, y); return i < 0 ? -1e9 : ROOFS[i].par ? ROOFS[i].top : roofZ(ROOFS[i], x, y); }, RAILS, AG, AH, arc: plaza && plaza.arc, lampify, sfx, flash, comboAdd, life, dust, drops, glow, launch, camera, LOW, night: () => nightK }); scene.add(solar.group);
@@ -2273,8 +2315,10 @@ async function boot() {
       police = new Police({ S, bus, life, clear: () => !!(magia && magia.mule && magia.mule.show), barrio, RAILS, H: floorH, solid: insideBuilding, sfx, flash, comboAdd, addScore, shake: jolt, show: film, busyFilm: filming, first, EV, stop: () => { Object.assign(S, { v: 0, vx: 0, vy: 0, manual: null, flip: null, grab: null, charge: 0, popPow: 0, runT: 0 }); if (S.combo.mult) $('combo').className = 'hud on bail'; S.combo = newCombo(); }, flow: () => { S.flow = 1; S.flowOn = true; }, scrub: q => tags.scrub(q) }); scene.add(police.group); life.car = bus.ahead = police.car; if (SETS.vehicles) loadSet(SETS.vehicles.street).then(o => police.car.dress(o)).catch(e => console.error('police car', e));
       thieves = new Thieves({ S, life, barrio, H: floorH, ground, solid: insideBuilding, sfx, flash, comboAdd, shake: jolt, show: film, busyFilm: filming, first, EV, dust, bail, board: () => rider.board, free: (x, y) => !jobs.list.some(j => j.at && Math.hypot(j.at.x - x, j.at.y - y) < 4), busy: () => !!jobs.on, kit: on => { S.noBoard = !on; if (!on) { S.foot = true; S.fair = false; S.v = 0; S.runT = 0; } } }); scene.add(thieves.group); DYN = DYN.concat(police.car.addRails(RAILS), thieves.addRails(RAILS)); }
     stories = new Stories({ S, crowdOf: () => crowd.list, jobs, life, barrio, bus, magia, church, RAILS, LOW, show: film, busyFilm: filming, first: id => scenes.first(id), solid: insideBuilding, H: floorH, ground, sfx, dust, drops, sparks, glow, jet: v => { alive.jet = v; }, shake: jolt, flash }); scene.add(stories.group); jobs.stories = stories; jobs.busyFilm = filming; magia.tale = () => stories.mule();
+    if (jobs.bigger) { bigs = jobs.big = buildBigs({ S, H: floorH, ground, solid: insideBuilding, roofAt, roofZ, ROOFS, RAILS, rail: addRail, store, sfx, flash, comboAdd, addScore, scene, groundMat: level.groundMat, life, barrio, magia, luna, dust, drops, glow, sparks, launch, camera, sky, LOW, EV, lampify, show: film, busyFilm: filming, shake: jolt, setNight, first: id => scenes.first(id), night: () => nightK > 0.5, dark: () => nightK, place: (x, y, th) => { barrio.place(x, y, th); S.go = true; rider.cheer = 2; }, move: (x, y, z, th, keep) => { camYaw = keep ? camYaw + th - S.th : th; Object.assign(S, { x, y, z, th }); S.snap.x = S.snap.y = S.snap.z = 0; camW = 0; camPos.set(NaN, 0, 0); }, peep: (rt, p, l, fov) => { const c = peepCam, a = renderer.shadowMap.autoUpdate; c.fov = fov; c.aspect = rt.width / rt.height; c.updateProjectionMatrix(); c.position.set(p[0], p[2], -p[1]); c.lookAt(l[0], l[2], -l[1]); renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(rt); renderer.render(scene, c); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = a; }, shots: () => stories, plants: () => SETS.plants ? loadSet(SETS.plants.street).catch(() => null) : null, busy: () => !!(jobs.on || jobs.talk), box: L.box, lights: level.lights, jobs }, id => { party = 5; if (jobs.on && jobs.on.id === id) jobs.stop(true); }); for (const k in bigs) { scene.add(bigs[k].group); if (bigs[k].dyn) DYN = DYN.concat(bigs[k].dyn); } }
+    flores = new Flores({ S, H: floorH, store, surface: level.surfaceAt, covered: (x, y) => { const z = AG ? AG.at(x, y) : NaN; return z === z; }, roadFar: (x, y) => GR.roadFar(x, y), solid: solidAt, night: () => nightK, awake: () => !!(bigs && bigs.pacha && bigs.pacha.keep.on), friends: () => friends ? friends.list : [], flash, addScore, sfx, dust, LOW }); scene.add(flores.group);
     barrio.bellAt = () => church.bell; barrio.hitLamp = o => { const l = nightK > 0.5 && alive.lamps.find(l => Math.hypot(l.x - o.x, l.y - o.y) < 0.6 && Math.abs(l.z - o.z) < 2.5); if (l) { sfx.crash(0.4); alive.dark(9); } return !!l; };
-    together = new Together({ S, friends, store, sfx, flash, shake: jolt, film, filming, now: () => cine, queued: () => reel.map(r => r[2]), playing: () => playing, night: () => nightOn, light: on => { nightOn = on; refreshMenu(); }, scenes, barrio, magia, church, hill: HILL, gate, police, thieves, stories, jobs, luna, bun, hooks, alive, bus });      // what one of you sets off, the others see too (together.js)
+    together = new Together({ S, friends, store, sfx, flash, shake: jolt, film, filming, now: () => cine, queued: () => reel.map(r => r[2]), playing: () => playing, night: () => nightOn, light: on => { nightOn = on; refreshMenu(); }, scenes, barrio, magia, church, hill: HILL, gate, police, thieves, stories, jobs, luna, bun, bigs, hooks, alive, bus });      // what one of you sets off, the others see too (together.js)
     hand.keep = [level.minimap.canvas, $('map'), canvas]; tidy(hand.keep); await suited; sewn(); applyLook(); shrink();
     statusEl.textContent = ''; barEl.parentElement.hidden = true;
     respawn(0);
@@ -2294,7 +2338,7 @@ S.x = 701.2; S.y = -100.2; S.z = ground(S.x, S.y).z + RIDE; S.th = 0.2; camYaw =
     if (location.search.includes('debug') && location.search.includes('tour')) setTimeout(() => import('/bogota-centro/scripts/tour.js').then(m => m.start()), 0);      // everything that changes the city, one after the other
     if (location.search.includes('debug') && location.search.includes('film')) setTimeout(() => import('/bogota-centro/scripts/record.js').then(m => m.start()), 0);
     if (location.search.includes('debug'))      // test hook for local playtesting only
-      window.__skate = { flow, DBG, zero: () => { acc = 0; }, get sight() { return sight; }, get still() { return STILL; }, shade, setLight, bounceHere, menu, get church() { return church; }, get gate() { return gate; }, get HILL() { return HILL; }, get police() { return police; }, get thieves() { return thieves; }, get stories() { return stories; }, get scenes() { return scenes; }, get luna() { return luna; }, get solar() { return solar; }, get bun() { return bun; }, get yard() { return yard; }, get swap() { return swap; }, get friends() { return friends; }, get together() { return together; }, now: () => outfit, saves, bail, film, filming, pad, hang, get tags() { return tags; }, alive, CAM, AG, AH, XWALLS, segOwn, segTop, edgeGrid, mercado, magia, scene, life, tick, S, L, keys, pressed, press, step, respawn, startRun, updateVisuals, H, ground, stairInfo, findRail, DT, setPlaying, setLook: k => { lookKey = k; applyLook(); }, suits, LOOKS, TRAPO, setTrapo, isTrapo: () => trapo, isBusy: () => sewing, lens, applyLook, renderer, keepUp, res: () => resK, toggleFoot, calma, POSTS, wallNear, walls, calmK: () => calmK, ollieDown, ollieUp, applyOutfit, OUTFITS, rider, murals, life, songs, setNight, barrio, D, menuView, go, addScore, bank, comboAdd,
+      window.__skate = { get bigs() { return bigs; }, get flores() { return flores; }, get azotea() { return azotea; }, DECKS, flow, DBG, zero: () => { acc = 0; }, get sight() { return sight; }, get still() { return STILL; }, shade, setLight, bounceHere, menu, get church() { return church; }, get gate() { return gate; }, get HILL() { return HILL; }, get police() { return police; }, get thieves() { return thieves; }, get stories() { return stories; }, get scenes() { return scenes; }, get luna() { return luna; }, get solar() { return solar; }, get bun() { return bun; }, get yard() { return yard; }, get swap() { return swap; }, get friends() { return friends; }, get together() { return together; }, now: () => outfit, saves, bail, film, filming, pad, hang, get tags() { return tags; }, alive, CAM, AG, AH, XWALLS, segOwn, segTop, edgeGrid, mercado, magia, scene, life, tick, S, L, keys, pressed, press, step, respawn, startRun, updateVisuals, H, ground, stairInfo, findRail, DT, setPlaying, setLook: k => { lookKey = k; applyLook(); }, suits, LOOKS, TRAPO, setTrapo, isTrapo: () => trapo, isBusy: () => sewing, lens, applyLook, renderer, keepUp, res: () => resK, toggleFoot, calma, POSTS, wallNear, walls, calmK: () => calmK, ollieDown, ollieUp, applyOutfit, OUTFITS, rider, murals, life, songs, setNight, barrio, D, menuView, go, addScore, bank, comboAdd,
         GR, streetAt, insideBuilding, STAIRS, RAILS, LEDGES, FURN, swAt, magnetRail, ROOFS, roofAt, roofZ, render, kit, edgeS, crowd, plaza, bus, market, BUS, jobs, hooks, flash, magnet: magnetRail, wallHud, edgeStep: throwBack, shot: (p, l, hud = false) => { const d = Math.hypot(l[0] - p[0], l[1] - p[1]) || 1; setPlaying(true); S.x = p[0] - (l[0] - p[0]) / d * 2.5; S.y = p[1] - (l[1] - p[1]) / d * 2.5; S.z = H(S.x, S.y) + RIDE; DBG.cam = { p: [p[0], H(p[0], p[1]) + p[2], -p[1]], l: [l[0], H(l[0], l[1]) + l[2], -l[1]] }; crowd.cull = 0; updateVisuals(0.016); if (!hud) document.querySelectorAll('.hud').forEach(e => e.style.display = 'none'); camera.clearViewOffset(); camera.fov = 62; camera.updateProjectionMatrix(); camera.position.set(...DBG.cam.p); camera.lookAt(...DBG.cam.l); render(); return 1; },
         sheet: (views, cols = 3) => { let c = document.getElementById('mv'); if (!c) { c = document.createElement('canvas'); c.id = 'mv'; c.style.cssText = 'position:fixed;left:0;top:0;z-index:99;background:#222'; document.body.append(c); } c.style.display = ''; c.width = innerWidth; c.height = innerHeight; const g = c.getContext('2d'), w = innerWidth / cols, h = w * 0.6; views.forEach((v, i) => { window.__skate.shot(...v); const k = renderer.domElement, sh = k.width * 0.6; g.drawImage(k, 0, (k.height - sh) / 2, k.width, sh, (i % cols) * w, Math.floor(i / cols) * h, w - 3, h - 3); }); return views.length; },
         info: () => renderer.info.render, camera, scene, level, houses, clutter, street, stalls, square, cars, bits, green, life, sfx, EV, DBG };

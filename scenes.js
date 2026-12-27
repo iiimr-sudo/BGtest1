@@ -175,7 +175,7 @@ export class Scenes {
   }
   way() {
     const S = this.S, F = this.fountain, st = this.st, up = this.arc && S.z > this.arc.TOP - 0.6; if (S.post && this.hatOn()) return { k: 0.55 + 0.45 * Math.min(1, S.post.turn / TAU / 3), sub: `Spin! ${Math.floor(S.post.turn / TAU)} of 3 turns`, goal: null };
-    if (up) return { k: 0.45, sub: 'Along to him, jump, and hold the grind key', goal: st }; return this.jet() > 0 ? { k: 0.25, sub: 'Now! Jump into the fountain', goal: { x: F[0], y: F[1] } } : { k: 0.05, sub: 'Twice round the fountain', goal: { x: F[0], y: F[1] } };
+    if (up) return { k: 0.45, sub: '', goal: st }; return this.jet() > 0 ? { k: 0.25, sub: 'Now!', goal: { x: F[0], y: F[1] } } : { k: 0.05, sub: '', goal: { x: F[0], y: F[1] } };
   }
   intro() {
     if (!this.first('juglar') || !this.arc) return; const F = this.fountain, A = this.arc, st = this.st, z = this.ground(F[0] + 2.6, F[1]).z, at = (s, o, u) => { const [x, y] = A.at(s, o); return [x, y, A.TOP + u]; }, c = [st.x, st.y, st.z + 1.6], a0 = Math.atan2(F[1] - st.y, F[0] - st.x);

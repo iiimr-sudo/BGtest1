@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LIGHT } from './light.js';
 import { pic } from './etc.js';
+import { SWELL_GLSL, SWELL_U } from './swell.js';
 
 const one = c => { const t = new THREE.DataTexture(new Uint8Array(c), 1, 1); t.needsUpdate = true; return t; };
 export const FX = { on: { value: 0 }, all: { value: one([255, 255, 255, 255]) }, river: { value: one([20, 40, 40, 255]) }, jet: { value: one([200, 220, 225, 255]) } };
@@ -29,9 +30,9 @@ export class Particles {
     g.setDrawRange(0, 0);
     this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-      uniforms: { uScale: { value: 500 }, uOn: FX.on, tAll: FX.all },
-      vertexShader: `attribute vec3 aColor; attribute float aAlpha; attribute float aSize; attribute vec2 aKind; uniform float uScale, uOn; varying vec3 vC; varying float vA, vP; varying vec4 vK;
-        void main(){ vC = aColor; vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); float px = aSize * uScale / -mv.z; vP = aKind.x < 0.0 ? 0.0 : uOn * smoothstep(5.0, 13.0, px); gl_PointSize = max(1.5, px * (1.0 + 0.4 * vP)); vK = vec4(mod(aKind.x, 8.0), floor(aKind.x / 8.0), cos(aKind.y), sin(aKind.y)); gl_Position = projectionMatrix * mv;
+      uniforms: { ...SWELL_U, uScale: { value: 500 }, uOn: FX.on, tAll: FX.all },
+      vertexShader: `${SWELL_GLSL}attribute vec3 aColor; attribute float aAlpha; attribute float aSize; attribute vec2 aKind; uniform float uScale, uOn; varying vec3 vC; varying float vA, vP; varying vec4 vK;
+        void main(){ vC = aColor; vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); mv += viewMatrix[1] * swell(position.xz); float px = aSize * uScale / -mv.z; vP = aKind.x < 0.0 ? 0.0 : uOn * smoothstep(5.0, 13.0, px); gl_PointSize = max(1.5, px * (1.0 + 0.4 * vP)); vK = vec4(mod(aKind.x, 8.0), floor(aKind.x / 8.0), cos(aKind.y), sin(aKind.y)); gl_Position = projectionMatrix * mv;
           float far = smoothstep(0.7, 2.4, -mv.z); vA *= far; gl_PointSize = min(gl_PointSize, uScale * 0.42); if (far < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
       fragmentShader: `varying vec3 vC; varying float vA, vP; varying vec4 vK; uniform sampler2D tAll;
         void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); if (r > 0.5) discard; vec4 q = vec4(vC, vA * smoothstep(0.5, ${additive ? '0.0' : '0.15'}, r));
@@ -155,6 +156,11 @@ export class Sfx {
   splat() { this.burst(420 + Math.random() * 380, 1.6, 0.07, 0.3, 'lowpass'); this.thump(220 + Math.random() * 120, 90, 0.05, 0.07); }
   tone(f, t, dur, gain, type = 'triangle') { const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0.0004, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0004, t + dur); o.connect(g); g.connect(this.out); o.start(t); o.stop(t + dur + 0.05); }
   fanfare(big) { const c = this.ctx; if (!c) return; const t = c.currentTime + 0.05; (big ? [392, 494, 587, 784, 988, 1175, 1568] : [392, 494, 587, 784, 988]).forEach((f, i) => { this.tone(f, t + i * 0.085, 0.7, 0.13); this.tone(f * 2, t + i * 0.085, 0.4, 0.04, 'sine'); }); }
+  slide(L, dur, gain, type = 'sine', cut = 900, delay = 0) { const c = this.ctx; if (!c) return; const t = c.currentTime + delay, o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(); o.type = type; f.type = 'lowpass'; f.frequency.value = cut; L.forEach((v, i) => i ? o.frequency.exponentialRampToValueAtTime(v, t + dur * i / (L.length - 1)) : o.frequency.setValueAtTime(v, t)); g.gain.setValueAtTime(0.0004, t); g.gain.exponentialRampToValueAtTime(gain, t + Math.min(0.4, dur * 0.25)); g.gain.setValueAtTime(gain, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.0004, t + dur); o.connect(f); f.connect(g); g.connect(this.out); o.start(t); o.stop(t + dur + 0.05); }
+  foghorn(k = 1) { if (k < 0.03) return; for (const [f, v] of [[58, 0.3], [58.6, 0.22], [87, 0.15], [116, 0.1]]) this.slide([f * 0.93, f, f, f * 0.9], 3.4, v * k, 'sawtooth', 420); this.burst(150, 2, 3, 0.25 * k, 'lowpass'); }
+  whale(k = 1, up = false) { if (k < 0.03) return; const L = up ? [150, 210, 340, 260] : [240, 170, 190, 95]; this.slide(L, 2.8, 0.2 * k, 'triangle', 700); this.slide(L.map(v => v * 1.51), 2.8, 0.06 * k, 'sine', 900, 0.05); this.slide(L.map(v => v * 0.5), 3.2, 0.22 * k, 'sine', 500); }
+  heart(k = 1) { if (k < 0.03) return; this.thump(58, 36, 0.2, 0.9 * k); this.thump(50, 32, 0.24, 0.6 * k, 0.27); }
+  earth(k = 1, dur = 4) { if (k < 0.03) return; this.slide([44, 52, 47, 38], dur, 0.42 * k, 'triangle', 260); this.slide([66, 78, 70, 57], dur, 0.12 * k, 'sine', 300, 0.1); this.burst(80, 0.9, dur, 0.4 * k, 'lowpass'); }
   horn(k = 1) { const c = this.ctx; if (!c || k < 0.03) return; const t = c.currentTime; for (const d of [0, 0.24]) for (const f of [349, 440, 523]) this.tone(f, t + d, d ? 0.42 : 0.18, 0.05 * k, 'sawtooth'); }
   bell(k = 1) { const c = this.ctx; if (!c) return; const t = c.currentTime; for (const [m, g, d] of [[1, 0.16, 2.6], [2.02, 0.09, 1.8], [2.76, 0.07, 1.2], [5.4, 0.035, 0.6]]) this.tone(392 * m, t, d, g * k, 'sine'); }
   talk(n = 5) { const c = this.ctx; if (!c) return; for (let i = 0; i < n; i++) this.tone(170 + Math.random() * 130, c.currentTime + i * 0.085, 0.075, 0.045, 'square'); }

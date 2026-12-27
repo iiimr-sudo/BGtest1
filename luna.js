@@ -41,10 +41,10 @@ export class Luna {
   thud(p, n) { this.sfx.splat(); this.sfx.boom(0.35); this.shake(0.55); for (let i = 0; i < n * 3; i++) { const a = Math.random() * TAU, v = 1.5 + Math.random() * 3.5; this.dust.emit(p.x + Math.cos(a) * 1.2, p.z + 0.15, -p.y + Math.sin(a) * 1.2, Math.cos(a) * v, 0.6 + Math.random() * 2, Math.sin(a) * v, 0.9 + Math.random() * 0.7, 0.16, 0.7, 0.96, 0.92, 0.82, 0.75, 2.4); } this.life.cheer(p.x, p.y, 30); }
   way() {
     const F = this.fountain, S = this.S, s = this.sp || { x: F[0], y: F[1] }, A = this.arc, hi = A && S.z > A.TOP - 0.6;
-    if (this.step === 0) return { k: 0.25 * this.n / HITS, goal: s, sub: `Jump on the dough · ${this.n} of ${HITS}` };
-    if (this.step === 1) return { k: 0.25 + 0.25 * this.heat / METRES, goal: { x: F[0], y: F[1] }, sub: this.heat ? `Sparks for the stove · ${Math.floor(this.heat)} of ${METRES} m` : 'Grind near the fountain: your sparks light it' };
-    if (this.step === 2) return { k: 0.5 + 0.25 * this.did.size / TURNS, goal: { x: F[0], y: F[1] }, sub: `She copies you: ${TURNS} different flips · ${this.did.size} of ${TURNS}` };
-    return { k: hi ? 0.9 : 0.78, goal: { x: F[0], y: F[1] }, sub: hi ? 'Now jump back down on her!' : 'Jump into her: she throws you onto the arches' };
+    if (this.step === 0) return { k: 0.25 * this.n / HITS, goal: s, sub: `${this.n} of ${HITS} landings` };
+    if (this.step === 1) return { k: 0.25 + 0.25 * this.heat / METRES, goal: { x: F[0], y: F[1] }, sub: `${Math.floor(this.heat)} of ${METRES} m` };
+    if (this.step === 2) return { k: 0.5 + 0.25 * this.did.size / TURNS, goal: { x: F[0], y: F[1] }, sub: `${this.did.size} of ${TURNS} flips` };
+    return { k: hi ? 0.9 : 0.78, goal: { x: F[0], y: F[1] }, sub: hi ? 'Now jump back down on her!' : '' };
   }
   tell(a, b) { this.flash(a, false, b); }
 

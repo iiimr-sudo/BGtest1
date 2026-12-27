@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SWELL_GLSL, SWELL_U } from './swell.js';
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const GRIP = 33;                         // how hard the wheels pull you round, m/s2 with the board right across
 const LOAD = [0, 0.38, 1.15, 2.1];        // seconds of sliding for each level
@@ -12,8 +13,8 @@ export class Drift {
     const g = this.g = new THREE.BufferGeometry(), n = N * 2 * 4, ix = new Uint16Array(N * 2 * 6); for (let q = 0; q < N * 2; q++) ix.set([0, 1, 2, 2, 1, 3].map(v => v + q * 4), q * 6);
     this.pos = new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage); this.how = new THREE.BufferAttribute(new Float32Array(n * 3).fill(-99), 3).setUsage(THREE.DynamicDrawUsage);      // how: across, born, how dark
     g.setAttribute('position', this.pos); g.setAttribute('how', this.how); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
-    this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, side: THREE.DoubleSide, uniforms: { t: { value: 0 } },
-      vertexShader: 'attribute vec3 how; uniform float t; varying float x, a; void main(){ x = how.x; a = how.z * (1.0 - smoothstep(0.45, 1.0, (t - how.y) / ' + LAST.toFixed(1) + ')); gl_Position = a < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, side: THREE.DoubleSide, uniforms: { ...SWELL_U, t: { value: 0 } },
+      vertexShader: SWELL_GLSL + 'attribute vec3 how; uniform float t; varying float x, a; void main(){ x = how.x; a = how.z * (1.0 - smoothstep(0.45, 1.0, (t - how.y) / ' + LAST.toFixed(1) + ')); gl_Position = a < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * (modelViewMatrix * vec4(position, 1.0) + viewMatrix[1] * swell(position.xz)); }',
       fragmentShader: 'varying float x, a; void main(){ gl_FragColor = vec4(0.018, 0.016, 0.015, a * (1.0 - smoothstep(0.55, 1.0, abs(x)))); }' });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = false; this.mesh.renderOrder = 2;
   }

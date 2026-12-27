@@ -54,6 +54,9 @@ export class Together {
       const st = o.start.bind(o); o.start = j => { if (!this.by) { if (this.shown[k]) this.hide(k); this.giveBack(o); } return st(j); };      // your own favour is about your own moon
       this.watch(o, 'start', k + '-start'); for (const n of names) this.watch(o, n, k + '-' + n, { when: () => !!o.job }); this.watch(o, 'stop', k + '-stop', { when: () => !!o.job, data: (_, won) => ({ won: won ? 1 : 0 }) });
     }
+    const E = this.bigs && this.bigs.pacha, F = this.bigs && this.bigs.niebla; this.watch(E, 'wake', 'pacha-wake'); this.watch(E, 'wave', 'pacha-wave', { data: (_, x, y, a) => ({ x: r2(x), y: r2(y), a: r2(a) }) });
+    this.watch(F, 'blow', 'fog-horn', { data: (_, i) => ({ i, to: r2(F.job ? F.to : 0), tide: !F.job && F.tide > 0 ? 1 : 0 }) }); this.watch(F, 'flood', 'fog-flood'); this.watch(F, 'leap', 'fog-leap'); this.watch(F, 'stop', 'fog-stop', { when: won => !!F.job && !won });
+    const V = this.bigs && this.bigs.tranvia, on = { when: () => !!V.job, data: () => ({ n: V.step }) }; this.watch(V, 'intro', 'tram-go', on); this.watch(V, 'beat', 'tram-at', { data: () => ({ s: r2(V.T.s), v: r2(V.T.v), n: V.job ? V.step : 0 }) }); this.watch(V, 'getOff', 'tram-off', on); this.watch(V, 'finale', 'tram-home', on); this.watch(V, 'stop', 'tram-stop', { when: won => !!V.job && !won });
     this.watch(B, 'light', 'fuse', { when: () => { this.far = null; return true; }, did: r => r === true, data: () => ({ at: B.cart ? [r2(B.cart.x), r2(B.cart.y), r2(B.cart.th)] : null }) }); this.watch(B, 'spill', 'fruit'); this.watch(B, 'bang', 'bang', { data: (_, p, up) => ({ x: r2(p.x), y: r2(p.y), up: up ? 1 : 0 }) });
     { const f = B.boom.bind(B); B.boom = () => { const far = this.far; this.far = null; f(); const on = B.pads.filter(p => p.st === 1); if (far) { for (const p of on) p.st = 0; B.stay = 95; this.pads = this.pads || { wait: true }; this.lay(); } else if (this.many) this.tell({ t: 'see', k: 'pads', i: ++this.id, f: 0, fr: {}, s: this.snap(), d: { L: on.map(p => [p.x, p.y, p.D, p.T, p.h].map(r2)) } }); }; }
   }
@@ -194,6 +197,17 @@ const DO = {
   'bun-off'(T, by) { const w = T.shown.bun; if (w && w.by.p === by.p && w.o.step < 0.5) { T.again(w, by, () => w.o.off()); } },
   'bun-win'(T, by) { const w = T.shown.bun; if (w && w.by.p === by.p) { const o = w.o; if (o.step < 1) T.as(o, w.X, by, () => o.down(true)); o.step = 1; T.again(w, by, () => o.win()); w.won = true; if (!by.film) o.keep.on = 1; } },
   'bun-stop'(T, by, d) { T.stop('bun', by, d); },
+  'pacha-wake'(T, by) { const o = T.bigs && T.bigs.pacha; if (o && !o.job && !o.film) T.as(o, T.lend(o, by), by, () => o.wake()); },
+  'pacha-wave'(T, by, d) { const o = T.bigs && T.bigs.pacha; if (o && !o.job && o.ring < 0) o.wave(num(d.x, -5000, 5000), num(d.y, -5000, 5000), num(d.a, 0.5, 1.5, 0.8)); },
+  'fog-horn'(T, by, d) { const o = T.bigs && T.bigs.niebla; if (o) T.as(o, T.lend(o, by), by, () => o.theirs(num(d.i, 0, 2) | 0, num(d.to, 0, 36.4), !!d.tide)); },
+  'fog-flood'(T, by) { const o = T.bigs && T.bigs.niebla; if (o && !o.job && !o.film) T.as(o, T.lend(o, by), by, () => o.flood()); },
+  'fog-leap'(T, by) { const o = T.bigs && T.bigs.niebla; if (o && !o.job && !o.film) T.as(o, T.lend(o, by), by, () => o.leap()); },
+  'fog-stop'(T) { const o = T.bigs && T.bigs.niebla; if (o) o.guest = 0; },
+  'tram-go'(T, by) { const o = T.bigs && T.bigs.tranvia, j = T.jobs.list.find(j => j.id === 'tranvia'); if (o && j && !o.job && !o.film) T.as(o, T.lend(o, by), by, () => o.intro(j)); },
+  'tram-at'(T, by, d) { const o = T.bigs && T.bigs.tranvia; if (o) o.follow(num(d.s, 0, 2000), num(d.v, 0, 20), num(d.n, 0, 5) | 0); },
+  'tram-off'(T, by, d) { const o = T.bigs && T.bigs.tranvia, n = num(d.n, 1, 4) | 0; if (o && n && !o.job && !o.film) { o.guest = 8; T.as(o, T.lend(o, by, { step: n }), by, () => o.getOff()); } },
+  'tram-home'(T, by) { const o = T.bigs && T.bigs.tranvia; if (o && !o.job && !o.film) T.as(o, T.lend(o, by), by, () => o.finale()); },
+  'tram-stop'(T) { const o = T.bigs && T.bigs.tranvia; if (o) o.unfollow(); },
   fuse(T, by, d) { const B = T.barrio, C = B.cart; if (!C || C.T > 0 || T.busy('monona')) return; T.far = by; T.pads = null; T.as(B, T.lend(B, by), by, () => B.light()); if (T.playing()) T.flash('¡Mecha!', false, by.name); },
   pads(T, by, d) { if (Array.isArray(d.L)) { T.pads = { L: d.L.slice(0, 80).filter(q => arr(q, 5)).map(q => [num(q[0], -5000, 5000), num(q[1], -5000, 5000), num(q[2], 0.5, 12, 2), num(q[3], -6, 0), num(q[4], 4, 60, 20)]) }; if (!T.far) T.lay(); } },
   bang(T, by, d) { const B = T.barrio, p = B.pads.find(p => Math.hypot(p.x - d.x, p.y - d.y) < 0.6); if (p && p.st !== 3) T.as(B, T.lend(B, by, { S: T.S }), by, () => B.bang(p, false)); },

@@ -36,8 +36,8 @@ export class Bunuelo {
   }
   stop(won) { if (this.job) { this.job.time = 0; } this.job = null; this.step = -1; this.o.visible = false; this.fall = null; this.solar.quiet = false; if (won) this.fried = false; this.rest(); }
   way() {
-    if (this.step === 0) return { k: 0.3 * this.heat / FRY, goal: PAN, sub: this.heat ? `Stir the oil: grind the rim · ${Math.floor(this.heat)} of ${FRY} m` : 'Grind the rim of the pan: your wheels stir the oil' };
-    const b = this.ball || { x: START[0], y: START[1] }; return { k: 0.3 + 0.7 * this.i / JAM.length, goal: b, sub: `Knock it down the Embudo with a trick · ${this.i} of ${JAM.length}` };
+    if (this.step === 0) return { k: 0.3 * this.heat / FRY, goal: PAN, sub: `${Math.floor(this.heat)} of ${FRY} m` };
+    const b = this.ball || { x: START[0], y: START[1] }; return { k: 0.3 + 0.7 * this.i / JAM.length, goal: b, sub: `${this.i} of ${JAM.length} pushes` };
   }
   clear() { const L = this.life; if (L.shut !== this.shut) { const was = L.shut; this.shut = (x, y, ax, ay) => !!(was && was(x, y, ax, ay)) || (this.step >= 0.5 && this.step < 2 && !this.lane(x, y) && this.lane(ax, ay)); L.shut = this.shut; } for (const p of L.people) if (p.kind === 'walk' && !p.gone && this.lane(p.x, p.y)) { p.gone = true; p.b.root.visible = false; } }
   drop() { const p = this.job && this.job.p; if (!p) return; this.in = true; this.fall = { t: 0, from: [p.x, p.y, p.z + 1.3] }; }

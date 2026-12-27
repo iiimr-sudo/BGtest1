@@ -95,7 +95,7 @@ export class Life {
       let px = p.bx + Math.cos(p.offA || 0) * p.off, py = p.by + Math.sin(p.offA || 0) * p.off; if (this.insideBuilding(px, py)) { px = p.bx; py = p.by; } p.x = px; p.y = py;
       const watch = p.kind !== 'run' && (p.cheer > 0 || (p.npc && d < 9) || (d < 13 && (moving > 3 || p.scare > 0))); if (p.cheer > 0) { p.cheer -= dt; th = Math.atan2(-dy, -dx); } else if (p.scare > 0.4 || p.fr) th = Math.atan2(-dy, -dx);
       p.th += wrap(th - p.th) * Math.min(1, dt * 7); p.v += (v - p.v) * Math.min(1, dt * 6);
-      const g = this.ground(p.x, p.y), hz = this.H(p.x, p.y), gz = !p.up && (g.roof >= 0 || g.z - hz > 1.2) ? hz : g.z; /* up: they stand on a roof (stories.js) */ p.z += (gz - p.z) * Math.min(1, dt * 12);
+      const g = this.ground(p.x, p.y), hz = this.H(p.x, p.y), gz = !p.up && (g.roof >= 0 || g.z - hz > 1.2) ? hz : g.z; /* up: they stand on a roof (stories.js) */ if (p.lift !== undefined) p.z = p.lift; else p.z += (gz - p.z) * Math.min(1, dt * 12);
       if (!vis) continue; p.skip = ((p.skip || 0) + 1) % (d > 45 ? 4 : d > 25 ? 2 : 1); p.since = (p.since || 0) + dt; p.far = d > 45; p.ph += (PLAY.now ? PLAY.now.paceOf(p, p.v) : p.v * 0.74) * dt; if (p.jump > 0) p.jump -= dt;
       p.b.root.position.set(p.x, p.z + (p.jump > 0 ? 0.16 * Math.sin(Math.PI * p.jump / 0.45) : 0), -p.y); p.b.root.rotation.y = p.th + Math.PI / 2; p.b.mesh.castShadow = d < 40; if (p.b.model) detail(p.b, d); else if (p.b.fuzz) p.b.fuzz.visible = d < 9;
       if (p.skip === 0) { this.pose(p, dt, watch ? wrap(Math.atan2(-dy, -dx) - p.th) : null, t); calls++; }

@@ -100,7 +100,7 @@ export class Crowd {
   }
   outOfWalls() {
     let moved = 0, gone = 0; const free = (x, y) => { for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (this.inside(x + Math.cos(a) * 0.3, y + Math.sin(a) * 0.3)) return false; } return !this.inside(x, y); };
-    for (const p of this.list) { if (p.own || !p.m || !this.inside(p.x, p.y)) continue; let at = null; for (let d = 0.2; d < 2.1 && !at; d += 0.2) for (let k = 0; k < 16 && !at; k++) { const a = p.th + k * Math.PI / 8, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; if (free(x, y) && !this.list.some(q => q !== p && Math.abs(q.x - x) < 0.6 && Math.abs(q.y - y) < 0.6)) at = [x, y]; }
+    for (const p of this.list) { if (p.own || !p.m || !this.inside(p.x, p.y)) continue; let at = null; for (let d = 0.2; d < 5 && !at; d += 0.2) for (let k = 0; k < 16 && !at; k++) { const a = p.th + k * Math.PI / 8, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; if (free(x, y) && !this.list.some(q => q !== p && Math.abs(q.x - x) < 0.6 && Math.abs(q.y - y) < 0.6)) at = [x, y]; }
       if (at) { [p.x, p.y] = at; p.z = this.H(p.x, p.y); p.m.setPosition(p.x, p.z, -p.y); moved++; } else { p.m.makeScale(0, 0, 0); gone++; } }
     for (const l of this.lods || []) l.k = null; return [moved, gone];
   }

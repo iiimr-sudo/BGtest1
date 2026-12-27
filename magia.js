@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAMP, LAMP_GLSL, bakeLamps, riverLevel, RIVER } from './night.js';
 import { FX } from './fx.js';
+import { SWELL_GLSL, SWELL_U } from './swell.js';
 
 const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const paint = (g, c) => { const k = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; };
@@ -36,13 +37,13 @@ export class Magia {
     for (let i = 0; i <= n; i++) room.push(clamp(Math.min(this.bank(R, i * ds, 1), this.bank(R, i * ds, -1)) - 0.2, 0.25, 2.7)); const most = room.map((w, i) => Math.min(...room.slice(Math.max(0, i - 1), i + 2))); let W = [...most]; for (let k = 0; k < 6; k++) W = W.map((w, i) => Math.min(most[i], (W[Math.max(0, i - 1)] + 2 * w + W[Math.min(n, i + 1)]) / 4));      // smooth, but never wider than the room there is
     this.W = W; this.ds = ds; const P = [], A = [], I = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const s = i * ds, u = j / m * 2 - 1, w = W[i], [x, y] = B.at(R, s, u * w); P.push(x, Math.max(...[-0.3, 0, 0.3].map(d => this.top(...B.at(R, s, clamp(u * w + d, -w, w))))) + 0.06, -y); A.push(s, u, w); if (i < n && j < m) { const a = i * (m + 1) + j, b = a + m + 1; I.push(a, b, a + 1, a + 1, b, b + 1); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(A, 3)); g.setIndex(I); g.computeBoundingSphere();
-    this.U = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: { value: 0 }, uFront: { value: 0 }, uFrom: { value: START }, uBig: { value: 0.38 }, uK: { value: 0 }, uEnd: { value: this.len }, uNight: LAMP.uNight, uPow: LAMP.uPow, uWet: LAMP.uWet, uRain: LAMP.uRain, uWT: LAMP.uWT, uSkyC: LAMP.uSkyC, tLamp: LAMP.tLamp, uRiv: LAMP.uRiv, uLampC: LAMP.uLampC, uLampR: LAMP.uLampR, tRiver: FX.river, uPic: FX.on };
+    this.U = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...SWELL_U, uT: { value: 0 }, uFront: { value: 0 }, uFrom: { value: START }, uBig: { value: 0.38 }, uK: { value: 0 }, uEnd: { value: this.len }, uNight: LAMP.uNight, uPow: LAMP.uPow, uWet: LAMP.uWet, uRain: LAMP.uRain, uWT: LAMP.uWT, uSkyC: LAMP.uSkyC, tLamp: LAMP.tLamp, uRiv: LAMP.uRiv, uLampC: LAMP.uLampC, uLampR: LAMP.uLampR, tRiver: FX.river, uPic: FX.on };
     this.water = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.U, transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
       vertexShader: `attribute vec3 aR; varying vec3 vR, vW; uniform float uT, uFront, uBig;
 #include <common>
 #include <fog_pars_vertex>
 void main(){ vR = aR; vec3 p = position; float f = aR.x - uFront; p.y += (1.0 - aR.y * aR.y) * (0.05 + 0.035 * sin(aR.x * 1.3 - uT * 9.0) + 0.02 * sin(aR.x * 3.1 - uT * 15.0 + aR.y * 4.0)) + uBig * (f > 0.0 ? 0.0 : smoothstep(0.0, 1.4, -f) * exp(-max(0.0, -f - 1.4) * max(0.0, -f - 1.4) * 0.09)) * (1.0 - aR.y * aR.y * mix(1.0, 0.45, smoothstep(0.4, 1.0, uBig))) * (1.0 + 0.16 * smoothstep(0.4, 1.0, uBig) * sin(aR.y * 7.0 + uT * 11.0));
-vW = (modelMatrix * vec4(p, 1.0)).xyz; vec4 mvPosition = viewMatrix * vec4(vW, 1.0); gl_Position = projectionMatrix * mvPosition;
+vW = (modelMatrix * vec4(p, 1.0)).xyz; vW.y += swell(vW.xz); vec4 mvPosition = viewMatrix * vec4(vW, 1.0); gl_Position = projectionMatrix * mvPosition;
 #include <fog_vertex>
 }`,
       fragmentShader: `varying vec3 vR, vW; uniform float uT, uFront, uK, uEnd, uFrom, uPic; uniform sampler2D tRiver;
@@ -96,9 +97,9 @@ void main(){ float s = vR.x, u = vR.y, a = abs(u), L = u * vR.z, wake = s - uFro
     const hole = new THREE.CircleGeometry(0.4, 28).rotateX(-Math.PI / 2), dark = new THREE.MeshBasicMaterial({ color: '#01070a', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), g = new THREE.CylinderGeometry(1, 1, 1, 18, 14, true).translate(0, 0.5, 0);
     for (const l of this.lids) {
       const d = new THREE.Mesh(hole, dark); d.position.set(l.x, l.z + 0.016, -l.y); d.quaternion.copy(l.q); d.visible = false; this.group.add(d); l.hole = d; l.h = 0; l.surge = 0;
-      const U = { uT: this.U.uT, uH: { value: 0 }, uNight: LAMP.uNight, tJet: FX.jet, uPic: FX.on }, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-        vertexShader: `uniform float uT, uH; varying vec2 v; varying vec3 n, e; void main(){ float y = position.y, a = atan(position.z, position.x), w = 0.24 + 0.03 * sin(a * 3.0 + uT * 9.0 - y * uH * 2.0) + 0.02 * sin(a * 5.0 - uT * 13.0) + 0.20 * pow(y, 3.0) + 0.05 * exp(-y * uH * 5.0); v = vec2(a, y);
-vec4 p = modelMatrix * vec4(position.x * w + 0.05 * y * sin(uT * 3.1 + y * 4.0), y * uH, position.z * w + 0.05 * y * cos(uT * 2.7 + y * 3.0), 1.0); n = normalize(mat3(modelMatrix) * vec3(position.x, 0.0, position.z)); e = cameraPosition - p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
+      const U = { ...SWELL_U, uT: this.U.uT, uH: { value: 0 }, uNight: LAMP.uNight, tJet: FX.jet, uPic: FX.on }, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        vertexShader: `${SWELL_GLSL}uniform float uT, uH; varying vec2 v; varying vec3 n, e; void main(){ float y = position.y, a = atan(position.z, position.x), w = 0.24 + 0.03 * sin(a * 3.0 + uT * 9.0 - y * uH * 2.0) + 0.02 * sin(a * 5.0 - uT * 13.0) + 0.20 * pow(y, 3.0) + 0.05 * exp(-y * uH * 5.0); v = vec2(a, y);
+vec4 p = modelMatrix * vec4(position.x * w + 0.05 * y * sin(uT * 3.1 + y * 4.0), y * uH, position.z * w + 0.05 * y * cos(uT * 2.7 + y * 3.0), 1.0); p.y += swell(p.xz); n = normalize(mat3(modelMatrix) * vec3(position.x, 0.0, position.z)); e = cameraPosition - p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
         fragmentShader: `uniform float uT, uH, uNight, uPic; uniform sampler2D tJet; varying vec2 v; varying vec3 n, e; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } float q(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 void main(){ float y = v.y * uH, s = q(vec2(v.x * 3.2, y * 1.4 - uT * 9.0)) * 0.6 + q(vec2(v.x * 7.0, y * 3.1 - uT * 15.0)) * 0.4, f = 1.0 - abs(dot(normalize(e), normalize(n))), foam = smoothstep(0.48, 0.78, s + v.y * 0.28 + f * 0.18);
   if (uPic > 0.0) { float j = max(texture2D(tJet, vec2(v.x / 6.28318 * 2.0, (y - uT * 9.0) * 0.36)).g, texture2D(tJet, vec2(v.x / 6.28318 + 0.4, (y - uT * 13.0) * 0.23)).g * 0.9); foam = clamp(smoothstep(0.10, 0.72, j) + v.y * 0.22 + f * 0.12, 0.0, 1.0); }
