@@ -10,6 +10,7 @@ export class Frente {
     this.ledge(p.ax, p.ay, p.ax + p.ux * (p.D + p.shelf + 0.1), p.ay + p.uy * (p.D + p.shelf + 0.1), p.w, p.z0, p.z0 + p.h, { sweep: p, ramp: true, kit: true });
     this.poster(); this.people(); this.shape();
   }
+  eye() { const S = this.S; if (!S.vert || S.vert.p !== this.p || this.film || S.z - this.z0 < 3.4) return null; const c = Math.cos(TH), s = Math.sin(TH), dx = S.x - AT[0], dy = S.y - AT[1], l = -s * dx + c * dy, d = c * dx + s * dy, k = clamp((S.z - this.z0) / 18), q = (a, b, z) => [AT[0] + c * b - s * a, AT[1] + s * b + c * a, z]; return [q(l - 7.6 - 3 * k, d + 6.6 + 3 * k, S.z + 2.6 + k), q(l + 0.9, d - 0.6, S.z - 0.9 - 1.8 * k)]; }
   P(l, d, h = 0) { const c = Math.cos(TH), s = Math.sin(TH), D = 3.42 + d, x = AT[0] + c * D - s * l, y = AT[1] + s * D + c * l; return [x, y, this.H(x, y) + h]; }
   save() { this.store.setJSON(KEY, this.keep); }
   tell(a, b) { this.flash(a, false, b); }
