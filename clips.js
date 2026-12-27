@@ -19,6 +19,8 @@ const THAW = { 'foot-jump': 0.07, 'foot-air': 0.16, 'step-up': 0.05, hang: 0.16,
 const RIDER = { turn: 0.9, tilt: 1.1, swing: 1.1, odd: 0.08, bend: 0.04, lean: 0.035, nod: 0.02, board: true };      // how the skater walks: loose, a little cocky
 const TALL = { walk: [8, 3], run: [24, 2], stand: [6, 5], listen: [6, 5], wait: [6, 5], talk: [7, 5], 'talk-big': [10, 8], umbrella: [7, 8], sell: [10, 16], trumpet: [12, 16], guitar: [12, 16], drum: [10, 16], clap: [12, 18], chant: [14, 18], cheer: [14, 16], 'cheer-2': [16, 14], 'cheer-3': [16, 10], laugh: [22, 14] }, STRIDES = [0.75, 0.9, 1, 1.15, 1.3], RISE = 0.05;
 const NICO = { walk: 'walk-nico', run: 'run-nico', stand: 'stand' };
+const WIDE = { talk: 0.72, 'talk-big': 0.78, listen: 0.7, wait: 0.68, clap: 0.8, sell: 0.8 };
+const foothold = seed => { const h = n => { const x = Math.sin(seed * 7.13 + n * 41.7) * 24634.634; return x - Math.floor(x); }, side = h(1) < 0.5 ? 1 : -1; return { side, z: side * (0.03 + 0.05 * h(2)), out: 0.14 + 0.26 * h(3), in: 0.12 * h(4) }; };
 const gaitOf = p => { const o = p.own || p.spec, f = o.fem ? 'stand-woman' : 'stand-easy', q = o.age ? 'old' : o.pace || (o.fem ? 'woman' : 'easy'); return { walk: 'walk-' + q, run: 'run-easy', stand: o.age ? 'stand-old' : f }; };
 const ONCE = new Set(['startle', 'startle-2', 'point']), JOY = new Set(['cheer', 'cheer-2', 'cheer-3', 'clap', 'laugh', 'talk-big']);      // the street: played once from the start; what somebody who is happy does
 export const SHY = { off: false };      // off: everybody as before, to compare
@@ -180,9 +182,15 @@ export class Clips {
     }
     if (!o) return false;
     if (walk > 0) this.live(o, p.me || (p.me = this.persona(p.seed || 0, (p.own || p.spec).fem, (p.own || p.spec).age)), walk * (M[G.walk] ? 0.35 : 1), this.gear(v * SCALE / size, G).run); const old = (p.own || p.spec).age && !(M[G.walk] && G.walk === 'walk-old') ? 0.13 : 0; if (old) { tC.copy(o.hip); qA.setFromAxisAngle(FX, old); for (const n of TOP) if (n !== 'hip' && n !== 'hF' && n !== 'hB') o[n].sub(tC).applyQuaternion(qA).add(tC); o.sideways.applyQuaternion(qA); }      // the old ones stoop
+    if (walk < 1 && !SHY.off) { const g = n => WIDE[n] || (n && n.startsWith('stand') && n !== 'stand-board' ? 1 : 0), now = g(act), was = q.x < 1 && q.old ? g(q.old) : now; this.stance(o, p.hold || (p.hold = foothold(p.seed || 0)), (now && was ? 1 : now ? ss(0, 1, q.x) : was ? 1 - ss(0, 1, q.x) : 0) * (1 - walk), lerp(was || now, now || was, ss(0, 1, q.x))); }
     qA.setFromAxisAngle(UP, p.E.look); o.headQ.premultiply(qA); const wide = b.shoulder - SX; if (Math.abs(wide) > 1e-4) for (const [s, i] of [['F', 1], ['B', -1]]) for (const n of ['s', 'e', 'a']) o[n + s].addScaledVector(o.sideways, i * wide);
     if (act !== 'startle' && act !== 'startle-2') this.tuck(b, o, 1 - 0.6 * walk * this.gear(v * SCALE / size, G).run);
     this.settle(b, o, q.w, q.arm, true, null, 0, p.far ? null : q, dt); return true;
+  }
+  stance(o, me, k, n) {
+    if (k <= 0) return; const c = 1 - (1 - n) * k, dx = o.hip.x * (c - 1); for (const t of TOP) o[t].x += dx; const lean = clamp(Math.asin(clamp((o.hF.y - o.hB.y) / Math.max(0.05, o.hF.distanceTo(o.hB)), -1, 1)) * (1 - n) * 5 * k, -0.12, 0.12);
+    qB.setFromAxisAngle(FZ, lean); for (const h of ['hF', 'hB']) o[h].sub(o.hip).applyQuaternion(qB).add(o.hip); o.hipQ.premultiply(qB); qB.setFromAxisAngle(FZ, -0.55 * lean); for (const s of 'FB') { for (const t of ['s', 'e', 'a']) o[t + s].sub(o.chest).applyQuaternion(qB).add(o.chest); o['arm' + s].applyQuaternion(qB); } o.sideways.applyQuaternion(qB);
+    for (const [s, i] of [['F', 1], ['B', -1]]) { const z = me.z * i * k, a = (i === me.side ? me.out : me.in) * i * k; o['f' + s].x *= c; o['f' + s].z += z; o['k' + s].x *= c; o['k' + s].z += z * 0.5; o['k' + s].x += Math.sin(a) * 0.09; qB.setFromAxisAngle(UP, a); o['ft' + s].premultiply(qB); }
   }
   hang(q, s, J, dt) {
     const h = q['h' + s] || (q['h' + s] = { x: V3(), v: V3(), t: V3(), ok: false }), T = tA.subVectors(J['a' + s], J['s' + s]); if (!h.ok || dt > 0.09) { h.x.copy(T); h.t.copy(T); h.v.set(0, 0, 0); h.ok = true; return; }
